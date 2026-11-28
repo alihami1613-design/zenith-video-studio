@@ -1,0 +1,24 @@
+"""Baseline integrity checks for the ZENITH Video Studio Streamlit project."""
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+def test_main_app_and_pages_exist():
+    assert (ROOT / "app.py").is_file()
+    for page in ("Auto_Studio.py", "Documentary_Editor.py", "Advertising_Studio.py", "Timeline_Editor.py"):
+        assert (ROOT / "pages" / page).is_file()
+def test_manual_approval_workflow_is_present():
+    app = read("app.py").lower()
+    assert "approve" in app or "تایید" in app or "تأیید" in app
+    assert "stage" in app or "مرحله" in app
+def test_channel_specific_pages_remain_separate():
+    sleep_page = read("pages/Auto_Studio.py")
+    documentary_page = read("pages/Documentary_Editor.py")
+    advertising_page = read("pages/Advertising_Studio.py")
+    assert "LUNAVERA" in sleep_page or "sleep" in sleep_page.lower()
+    assert "Documentary" in documentary_page or "documentary" in documentary_page.lower()
+    assert "Advertising" in advertising_page or "advertising" in advertising_page.lower()
+def test_secrets_not_committed_as_environment_values():
+    example = read(".env.example")
+    assert "YOUR_API_KEY" not in example
+    assert "LLM_API_KEY=" in example
