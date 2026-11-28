@@ -19,11 +19,11 @@ st.caption(tr("نسخه اصلاح‌شده: در نبود کلیپ جنگل، �
 
 DURATION = 900
 SCENES = [
-    ("آسمان شب آرام", ["starry night sky video", "stars over dark sky video", "night sky stars video"],
+    (tr("آسمان شب آرام", "Calm night sky"), ["starry night sky video", "stars over dark sky video", "night sky stars video"],
      ["star", "stars", "night", "sky"], ["circled", "diagram", "map", "animation", "logo", "text"]),
-    ("باران روی شیشه پنجره", ["rain drops on window video", "rain on window at night video", "raindrops glass video"],
+    (tr("باران روی شیشه پنجره", "Rain on a window"), ["rain drops on window video", "rain on window at night video", "raindrops glass video"],
      ["rain", "drop", "window", "glass"], ["satellite", "weather", "front", "forecast", "radar", "map", "label", "cira", "storm chase"]),
-    ("جنگل مه‌آلود بدون جاده", ["misty forest video", "fog in forest video", "mist trees video"],
+    (tr("جنگل مه‌آلود بدون جاده", "Mist-covered forest"), ["misty forest video", "fog in forest video", "mist trees video"],
      ["forest", "fog", "mist"], ["driving", "motorway", "road", "car", "vehicle", "traffic", "dashcam", "gully", "highway"]),
 ]
 
@@ -132,7 +132,7 @@ else:
                 selected = []
                 sources = []
                 for i, (label, queries, _, _) in enumerate(SCENES):
-                    status.write(f"جست‌وجوی خودکار صحنه {i+1}/3: {label}")
+                    status.write(tr("جست‌وجوی خودکار صحنه", "Searching for scene") + f" {i+1}/3: {label}")
                     candidates = []
                     positive = SCENES[i][2]
                     negative = SCENES[i][3]
@@ -206,13 +206,13 @@ else:
                     sources.append(source)
                     progress.progress((i + 1) * 12)
 
-                st.write("ویدئوهای خودکار انتخاب‌شده:")
+                st.write(tr("ویدئوهای خودکار انتخاب‌شده:", "Automatically selected videos:"))
                 for label, item in zip([x[0] for x in SCENES], selected):
                     st.markdown(f"- **{label}:** [{item['title']}]({item['page']}) — {item['license']}")
 
                 # Encode a short 3-minute visual loop, then repeat it to create a 15-minute video.
                 # This avoids encoding the full duration on Streamlit Cloud's limited CPU.
-                status.write("مرحله ۱ از ۲: ساخت حلقه تصویری کوتاه ۳ دقیقه‌ای با کیفیت Full HD 1080p...")
+                status.write(tr("مرحله ۱ از ۲: ساخت حلقه تصویری کوتاه ۳ دقیقه‌ای با کیفیت Full HD 1080p...", "Step 1 of 2: Building a short 3-minute Full HD 1080p visual loop..."))
                 loop_video = work / "LUNAVERA_visual_loop.mp4"
                 filter_parts = []
                 for i in range(3):
@@ -232,7 +232,7 @@ else:
                              str(loop_video)]
                 subprocess.run(loop_cmd, check=True, capture_output=True, text=True, timeout=1800)
 
-                status.write("مرحله ۲ از ۲: تکرار حلقه تصویری و افزودن موسیقی؛ بدون رندر مجدد ویدئو...")
+                status.write(tr("مرحله ۲ از ۲: تکرار حلقه تصویری و افزودن موسیقی؛ بدون رندر مجدد ویدئو...", "Step 2 of 2: Looping the visuals and adding music without re-encoding the video..."))
                 final = work / "LUNAVERA_Deep_Sleep_15_Minutes.mp4"
                 final_cmd = [
                     ffmpeg, "-y", "-stream_loop", "-1", "-i", str(loop_video),
@@ -251,10 +251,10 @@ else:
                                        file_name="LUNAVERA_Deep_Sleep_15_Minutes.mp4",
                                        mime="video/mp4", use_container_width=True, on_click="ignore")
         except subprocess.CalledProcessError as e:
-            st.error("رندر در سرور متوقف شد؛ جزئیات فنی:")
+            st.error(tr("رندر در سرور متوقف شد؛ جزئیات فنی:", "Server rendering stopped; technical details:"))
             st.code((e.stderr or str(e))[-3000:])
         except Exception as e:
-            st.error(f"ساخت ویدئو انجام نشد: {e}")
+            st.error(tr("ساخت ویدئو انجام نشد", "Video generation failed") + f": {e}")
 
 st.divider()
 st.caption(tr("ویدئوها از Wikimedia Commons انتخاب می‌شوند. پیش از انتشار، صفحه منبع و شرایط درج اعتبار هر کلیپ را بررسی کن.", "Videos are selected from Wikimedia Commons. Check each source page and attribution requirements before publishing."))
