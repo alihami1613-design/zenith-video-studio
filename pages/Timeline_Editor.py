@@ -57,7 +57,7 @@ for i, clip in enumerate(st.session_state.timeline_video):
         clip["start"] = col3.number_input(tr("شروع روی تایم‌لاین (ثانیه)", "Timeline start (seconds)"), min_value=0.0, value=float(clip.get("start",0)), step=.5, key=f"vstart{i}")
         if clip["trim_out"] > clip["trim_in"]:
             clip["duration"] = clip["trim_out"]-clip["trim_in"]
-            st.write(f"مدت انتخابی: {clip['duration']:.2f} ثانیه")
+            st.write(tr("مدت انتخابی", "Selected duration") + f": {clip['duration']:.2f} s")
         else:
             st.error(tr("پایان برش باید از شروع بزرگ‌تر باشد.", "Trim out must be greater than trim in."))
         left,right = st.columns(2)
@@ -94,7 +94,7 @@ if st.session_state.timeline_video:
                 else:
                     data=out.read_bytes(); st.video(data)
                     st.download_button(tr("دانلود کلیپ برش‌خورده", "Download trimmed clip"),data=data,file_name=Path(clip["name"]).stem+"_trim.mp4",mime="video/mp4")
-        except Exception as e: st.error(f"خطا: {e}")
+        except Exception as e: st.error(tr("خطا", "Error") + f": {e}")
 
 st.subheader(tr("۵ — تنظیم صدا", "5 — Audio controls"))
 video_gain=st.slider(tr("صدای کلیپ‌های اصلی", "Original clip volume"),0.0,2.0,1.0,.1,key="video_gain")
@@ -104,7 +104,7 @@ if st.session_state.timeline_audio:
     selected_audio_idx=st.selectbox(tr("انتخاب موسیقی/صدا", "Select music/audio"),range(len(st.session_state.timeline_audio)),format_func=lambda n:st.session_state.timeline_audio[n]["name"],key="mix_audio_select")
 
 st.subheader(tr("۶ — ترکیب کلیپ‌ها", "6 — Combine clips"))
-st.caption("خروجی 720p و 30fps است. فاصله‌های خالی به‌صورت تصویر سیاه و سکوت وارد خروجی می‌شوند؛ هم‌پوشانی کلیپ‌ها برای جلوگیری از خروجی اشتباه متوقف می‌شود.")
+st.caption(tr("خروجی 720p و 30fps است. فاصله‌های خالی به‌صورت تصویر سیاه و سکوت وارد خروجی می‌شوند؛ هم‌پوشانی کلیپ‌ها برای جلوگیری از خروجی اشتباه متوقف می‌شود.", "Output is 720p at 30 fps. Empty gaps render as black video with silence. Overlapping clips are blocked to prevent an incorrect export."))
 transition_mode = st.selectbox(
     tr("انتقال بین صحنه‌ها", "Scene transition"),
     ["برش مستقیم", "محو شدن نرم (Crossfade)"],
@@ -142,7 +142,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
             for i,item in enumerate(plan):
                 seg=td/f"seg_{i}.mp4"
                 if item["kind"]=="gap":
-                    status.write(f"ساخت فاصله زمانی {item['duration']:.1f} ثانیه‌ای")
+                    status.write(tr("ساخت فاصله زمانی", "Creating timeline gap") + f" {item['duration']:.1f}s")
                     gap=str(item["duration"])
                     cmd=[ffmpeg,"-y","-f","lavfi","-i",f"color=c=black:s=1280x720:r=30:d={gap}",
                          "-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=44100",
@@ -154,7 +154,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     length=float(item["duration"])
                     src=td/f"src_{i}{Path(c['name']).suffix or '.mp4'}"
                     src.write_bytes(c["source"].getvalue())
-                    status.write(f"پردازش کلیپ {i+1}/{len(plan)}: {c['name']}")
+                    status.write(tr("پردازش کلیپ", "Processing clip") + f" {i+1}/{len(plan)}: {c['name']}")
                     probe=subprocess.run([ffmpeg,"-i",str(src)],capture_output=True,text=True,timeout=60)
                     has_audio="Audio:" in (probe.stderr or "")
                     cmd=[ffmpeg,"-y","-ss",str(item["trim_in"]),"-i",str(src)]
@@ -262,7 +262,7 @@ st.subheader(tr("۷ — نمای گرافیکی تایم‌لاین", "7 — Tim
 ordered=sorted(st.session_state.timeline_video,key=lambda x:x.get("start",0))
 if ordered:
     total=max((float(c.get("start",0))+float(c.get("duration",0)) for c in ordered),default=0)
-    st.metric(tr("مدت تخمینی", "Estimated duration"),f"{total:.1f} ثانیه")
+    st.metric(tr("مدت تخمینی", "Estimated duration"),f"{total:.1f} s")
     for j,c in enumerate(ordered):
         start=max(0,float(c.get("start",0))); duration=max(.1,float(c.get("duration",0)))
         if total:
