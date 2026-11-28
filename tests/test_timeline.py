@@ -129,3 +129,45 @@ def test_audio_track_validation_rejects_invalid_timeline_duration():
             pass
         else:
             raise AssertionError("Invalid timeline duration must be rejected")
+
+
+
+def test_visual_track_validation_accepts_independent_overlay_settings():
+    from timeline import validate_visual_tracks
+    result = validate_visual_tracks([
+        {"index": 1, "start": 2, "end": 8, "scale": 40, "opacity": 70, "fade": 2, "position": "center"}
+    ], 10)
+    assert result == [{
+        "start": 2, "end": 8, "scale": 40, "opacity": 70,
+        "fade": 2, "index": 1, "position": "center"
+    }]
+
+
+def test_visual_track_validation_clamps_end_and_fade():
+    from timeline import validate_visual_tracks
+    result = validate_visual_tracks([
+        {"index": 0, "start": 8, "end": 0, "fade": 4}
+    ], 10)
+    assert result[0]["end"] == 10
+    assert result[0]["fade"] == 1
+
+
+def test_visual_track_validation_rejects_bad_settings():
+    from timeline import validate_visual_tracks
+    invalid = [
+        {"index": 0, "start": -1},
+        {"index": 0, "start": 10},
+        {"index": 0, "start": 3, "end": 2},
+        {"index": 0, "scale": 90},
+        {"index": 0, "opacity": 0},
+        {"index": 0, "fade": -1},
+        {"index": 0, "position": "outside"},
+        {"index": 0, "start": float("nan")},
+    ]
+    for track in invalid:
+        try:
+            validate_visual_tracks([track], 10)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Invalid visual track was accepted: {track}")
