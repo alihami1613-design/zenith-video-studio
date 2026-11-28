@@ -115,6 +115,23 @@ transition_seconds = st.slider(
     min_value=0.2, max_value=1.2, value=0.5, step=0.1,
     disabled=(transition_mode == "برش مستقیم"),
 )
+
+st.markdown("#### " + tr("لایه تصویری دوم (V2)", "Secondary visual layer (V2)"))
+overlay_image = st.file_uploader(
+    tr("تصویر شفاف یا لوگو برای قرارگیری روی ویدئو", "Transparent image or logo overlay"),
+    type=["png", "jpg", "jpeg", "webp"],
+    key="timeline_overlay_image",
+)
+overlay_cols = st.columns(3)
+overlay_position = overlay_cols[0].selectbox(
+    tr("جایگاه لایه", "Overlay position"),
+    ["بالا راست", "بالا چپ", "مرکز", "پایین راست", "پایین چپ"],
+    format_func=lambda value: ({"بالا راست": "Top right", "بالا چپ": "Top left", "مرکز": "Center", "پایین راست": "Bottom right", "پایین چپ": "Bottom left"}.get(value, value) if locale == "en" else value),
+)
+overlay_scale = overlay_cols[1].slider(tr("عرض لایه (%)", "Overlay width (%)"), 5, 40, 18, 1)
+overlay_start = overlay_cols[2].number_input(tr("شروع نمایش (ثانیه)", "Overlay start (seconds)"), min_value=0.0, value=0.0, step=0.5)
+overlay_end = st.number_input(tr("پایان نمایش (ثانیه)", "Overlay end (seconds)"), min_value=0.1, value=10.0, step=0.5)
+st.caption(tr("این لایه برای لوگو، واترمارک یا تصویر شفاف است؛ فایل اصلی ویدئو تغییر نمی‌کند.", "Use this layer for a logo, watermark or transparent graphic. Source videos remain unchanged."))
 if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئوی ترکیبی", "Render combined video")):
     try:
         import imageio_ffmpeg
@@ -195,15 +212,45 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 detail=(rr.stderr or "unknown")[-1600:]
                 raise RuntimeError(f"{tr('ساخت خروجی تایم‌لاین ناموفق شد', 'Timeline export failed')}: {detail}")
             final=joined
+            if overlay_image is not None:
+                if overlay_end <= overlay_start:
+                    raise ValueError(tr("پایان نمایش لایه باید بعد از زمان شروع باشد.", "Overlay end time must be after its start time."))
+                overlay_path=td/("overlay"+(Path(overlay_image.name).suffix or ".png"))
+                overlay_path.write_bytes(overlay_image.getvalue())
+                overlay_width=int(1280*overlay_scale/100)
+                overlay_xy={
+                    "بالا راست": (f"W-w-32", "32"),
+                    "بالا چپ": ("32", "32"),
+                    "مرکز": ("(W-w)/2", "(H-h)/2"),
+                    "پایین راست": ("W-w-32", "H-h-32"),
+                    "پایین چپ": ("32", "H-h-32"),
+                }[overlay_position]
+                overlay_filter=(
+                    f"[1:v]format=rgba,scale={overlay_width}:-1[ov];"
+                    f"[0:v][ov]overlay=x={overlay_xy[0]}:y={overlay_xy[1]}:"
+                    f"enable='between(t,{overlay_start:.3f},{overlay_end:.3f})'[v]"
+                )
+                layered=td/"ZENITH_layered.mp4"
+                rr=subprocess.run(
+                    [ffmpeg,"-y","-i",str(joined),"-loop","1","-i",str(overlay_path),
+                     "-filter_complex",overlay_filter,"-map","[v]","-map","0:a?",
+                     "-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p",
+                     "-c:a","copy","-shortest","-movflags","+faststart",str(layered)],
+                    capture_output=True,text=True,timeout=600,
+                )
+                if rr.returncode or not layered.exists():
+                    detail=(rr.stderr or "unknown")[-1600:]
+                    raise RuntimeError(f"{tr('ساخت لایه تصویری ناموفق شد', 'Overlay render failed')}: {detail}")
+                final=layered
             if selected_audio_idx is not None:
                 aud=td/("music"+Path(st.session_state.timeline_audio[selected_audio_idx]["name"]).suffix)
                 aud.write_bytes(st.session_state.timeline_audio[selected_audio_idx]["source"].getvalue())
                 mixed=td/"ZENITH_mixed.mp4"
                 filt=f"[0:a]asetpts=PTS-STARTPTS,volume={video_gain}[va];[1:a]asetpts=PTS-STARTPTS,volume={audio_gain}[ma];[va][ma]amix=inputs=2:duration=first:dropout_transition=0[a]"
-                rr=subprocess.run([ffmpeg,"-y","-i",str(joined),"-i",str(aud),"-filter_complex",filt,"-map","0:v","-map","[a]","-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart",str(mixed)],capture_output=True,text=True,timeout=300)
+                rr=subprocess.run([ffmpeg,"-y","-i",str(final),"-i",str(aud),"-filter_complex",filt,"-map","0:v","-map","[a]","-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart",str(mixed)],capture_output=True,text=True,timeout=300)
                 if rr.returncode or not mixed.exists():
-                    detail=(rr.stderr or "نامشخص")[-1600:]
-                    raise RuntimeError(f"ترکیب صدا ناموفق شد: {detail}")
+                    detail=(rr.stderr or "unknown")[-1600:]
+                    raise RuntimeError(f"{tr('ترکیب صدا ناموفق شد', 'Audio mix failed')}: {detail}")
                 final=mixed
             data=final.read_bytes(); status.success(tr("رندر آماده شد.", "Render complete."))
             st.video(data); st.download_button(tr("دانلود ویدئوی نهایی", "Download final video"),data=data,file_name="ZENITH_combined.mp4",mime="video/mp4")
