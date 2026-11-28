@@ -73,3 +73,40 @@ def build_transition_plan(durations: list[float], transition_duration: float = 0
         "offsets": offsets,
         "total_duration": round(elapsed, 6),
     }
+
+
+
+def validate_audio_tracks(tracks: list[dict], timeline_duration: float) -> list[dict]:
+    """Validate and normalize enabled external audio track settings."""
+    timeline_duration = float(timeline_duration)
+    if not math.isfinite(timeline_duration) or timeline_duration <= 0:
+        raise ValueError("Timeline duration must be a finite positive number.")
+    validated = []
+    for position, track in enumerate(tracks):
+        values = {
+            key: float(track.get(key, default))
+            for key, default in (
+                ("gain", 1.0), ("start", 0.0), ("end", 0.0),
+                ("fade_in", 0.0), ("fade_out", 0.0),
+            )
+        }
+        if not all(math.isfinite(value) for value in values.values()):
+            raise ValueError(f"Audio track {position + 1} contains a non-finite value.")
+        if not 0.0 <= values["gain"] <= 2.0:
+            raise ValueError(f"Audio track {position + 1} volume must be between 0 and 2.")
+        if values["start"] < 0 or values["start"] >= timeline_duration:
+            raise ValueError(f"Audio track {position + 1} start must be inside the timeline.")
+        if values["end"] < 0 or (values["end"] > 0 and values["end"] <= values["start"]):
+            raise ValueError(f"Audio track {position + 1} end must be after its start.")
+        if values["fade_in"] < 0 or values["fade_out"] < 0:
+            raise ValueError(f"Audio track {position + 1} fades cannot be negative.")
+        effective_end = min(values["end"] or timeline_duration, timeline_duration)
+        track_duration = effective_end - values["start"]
+        if track_duration <= 0:
+            raise ValueError(f"Audio track {position + 1} has no audible duration.")
+        values["end"] = effective_end
+        values["index"] = int(track["index"])
+        values["fade_in"] = min(values["fade_in"], track_duration)
+        values["fade_out"] = min(values["fade_out"], track_duration)
+        validated.append(values)
+    return validated
