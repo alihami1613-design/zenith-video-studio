@@ -117,10 +117,10 @@ transition_seconds = st.slider(
 )
 
 st.markdown("#### " + tr("لایه تصویری دوم (V2)", "Secondary visual layer (V2)"))
-overlay_image = st.file_uploader(
-    tr("تصویر شفاف یا لوگو برای قرارگیری روی ویدئو", "Transparent image or logo overlay"),
-    type=["png", "jpg", "jpeg", "webp"],
-    key="timeline_overlay_image",
+overlay_media = st.file_uploader(
+    tr("فایل لایه دوم (تصویر یا ویدئو)", "Secondary layer file (image or video)"),
+    type=["png", "jpg", "jpeg", "webp", "mp4", "mov", "mkv", "webm"],
+    key="timeline_overlay_media",
 )
 overlay_cols = st.columns(3)
 overlay_position = overlay_cols[0].selectbox(
@@ -128,10 +128,12 @@ overlay_position = overlay_cols[0].selectbox(
     ["بالا راست", "بالا چپ", "مرکز", "پایین راست", "پایین چپ"],
     format_func=lambda value: ({"بالا راست": "Top right", "بالا چپ": "Top left", "مرکز": "Center", "پایین راست": "Bottom right", "پایین چپ": "Bottom left"}.get(value, value) if locale == "en" else value),
 )
-overlay_scale = overlay_cols[1].slider(tr("عرض لایه (%)", "Overlay width (%)"), 5, 40, 18, 1)
-overlay_start = overlay_cols[2].number_input(tr("شروع نمایش (ثانیه)", "Overlay start (seconds)"), min_value=0.0, value=0.0, step=0.5)
-overlay_end = st.number_input(tr("پایان نمایش (ثانیه)", "Overlay end (seconds)"), min_value=0.1, value=10.0, step=0.5)
-st.caption(tr("این لایه برای لوگو، واترمارک یا تصویر شفاف است؛ فایل اصلی ویدئو تغییر نمی‌کند.", "Use this layer for a logo, watermark or transparent graphic. Source videos remain unchanged."))
+overlay_scale = overlay_cols[1].slider(tr("عرض لایه (%)", "Overlay width (%)"), 5, 60, 25, 1)
+overlay_opacity = overlay_cols[2].slider(tr("شفافیت لایه (%)", "Overlay opacity (%)"), 10, 100, 100, 5)
+overlay_timing = st.columns(2)
+overlay_start = overlay_timing[0].number_input(tr("شروع نمایش (ثانیه)", "Overlay start (seconds)"), min_value=0.0, value=0.0, step=0.5)
+overlay_end = overlay_timing[1].number_input(tr("پایان نمایش (ثانیه)", "Overlay end (seconds)"), min_value=0.1, value=10.0, step=0.5)
+st.caption(tr("می‌توانی لوگوی ثابت یا ویدئوی متحرک را به‌عنوان لایه دوم اضافه کنی. اندازه، شفافیت، جایگاه و بازه نمایش قابل تنظیم است؛ فایل‌های اصلی تغییر نمی‌کنند.", "Add a static logo or moving video as a second layer. Size, opacity, position and display timing are adjustable; source files remain unchanged."))
 if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئوی ترکیبی", "Render combined video")):
     try:
         import imageio_ffmpeg
@@ -212,30 +214,39 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 detail=(rr.stderr or "unknown")[-1600:]
                 raise RuntimeError(f"{tr('ساخت خروجی تایم‌لاین ناموفق شد', 'Timeline export failed')}: {detail}")
             final=joined
-            if overlay_image is not None:
+            if overlay_media is not None:
                 if overlay_end <= overlay_start:
                     raise ValueError(tr("پایان نمایش لایه باید بعد از زمان شروع باشد.", "Overlay end time must be after its start time."))
-                overlay_path=td/("overlay"+(Path(overlay_image.name).suffix or ".png"))
-                overlay_path.write_bytes(overlay_image.getvalue())
+                timeline_duration=float(transition_plan["total_duration"])
+                if overlay_start >= timeline_duration:
+                    raise ValueError(tr("زمان شروع لایه خارج از مدت ویدئو است.", "Overlay start is outside the video duration."))
+                overlay_end=min(float(overlay_end),timeline_duration)
+                overlay_path=td/("overlay"+(Path(overlay_media.name).suffix or ".png"))
+                overlay_path.write_bytes(overlay_media.getvalue())
                 overlay_width=int(1280*overlay_scale/100)
                 overlay_xy={
-                    "بالا راست": (f"W-w-32", "32"),
+                    "بالا راست": ("W-w-32", "32"),
                     "بالا چپ": ("32", "32"),
                     "مرکز": ("(W-w)/2", "(H-h)/2"),
                     "پایین راست": ("W-w-32", "H-h-32"),
                     "پایین چپ": ("32", "H-h-32"),
                 }[overlay_position]
+                overlay_is_video=Path(overlay_media.name).suffix.lower() in {".mp4",".mov",".mkv",".webm"}
+                overlay_input=(["-stream_loop","-1","-i",str(overlay_path)] if overlay_is_video else ["-loop","1","-framerate","30","-i",str(overlay_path)])
                 overlay_filter=(
-                    f"[1:v]format=rgba,scale={overlay_width}:-1[ov];"
+                    f"[1:v]setpts=PTS-STARTPTS,scale={overlay_width}:-1,"
+                    f"format=rgba,colorchannelmixer=aa={overlay_opacity/100:.3f}[ov];"
                     f"[0:v][ov]overlay=x={overlay_xy[0]}:y={overlay_xy[1]}:"
+                    f"eof_action=repeat:shortest=0:"
                     f"enable='between(t,{overlay_start:.3f},{overlay_end:.3f})'[v]"
                 )
                 layered=td/"ZENITH_layered.mp4"
                 rr=subprocess.run(
-                    [ffmpeg,"-y","-i",str(joined),"-loop","1","-i",str(overlay_path),
+                    [ffmpeg,"-y","-i",str(joined),*overlay_input,
                      "-filter_complex",overlay_filter,"-map","[v]","-map","0:a?",
+                     "-t",f"{timeline_duration:.3f}",
                      "-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p",
-                     "-c:a","copy","-shortest","-movflags","+faststart",str(layered)],
+                     "-c:a","copy","-movflags","+faststart",str(layered)],
                     capture_output=True,text=True,timeout=600,
                 )
                 if rr.returncode or not layered.exists():
