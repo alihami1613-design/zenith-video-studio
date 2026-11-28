@@ -3,6 +3,7 @@ from studio_theme import apply_theme
 import subprocess
 import tempfile
 from pathlib import Path
+from timeline import build_timeline_plan
 
 st.set_page_config(page_title="ZENITH Timeline", page_icon="🎞️", layout="wide")
 apply_theme()
@@ -96,32 +97,43 @@ if st.session_state.timeline_audio:
     selected_audio_idx=st.selectbox("انتخاب موسیقی/صدا",range(len(st.session_state.timeline_audio)),format_func=lambda n:st.session_state.timeline_audio[n]["name"],key="mix_audio_select")
 
 st.subheader("۶ — ترکیب کلیپ‌ها")
-st.caption("کلیپ‌ها طبق ترتیب شروع به هم متصل می‌شوند. خروجی 720p و 30fps با تنظیمات سبک ساخته می‌شود. فاصله‌های خالی و هم‌پوشانی هنوز در رندر اعمال نمی‌شوند.")
+st.caption("خروجی 720p و 30fps است. فاصله‌های خالی به‌صورت تصویر سیاه و سکوت وارد خروجی می‌شوند؛ هم‌پوشانی کلیپ‌ها برای جلوگیری از خروجی اشتباه متوقف می‌شود.")
 if len(st.session_state.timeline_video)>=2 and st.button("رندر ویدئوی ترکیبی"):
     try:
         import imageio_ffmpeg
         ffmpeg=imageio_ffmpeg.get_ffmpeg_exe()
-        ordered=sorted(st.session_state.timeline_video,key=lambda x:x.get("start",0))
+        plan=build_timeline_plan(st.session_state.timeline_video)
         with tempfile.TemporaryDirectory() as td:
             td=Path(td); segments=[]; progress=st.progress(0); status=st.empty()
-            for i,c in enumerate(ordered):
-                length=float(c["trim_out"])-float(c["trim_in"])
-                if length<=0: raise ValueError("یک کلیپ نقطه برش نامعتبر دارد.")
-                src=td/f"src_{i}{Path(c['name']).suffix or '.mp4'}"; seg=td/f"seg_{i}.mp4"
-                src.write_bytes(c["source"].getvalue()); status.write(f"پردازش کلیپ {i+1}/{len(ordered)}")
-                probe=subprocess.run([ffmpeg,"-i",str(src)],capture_output=True,text=True,timeout=60)
-                has_audio="Audio:" in (probe.stderr or "")
-                cmd=[ffmpeg,"-y","-ss",str(c["trim_in"]),"-i",str(src)]
-                if not has_audio:
-                    cmd += ["-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=44100"]
-                cmd += ["-t",str(length),"-map","0:v:0"]
-                cmd += (["-map","0:a:0?"] if has_audio else ["-map","1:a:0"])
-                cmd += ["-vf","scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30","-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2","-shortest","-movflags","+faststart",str(seg)]
+            for i,item in enumerate(plan):
+                seg=td/f"seg_{i}.mp4"
+                if item["kind"]=="gap":
+                    status.write(f"ساخت فاصله زمانی {item['duration']:.1f} ثانیه‌ای")
+                    gap=str(item["duration"])
+                    cmd=[ffmpeg,"-y","-f","lavfi","-i",f"color=c=black:s=1280x720:r=30:d={gap}",
+                         "-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=44100",
+                         "-t",gap,"-c:v","libx264","-preset","ultrafast","-crf","24",
+                         "-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2",
+                         "-shortest","-movflags","+faststart",str(seg)]
+                else:
+                    c=st.session_state.timeline_video[item["clip_index"]]
+                    length=float(item["duration"])
+                    src=td/f"src_{i}{Path(c['name']).suffix or '.mp4'}"
+                    src.write_bytes(c["source"].getvalue())
+                    status.write(f"پردازش کلیپ {i+1}/{len(plan)}: {c['name']}")
+                    probe=subprocess.run([ffmpeg,"-i",str(src)],capture_output=True,text=True,timeout=60)
+                    has_audio="Audio:" in (probe.stderr or "")
+                    cmd=[ffmpeg,"-y","-ss",str(item["trim_in"]),"-i",str(src)]
+                    if not has_audio:
+                        cmd += ["-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=44100"]
+                    cmd += ["-t",str(length),"-map","0:v:0"]
+                    cmd += (["-map","0:a:0?"] if has_audio else ["-map","1:a:0"])
+                    cmd += ["-vf","scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30","-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2","-shortest","-movflags","+faststart",str(seg)]
                 rr=subprocess.run(cmd,capture_output=True,text=True,timeout=300)
                 if rr.returncode or not seg.exists():
                     detail=(rr.stderr or "نامشخص")[-1200:]
-                    raise RuntimeError(f"پردازش کلیپ {i+1} ناموفق شد: {detail}")
-                segments.append(seg); progress.progress((i+1)/len(ordered))
+                    raise RuntimeError(f"ساخت بخش {i+1} تایم‌لاین ناموفق شد: {detail}")
+                segments.append(seg); progress.progress((i+1)/len(plan))
             listing=td/"concat.txt"
             listing.write_text("\n".join("file '"+p.as_posix()+"'" for p in segments),encoding="utf-8")
             joined=td/"joined.mp4"
@@ -159,4 +171,4 @@ if ordered:
 else:
     st.info("ویدئو اضافه کنید تا تایم‌لاین نمایش داده شود.")
 
-st.caption("امکانات موجود: افزودن چند ویدئو و صدا، پیش‌نمایش، برش، جابه‌جایی کلیپ، تنظیم زمان شروع، نمای گرافیکی، اتصال کلیپ‌ها، کنترل حجم صدا و خروجی MP4. امکانات پیشرفته مانند چندلایه، انتقال‌های تصویری، افکت و زمان‌بندی مستقل ترک‌ها در توسعه بعدی.")
+st.caption("امکانات موجود: افزودن چند ویدئو و صدا، پیش‌نمایش، برش، جابه‌جایی کلیپ، تنظیم زمان شروع، نمای گرافیکی، اتصال کلیپ‌ها، کنترل حجم صدا و خروجی MP4. فاصله‌های خالی به‌صورت سیاه رندر می‌شوند و هم‌پوشانی کلیپ‌ها پیش از رندر اعتبارسنجی می‌شود. امکانات پیشرفته مانند چندلایه، انتقال‌های تصویری و افکت در توسعه بعدی.")
