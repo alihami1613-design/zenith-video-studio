@@ -4,7 +4,7 @@ from studio_i18n import setup_language, tr
 import subprocess
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan
+from timeline import build_timeline_plan, build_transition_plan
 
 st.set_page_config(page_title="ZENITH Timeline", page_icon="🎞️", layout="wide")
 locale = setup_language()
@@ -105,6 +105,16 @@ if st.session_state.timeline_audio:
 
 st.subheader(tr("۶ — ترکیب کلیپ‌ها", "6 — Combine clips"))
 st.caption("خروجی 720p و 30fps است. فاصله‌های خالی به‌صورت تصویر سیاه و سکوت وارد خروجی می‌شوند؛ هم‌پوشانی کلیپ‌ها برای جلوگیری از خروجی اشتباه متوقف می‌شود.")
+transition_mode = st.selectbox(
+    tr("انتقال بین صحنه‌ها", "Scene transition"),
+    ["برش مستقیم", "محو شدن نرم (Crossfade)"],
+    format_func=lambda value: ({"برش مستقیم": "Straight cut", "محو شدن نرم (Crossfade)": "Soft crossfade"}.get(value, value) if locale == "en" else value),
+)
+transition_seconds = st.slider(
+    tr("مدت محوشدن (ثانیه)", "Crossfade duration (seconds)"),
+    min_value=0.2, max_value=1.2, value=0.5, step=0.1,
+    disabled=(transition_mode == "برش مستقیم"),
+)
 if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئوی ترکیبی", "Render combined video")):
     try:
         import imageio_ffmpeg
@@ -141,13 +151,49 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     detail=(rr.stderr or "نامشخص")[-1200:]
                     raise RuntimeError(f"ساخت بخش {i+1} تایم‌لاین ناموفق شد: {detail}")
                 segments.append(seg); progress.progress((i+1)/len(plan))
-            listing=td/"concat.txt"
-            listing.write_text("\n".join("file '"+p.as_posix()+"'" for p in segments),encoding="utf-8")
             joined=td/"joined.mp4"
-            rr=subprocess.run([ffmpeg,"-y","-f","concat","-safe","0","-i",str(listing),"-c","copy","-movflags","+faststart",str(joined)],capture_output=True,text=True,timeout=300)
+            transition_plan = build_transition_plan(
+                [float(item["duration"]) for item in plan],
+                transition_seconds if transition_mode != "برش مستقیم" else 0.0,
+            )
+            if transition_plan["duration"] > 0:
+                xfade_inputs = []
+                graph_parts = []
+                for i, segment in enumerate(segments):
+                    xfade_inputs += ["-i", str(segment)]
+                    graph_parts.append(
+                        f"[{i}:v]fps=30,format=yuv420p,settb=AVTB,setpts=PTS-STARTPTS[v{i}]"
+                    )
+                    graph_parts.append(
+                        f"[{i}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[a{i}]"
+                    )
+                last_video, last_audio = "v0", "a0"
+                for i, offset in enumerate(transition_plan["offsets"], start=1):
+                    next_video, next_audio = f"vx{i}", f"ax{i}"
+                    graph_parts.append(
+                        f"[{last_video}][v{i}]xfade=transition=fade:"
+                        f"duration={transition_plan['duration']:.3f}:offset={offset:.3f}[{next_video}]"
+                    )
+                    graph_parts.append(
+                        f"[{last_audio}][a{i}]acrossfade=d={transition_plan['duration']:.3f}:"
+                        f"c1=tri:c2=tri[{next_audio}]"
+                    )
+                    last_video, last_audio = next_video, next_audio
+                rr=subprocess.run(
+                    [ffmpeg,"-y",*xfade_inputs,"-filter_complex",";".join(graph_parts),
+                     "-map",f"[{last_video}]","-map",f"[{last_audio}]",
+                     "-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p",
+                     "-c:a","aac","-b:a","128k","-ar","44100","-ac","2",
+                     "-movflags","+faststart",str(joined)],
+                    capture_output=True,text=True,timeout=600,
+                )
+            else:
+                listing=td/"concat.txt"
+                listing.write_text("\n".join("file '"+p.as_posix()+"'" for p in segments),encoding="utf-8")
+                rr=subprocess.run([ffmpeg,"-y","-f","concat","-safe","0","-i",str(listing),"-c","copy","-movflags","+faststart",str(joined)],capture_output=True,text=True,timeout=300)
             if rr.returncode or not joined.exists():
-                detail=(rr.stderr or "نامشخص")[-1200:]
-                raise RuntimeError(f"اتصال کلیپ‌ها ناموفق شد: {detail}")
+                detail=(rr.stderr or "unknown")[-1600:]
+                raise RuntimeError(f"{tr('ساخت خروجی تایم‌لاین ناموفق شد', 'Timeline export failed')}: {detail}")
             final=joined
             if selected_audio_idx is not None:
                 aud=td/("music"+Path(st.session_state.timeline_audio[selected_audio_idx]["name"]).suffix)
