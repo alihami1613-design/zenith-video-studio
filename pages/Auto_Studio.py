@@ -5,8 +5,10 @@ from pathlib import Path
 
 import requests
 import streamlit as st
+from studio_theme import apply_theme
 import imageio_ffmpeg
 
+apply_theme()
 st.title("🌙 LUNAVERA — 15-Minute Sleep Video")
 st.caption("تولید خودکار ویدئوی افقی خواب عمیق | Full HD 1080p | بدون تدوین دستی")
 st.info("این ابزار مستقل از ZENITH Documentary Editor است و به پروژه‌های مستند دست نمی‌زند.")
