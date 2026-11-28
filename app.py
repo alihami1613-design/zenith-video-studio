@@ -3,7 +3,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-import streamlit as st\nfrom workflow import approve_stage, revoke_stage, stage_is_unlocked, completion_count
+import streamlit as st\nfrom workflow import approve_stage, revoke_stage, stage_is_unlocked, completion_count\nfrom workflow import approve_stage, revoke_stage, stage_is_unlocked, completion_count
 
 APP_DIR = Path(__file__).parent
 DATA_DIR = APP_DIR / "projects"
@@ -130,7 +130,7 @@ else:
  st.markdown("### "+T("workflow"))
  for index,(key,_) in enumerate(STAGES):
   label=T("stages")[index]
-  unlocked=index==0 or all(obj["approved"].get(prev,False) for prev,_ in STAGES[:index])
+  unlocked=stage_is_unlocked(obj["approved"],index)
   with st.expander(("✓ " if obj["approved"].get(key,False) else ("🔒 " if not unlocked else ""))+label,expanded=unlocked and not obj["approved"].get(key,False)):
    st.write(f'{T("status")}: **{T("approved") if obj["approved"].get(key,False) else T("pending")}**')
    note=st.text_area(T("notes"),value=obj["notes"].get(key,""),key=f"note_{key}",height=150)
