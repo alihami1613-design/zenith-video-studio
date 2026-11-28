@@ -130,6 +130,7 @@ overlay_position = overlay_cols[0].selectbox(
 )
 overlay_scale = overlay_cols[1].slider(tr("عرض لایه (%)", "Overlay width (%)"), 5, 60, 25, 1)
 overlay_opacity = overlay_cols[2].slider(tr("شفافیت لایه (%)", "Overlay opacity (%)"), 10, 100, 100, 5)
+overlay_fade = st.slider(tr("مدت محوشدن ورود و خروج (ثانیه)", "Overlay fade-in/out (seconds)"), 0.0, 1.0, 0.3, 0.1)
 overlay_timing = st.columns(2)
 overlay_start = overlay_timing[0].number_input(tr("شروع نمایش (ثانیه)", "Overlay start (seconds)"), min_value=0.0, value=0.0, step=0.5)
 overlay_end = overlay_timing[1].number_input(tr("پایان نمایش (ثانیه)", "Overlay end (seconds)"), min_value=0.1, value=10.0, step=0.5)
@@ -221,6 +222,8 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 if overlay_start >= timeline_duration:
                     raise ValueError(tr("زمان شروع لایه خارج از مدت ویدئو است.", "Overlay start is outside the video duration."))
                 overlay_end=min(float(overlay_end),timeline_duration)
+                overlay_duration=overlay_end-float(overlay_start)
+                effective_overlay_fade=min(float(overlay_fade),overlay_duration/2)
                 overlay_path=td/("overlay"+(Path(overlay_media.name).suffix or ".png"))
                 overlay_path.write_bytes(overlay_media.getvalue())
                 overlay_width=int(1280*overlay_scale/100)
@@ -235,7 +238,10 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 overlay_input=(["-stream_loop","-1","-i",str(overlay_path)] if overlay_is_video else ["-loop","1","-framerate","30","-i",str(overlay_path)])
                 overlay_filter=(
                     f"[1:v]setpts=PTS-STARTPTS,scale={overlay_width}:-1,"
-                    f"format=rgba,colorchannelmixer=aa={overlay_opacity/100:.3f}[ov];"
+                    f"format=rgba,fade=t=in:st=0:d={effective_overlay_fade:.3f}:alpha=1,"
+                    f"fade=t=out:st={max(0,overlay_duration-effective_overlay_fade):.3f}:"
+                    f"d={effective_overlay_fade:.3f}:alpha=1,"
+                    f"colorchannelmixer=aa={overlay_opacity/100:.3f}[ov];"
                     f"[0:v][ov]overlay=x={overlay_xy[0]}:y={overlay_xy[1]}:"
                     f"eof_action=repeat:shortest=0:"
                     f"enable='between(t,{overlay_start:.3f},{overlay_end:.3f})'[v]"
