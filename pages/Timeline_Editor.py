@@ -9,7 +9,7 @@ from timeline import build_timeline_plan
 st.set_page_config(page_title="ZENITH Timeline", page_icon="🎞️", layout="wide")
 locale = setup_language()
 apply_theme(direction="rtl" if locale == "fa" else "ltr")
-st.title(tr("🎞️ ZENITH — Timeline Editor", "🎞️ ZENITH — ویرایشگر تایم‌لاین"))
+st.title(tr("🎞️ ZENITH — ویرایشگر تایم‌لاین", "🎞️ ZENITH — Timeline Editor"))
 st.caption(tr("ویرایشگر مستقل و آزمایشی؛ پردازش سبک برای سازگاری با سیستم‌های معمولی.", "An independent, lightweight timeline editor designed for everyday computers."))
 st.warning(tr("این صفحه مستقل است و به صفحات Documentary_Editor و Auto_Studio دست نمی‌زند.", "This page is independent and does not modify Documentary_Editor or Auto_Studio."))
 
