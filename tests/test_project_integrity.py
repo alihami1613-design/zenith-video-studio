@@ -28,3 +28,9 @@ def test_streamlit_page_configuration_precedes_theme():
     auto = read("pages/Auto_Studio.py")
     assert "st.set_page_config" in auto
     assert auto.index("st.set_page_config") < auto.index("apply_theme()")
+
+
+def test_dashboard_handles_project_name_and_collision():
+    app = read("app.py")
+    assert 'r"[^\\w\\-]+"' in app
+    assert "while project_path(pid).exists()" in app
