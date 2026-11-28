@@ -8,102 +8,104 @@ from pathlib import Path
 import imageio_ffmpeg
 import streamlit as st
 from studio_theme import apply_theme
+from studio_i18n import setup_language, tr
 
 st.set_page_config(page_title="Advertising Studio", page_icon="🎬", layout="wide")
-apply_theme()
+locale = setup_language()
+apply_theme(direction="rtl" if locale == "fa" else "ltr")
 st.markdown("""
 <style>
-html, body, [class*="css"] { direction: rtl; text-align: right; }
+html, body, [class*="css"] { direction: ${DIRECTION}; text-align: ${ALIGN}; }
 .block-container { max-width: 1150px; padding-top: 1.5rem; }
 </style>
-""", unsafe_allow_html=True)
+""".replace("${DIRECTION}", "rtl" if locale == "fa" else "ltr").replace("${ALIGN}", "right" if locale == "fa" else "left"), unsafe_allow_html=True)
 
 st.title("🎬 ADVERTISING STUDIO")
-st.caption("استودیوی ساخت تیزر تبلیغاتی | Luxury • Cinematic • High Energy")
-st.info("این بخش مستقل است؛ فایل‌ها و پروژه‌های LUNAVERA و ZENITH را تغییر نمی‌دهد.")
+st.caption(tr("استودیوی ساخت تیزر تبلیغاتی | Luxury • Cinematic • High Energy", "Commercial video studio | Luxury • Cinematic • High Energy"))
+st.info(tr("این بخش مستقل است؛ فایل‌ها و پروژه‌های LUNAVERA و ZENITH را تغییر نمی‌دهد.", "This workspace is independent and does not modify LUNAVERA or ZENITH projects."))
 
 
-st.markdown("### ۱. ویدئوهای تبلیغاتی")
+st.markdown("### " + tr("۱. ویدئوهای تبلیغاتی", "1. Advertising videos"))
 videos = st.file_uploader(
-    "کلیپ‌ها را به ترتیب دلخواه انتخاب کن",
+    tr("کلیپ‌ها را به ترتیب دلخواه انتخاب کن", "Select video clips in your preferred order"),
     type=["mp4", "mov", "mkv", "avi", "webm"],
     accept_multiple_files=True,
     key="ad_video_assets",
 )
-st.caption("حداکثر ۱۲ کلیپ؛ هر فایل تا سقف ۲۰۰ مگابایت. از فوتیج‌هایی استفاده کن که مجوز استفاده تجاری‌شان را داری.")
+st.caption(tr("حداکثر ۱۲ کلیپ؛ هر فایل تا سقف ۲۰۰ مگابایت. از فوتیج‌هایی استفاده کن که مجوز استفاده تجاری‌شان را داری.", "Up to 12 clips; 200 MB per file. Use footage licensed for commercial use."))
 
-st.markdown("### ۲. تصاویر تبلیغاتی")
+st.markdown("### " + tr("۲. تصاویر تبلیغاتی", "2. Advertising images"))
 photos = st.file_uploader(
-    "عکس‌های محصول یا محیط را انتخاب کن",
+    tr("عکس‌های محصول یا محیط را انتخاب کن", "Select product or environment photos"),
     type=["jpg", "jpeg", "png", "webp"],
     accept_multiple_files=True,
     key="ad_photo_assets",
 )
-st.caption("می‌توانی عکس مبل را هم کنار ویدئوها اضافه کنی؛ تصاویر به صحنه‌های کوتاه با حرکت آرام دوربین تبدیل می‌شوند. مجموع عکس‌ها و کلیپ‌ها حداکثر ۱۲ فایل باشد.")
+st.caption(tr("می‌توانی عکس محصول را هم کنار ویدئوها اضافه کنی؛ تصاویر به صحنه‌های کوتاه با حرکت آرام دوربین تبدیل می‌شوند. مجموع عکس‌ها و کلیپ‌ها حداکثر ۱۲ فایل باشد.", "You can mix product photos with videos; photos become short scenes with gentle camera movement. Use up to 12 assets in total."))
 
 c1, c2 = st.columns(2)
 with c1:
-    music = st.file_uploader("موسیقی تبلیغاتی (اختیاری؛ موسیقی پیش‌فرض موجود است)", type=["mp3", "wav", "m4a", "aac", "ogg"], key="ad_music")
+    music = st.file_uploader(tr("موسیقی تبلیغاتی (اختیاری؛ موسیقی پیش‌فرض موجود است)", "Ad music (optional; default music available)"), type=["mp3", "wav", "m4a", "aac", "ogg"], key="ad_music")
 with c2:
-    narration = st.file_uploader("گویندگی (اختیاری)", type=["mp3", "wav", "m4a", "aac", "ogg"], key="ad_voice")
+    narration = st.file_uploader(tr("گویندگی (اختیاری)", "Voice-over (optional)"), type=["mp3", "wav", "m4a", "aac", "ogg"], key="ad_voice")
 
-st.markdown("### ۳. تنظیمات تدوین")
+st.markdown("### " + tr("۳. تنظیمات تدوین", "3. Editing settings"))
 a, b, c, d = st.columns(4)
 with a:
-    duration = st.selectbox("مدت خروجی", [15, 30, 45, 60], index=0, format_func=lambda x: f"{x} ثانیه")
+    duration = st.selectbox(tr("مدت خروجی", "Export duration"), [15, 30, 45, 60], index=0, format_func=lambda x: f"{x} {tr('ثانیه', 'seconds')}")
 with b:
-    orientation = st.selectbox("قالب تصویر", ["عمودی 9:16 — اینستاگرام Reels", "افقی 16:9"], index=0)
+    orientation = st.selectbox(tr("قالب تصویر", "Aspect ratio"), ["عمودی 9:16 — اینستاگرام Reels", "افقی 16:9"], index=0, format_func=lambda x: ({"عمودی 9:16 — اینستاگرام Reels": "Vertical 9:16 — Instagram Reels", "افقی 16:9": "Horizontal 16:9"}.get(x, x) if locale == "en" else x))
 with c:
-    style = st.selectbox("حال‌وهوای رنگ", ["لوکس مشکی و طلایی", "سینمایی طبیعی", "پرکنتراست و پرانرژی"])
+    style = st.selectbox(tr("حال‌وهوای رنگ", "Color mood"), ["لوکس مشکی و طلایی", "سینمایی طبیعی", "پرکنتراست و پرانرژی"], format_func=lambda x: ({"لوکس مشکی و طلایی": "Luxury black & gold", "سینمایی طبیعی": "Natural cinematic", "پرکنتراست و پرانرژی": "High-contrast & energetic"}.get(x, x) if locale == "en" else x))
 with d:
-    quality = st.selectbox("کیفیت خروجی", ["1080p متعادل", "1080p با حجم کمتر"], index=0)
+    quality = st.selectbox(tr("کیفیت خروجی", "Export quality"), ["1080p متعادل", "1080p با حجم کمتر"], index=0, format_func=lambda x: ({"1080p متعادل": "1080p Balanced", "1080p با حجم کمتر": "1080p Smaller file"}.get(x, x) if locale == "en" else x))
 
-st.markdown("#### ۴. کارگردانی و جلوه‌های تصویری")
+st.markdown("#### " + tr("۴. کارگردانی و جلوه‌های تصویری", "4. Direction & visual effects"))
 e1, e2, e3 = st.columns(3)
 with e1:
     edit_preset = st.selectbox(
-        "سبک تدوین",
+        tr("سبک تدوین", "Editing style"),
         ["LUXURY — لوکس و شیک", "CINEMATIC — سینمایی", "DYNAMIC — پرانرژی"],
         index=0,
     )
 with e2:
     transition = st.selectbox(
-        "اتصال صحنه‌ها",
+        tr("اتصال صحنه‌ها", "Scene transition"),
         ["محو شدن نرم بین صحنه‌ها (Crossfade)", "برش حرفه‌ای", "محو شدن از سیاهی"],
         index=0,
     )
 with e3:
-    vfx_strength = st.slider("شدت جلوه تصویری", 0, 100, 45)
+    vfx_strength = st.slider(tr("شدت جلوه تصویری", "Visual effect strength"), 0, 100, 45)
 
-st.markdown("#### ۵. موشن‌گرافیک متحرک")
-motion_graphics = st.checkbox("افزودن موشن‌گرافیک تبلیغاتی", value=True)
-mg_title = st.text_input("تیتر اصلی موشن‌گرافیک", value="DISCOVER THE DIFFERENCE", max_chars=48)
-mg_subtitle = st.text_input("زیرتیتر", value="DESIGNED FOR YOUR LIFESTYLE", max_chars=64)
-mg_cta = st.text_input("متن دعوت به اقدام", value="LEARN MORE", max_chars=24)
-mg_style = st.selectbox("جایگاه و سبک نمایش", ["لوکس — پایین تصویر", "مدرن — مرکز تصویر", "مینیمال — گوشه پایین"], index=0)
+st.markdown("#### " + tr("۵. موشن‌گرافیک متحرک", "5. Animated motion graphics"))
+motion_graphics = st.checkbox(tr("افزودن موشن‌گرافیک تبلیغاتی", "Add advertising motion graphics"), value=True)
+mg_title = st.text_input(tr("تیتر اصلی موشن‌گرافیک", "Main motion-graphic title"), value="DISCOVER THE DIFFERENCE", max_chars=48)
+mg_subtitle = st.text_input(tr("زیرتیتر", "Subtitle"), value="DESIGNED FOR YOUR LIFESTYLE", max_chars=64)
+mg_cta = st.text_input(tr("متن دعوت به اقدام", "Call-to-action text"), value="LEARN MORE", max_chars=24)
+mg_style = st.selectbox(tr("جایگاه و سبک نمایش", "Layout and display style"), ["لوکس — پایین تصویر", "مدرن — مرکز تصویر", "مینیمال — گوشه پایین"], index=0)
 
 
-with st.expander("🎛️ کنترل‌های تکمیلی افکت حرفه‌ای", expanded=False):
-    fx_mode = st.selectbox("افکت ویژه", ["بدون افکت اضافه", "Glow نرم", "فیلم قدیمی (Film)", "سیاه‌وسفید", "RGB Split ساده (Glitch رنگی)"], index=0)
-    glow_amount = st.slider("شدت Glow", 0, 100, 30, disabled=(fx_mode != "Glow نرم"))
-    grain_amount = st.slider("میزان Grain", 0, 100, 15, disabled=(fx_mode != "فیلم قدیمی (Film)"))
-    use_flash = st.checkbox("افکت Flash کوتاه (روشنایی)", value=False)
+with st.expander(tr("🎛️ کنترل‌های تکمیلی افکت حرفه‌ای", "🎛️ Advanced effect controls"), expanded=False):
+    fx_mode = st.selectbox(tr("افکت ویژه", "Special effect"), ["بدون افکت اضافه", "Glow نرم", "فیلم قدیمی (Film)", "سیاه‌وسفید", "RGB Split ساده (Glitch رنگی)"], index=0)
+    glow_amount = st.slider(tr("شدت Glow", "Glow intensity"), 0, 100, 30, disabled=(fx_mode != "Glow نرم"))
+    grain_amount = st.slider(tr("میزان Grain", "Film grain amount"), 0, 100, 15, disabled=(fx_mode != "فیلم قدیمی (Film)"))
+    use_flash = st.checkbox(tr("افکت Flash کوتاه (روشنایی)", "Short flash effect (brightness)"), value=False)
 
 if orientation.startswith("عمودی"):
     output_w, output_h = 1080, 1920
 else:
     output_w, output_h = 1920, 1080
 
-music_level = st.slider("بلندی موسیقی", 0, 100, 28)
-voice_level = st.slider("بلندی گویندگی", 0, 150, 100)
+music_level = st.slider(tr("بلندی موسیقی", "Music volume"), 0, 100, 28)
+voice_level = st.slider(tr("بلندی گویندگی", "Voice-over volume"), 0, 150, 100)
 if music:
     st.audio(music)
 else:
-    st.caption("اگر موسیقی بارگذاری نکنی، برنامه موسیقی تبلیغاتی پیش‌فرض را از Wikimedia Commons دریافت می‌کند.")
+    st.caption(tr("اگر موسیقی بارگذاری نکنی، برنامه موسیقی تبلیغاتی پیش‌فرض را از Wikimedia Commons دریافت می‌کند.", "If you do not upload music, the studio will try to fetch the default track from Wikimedia Commons."))
 if narration:
     st.audio(narration)
 
-st.markdown("### 🧠 OFFLINE AD DIRECTOR — کارگردان هوشمند آفلاین")
+st.markdown("### 🧠 OFFLINE AD DIRECTOR — " + tr("کارگردان هوشمند آفلاین", "Offline creative director"))
 st.caption("بدون API Key، بدون ارسال فایل به اینترنت و بدون هزینه سرویس هوش مصنوعی. برنامه بر اساس نام فایل‌ها، نوع رسانه و تنظیمات تدوین، یک نقشه اجرایی پیشنهادی می‌سازد؛ این نسخه هنوز محتوای تصویری داخل کلیپ را مانند یک مدل بینایی درک نمی‌کند.")
 
 with st.expander("🎬 طراحی خودکار سناریو و برنامه تدوین", expanded=True):
@@ -191,7 +193,7 @@ def media_duration(ffmpeg, path):
     hours, minutes, seconds = match.groups()
     return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
 
-if st.button("✨ ساخت تیزر تبلیغاتی", type="primary", use_container_width=True):
+if st.button(tr("✨ ساخت تیزر تبلیغاتی", "✨ Render advertising video"), type="primary", use_container_width=True):
     assets_count = len(videos or []) + len(photos or [])
     if assets_count == 0:
         st.error("ابتدا حداقل یک کلیپ ویدئویی یا یک عکس انتخاب کن.")
