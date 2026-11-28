@@ -77,3 +77,55 @@ def test_crossfade_can_be_disabled():
     assert result["duration"] == 0
     assert result["offsets"] == []
     assert result["total_duration"] == 5
+
+
+
+def test_audio_track_validation_accepts_independent_timing_and_fades():
+    from timeline import validate_audio_tracks
+    result = validate_audio_tracks([
+        {"index": 2, "gain": 0.6, "start": 3, "end": 9, "fade_in": 1, "fade_out": 2}
+    ], 12)
+    assert result == [{
+        "gain": 0.6, "start": 3, "end": 9, "fade_in": 1,
+        "fade_out": 2, "index": 2
+    }]
+
+
+def test_audio_track_validation_clamps_end_and_fades_to_timeline():
+    from timeline import validate_audio_tracks
+    result = validate_audio_tracks([
+        {"index": 0, "gain": 1, "start": 8, "end": 0, "fade_in": 5, "fade_out": 5}
+    ], 10)
+    assert result[0]["end"] == 10
+    assert result[0]["fade_in"] == 2
+    assert result[0]["fade_out"] == 2
+
+
+def test_audio_track_validation_rejects_invalid_values():
+    from timeline import validate_audio_tracks
+    invalid_tracks = [
+        {"index": 0, "gain": 2.1},
+        {"index": 0, "start": -1},
+        {"index": 0, "start": 5, "end": 4},
+        {"index": 0, "fade_in": -0.1},
+        {"index": 0, "gain": float("nan")},
+        {"index": 0, "start": 10},
+    ]
+    for track in invalid_tracks:
+        try:
+            validate_audio_tracks([track], 10)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Invalid audio track was accepted: {track}")
+
+
+def test_audio_track_validation_rejects_invalid_timeline_duration():
+    from timeline import validate_audio_tracks
+    for duration in (0, -1, float("inf")):
+        try:
+            validate_audio_tracks([], duration)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid timeline duration must be rejected")
