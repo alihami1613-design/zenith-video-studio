@@ -127,25 +127,36 @@ transition_seconds = st.slider(
     disabled=(transition_mode == "برش مستقیم"),
 )
 
-st.markdown("#### " + tr("لایه تصویری دوم (V2)", "Secondary visual layer (V2)"))
+st.markdown("#### " + tr("لایه‌های تصویری مستقل (V2، V3، ...)", "Independent visual layers (V2, V3, ...)"))
 overlay_media = st.file_uploader(
-    tr("فایل لایه دوم (تصویر یا ویدئو)", "Secondary layer file (image or video)"),
+    tr("فایل‌های لایه تصویری (تصویر یا ویدئو)", "Visual layer files (images or videos)"),
     type=["png", "jpg", "jpeg", "webp", "mp4", "mov", "mkv", "webm"],
-    key="timeline_overlay_media",
+    accept_multiple_files=True,
+    key="timeline_overlay_media_multi",
 )
-overlay_cols = st.columns(3)
-overlay_position = overlay_cols[0].selectbox(
-    tr("جایگاه لایه", "Overlay position"),
-    ["بالا راست", "بالا چپ", "مرکز", "پایین راست", "پایین چپ"],
-    format_func=lambda value: ({"بالا راست": "Top right", "بالا چپ": "Top left", "مرکز": "Center", "پایین راست": "Bottom right", "پایین چپ": "Bottom left"}.get(value, value) if locale == "en" else value),
-)
-overlay_scale = overlay_cols[1].slider(tr("عرض لایه (%)", "Overlay width (%)"), 5, 60, 25, 1)
-overlay_opacity = overlay_cols[2].slider(tr("شفافیت لایه (%)", "Overlay opacity (%)"), 10, 100, 100, 5)
-overlay_fade = st.slider(tr("مدت محوشدن ورود و خروج (ثانیه)", "Overlay fade-in/out (seconds)"), 0.0, 1.0, 0.3, 0.1)
-overlay_timing = st.columns(2)
-overlay_start = overlay_timing[0].number_input(tr("شروع نمایش (ثانیه)", "Overlay start (seconds)"), min_value=0.0, value=0.0, step=0.5)
-overlay_end = overlay_timing[1].number_input(tr("پایان نمایش (ثانیه)", "Overlay end (seconds)"), min_value=0.1, value=10.0, step=0.5)
-st.caption(tr("می‌توانی لوگوی ثابت یا ویدئوی متحرک را به‌عنوان لایه دوم اضافه کنی. اندازه، شفافیت، جایگاه و بازه نمایش قابل تنظیم است؛ فایل‌های اصلی تغییر نمی‌کنند.", "Add a static logo or moving video as a second layer. Size, opacity, position and display timing are adjustable; source files remain unchanged."))
+visual_tracks=[]
+position_values=["بالا راست", "بالا چپ", "مرکز", "پایین راست", "پایین چپ"]
+position_labels={"بالا راست":"Top right","بالا چپ":"Top left","مرکز":"Center","پایین راست":"Bottom right","پایین چپ":"Bottom left"}
+for visual_idx, visual_file in enumerate(overlay_media or []):
+    with st.expander(f"V{visual_idx+2} · {visual_file.name}", expanded=(visual_idx==0)):
+        track_cols=st.columns(3)
+        visual_position=track_cols[0].selectbox(
+            tr("جایگاه لایه", "Layer position"),position_values,
+            format_func=lambda value: position_labels.get(value,value) if locale=="en" else value,
+            key=f"visual_position_{visual_idx}",
+        )
+        visual_scale=track_cols[1].slider(tr("عرض لایه (%)","Layer width (%)"),5,80,25,1,key=f"visual_scale_{visual_idx}")
+        visual_opacity=track_cols[2].slider(tr("شفافیت (%)","Opacity (%)"),10,100,100,5,key=f"visual_opacity_{visual_idx}")
+        timing_cols=st.columns(3)
+        visual_start=timing_cols[0].number_input(tr("شروع نمایش (ثانیه)","Display start (seconds)"),min_value=0.0,value=0.0,step=0.5,key=f"visual_start_{visual_idx}")
+        visual_end=timing_cols[1].number_input(tr("پایان نمایش (ثانیه)","Display end (seconds)؛ صفر = انتها"),min_value=0.0,value=0.0,step=0.5,key=f"visual_end_{visual_idx}")
+        visual_fade=timing_cols[2].number_input(tr("Fade ورود/خروج","Fade in/out"),min_value=0.0,max_value=5.0,value=0.3,step=0.1,key=f"visual_fade_{visual_idx}")
+        visual_tracks.append({
+            "index":visual_idx,"name":visual_file.name,"source":visual_file,
+            "position":visual_position,"scale":visual_scale,"opacity":visual_opacity,
+            "start":visual_start,"end":visual_end,"fade":visual_fade,
+        })
+st.caption(tr("چند لوگو، تصویر یا ویدئو را هم‌زمان در لایه‌های جدا اضافه کن؛ هر لایه تنظیمات مستقل دارد و می‌توانی آن‌ها را در بازه‌های زمانی متفاوت نمایش بدهی. فایل‌های اصلی تغییر نمی‌کنند.", "Add multiple logos, images or videos on separate layers. Every layer has independent settings and can appear during its own time range. Original files remain unchanged."))
 if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئوی ترکیبی", "Render combined video")):
     try:
         import imageio_ffmpeg
@@ -226,50 +237,54 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 detail=(rr.stderr or "unknown")[-1600:]
                 raise RuntimeError(f"{tr('ساخت خروجی تایم‌لاین ناموفق شد', 'Timeline export failed')}: {detail}")
             final=joined
-            if overlay_media is not None:
-                if overlay_end <= overlay_start:
-                    raise ValueError(tr("پایان نمایش لایه باید بعد از زمان شروع باشد.", "Overlay end time must be after its start time."))
+            if visual_tracks:
                 timeline_duration=float(transition_plan["total_duration"])
-                if overlay_start >= timeline_duration:
-                    raise ValueError(tr("زمان شروع لایه خارج از مدت ویدئو است.", "Overlay start is outside the video duration."))
-                overlay_end=min(float(overlay_end),timeline_duration)
-                overlay_duration=overlay_end-float(overlay_start)
-                effective_overlay_fade=min(float(overlay_fade),overlay_duration/2)
-                overlay_path=td/("overlay"+(Path(overlay_media.name).suffix or ".png"))
-                overlay_path.write_bytes(overlay_media.getvalue())
-                overlay_width=int(1280*overlay_scale/100)
                 overlay_xy={
                     "بالا راست": ("W-w-32", "32"),
                     "بالا چپ": ("32", "32"),
                     "مرکز": ("(W-w)/2", "(H-h)/2"),
                     "پایین راست": ("W-w-32", "H-h-32"),
                     "پایین چپ": ("32", "H-h-32"),
-                }[overlay_position]
-                overlay_is_video=Path(overlay_media.name).suffix.lower() in {".mp4",".mov",".mkv",".webm"}
-                overlay_input=(["-stream_loop","-1","-i",str(overlay_path)] if overlay_is_video else ["-loop","1","-framerate","30","-i",str(overlay_path)])
-                overlay_filter=(
-                    f"[1:v]setpts=PTS-STARTPTS,scale={overlay_width}:-1,"
-                    f"format=rgba,fade=t=in:st=0:d={effective_overlay_fade:.3f}:alpha=1,"
-                    f"fade=t=out:st={max(0,overlay_duration-effective_overlay_fade):.3f}:"
-                    f"d={effective_overlay_fade:.3f}:alpha=1,"
-                    f"colorchannelmixer=aa={overlay_opacity/100:.3f}[ov];"
-                    f"[0:v][ov]overlay=x={overlay_xy[0]}:y={overlay_xy[1]}:"
-                    f"eof_action=repeat:shortest=0:"
-                    f"enable='between(t,{overlay_start:.3f},{overlay_end:.3f})'[v]"
-                )
-                layered=td/"ZENITH_layered.mp4"
-                rr=subprocess.run(
-                    [ffmpeg,"-y","-i",str(joined),*overlay_input,
-                     "-filter_complex",overlay_filter,"-map","[v]","-map","0:a?",
-                     "-t",f"{timeline_duration:.3f}",
-                     "-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p",
-                     "-c:a","copy","-movflags","+faststart",str(layered)],
-                    capture_output=True,text=True,timeout=600,
-                )
-                if rr.returncode or not layered.exists():
-                    detail=(rr.stderr or "unknown")[-1600:]
-                    raise RuntimeError(f"{tr('ساخت لایه تصویری ناموفق شد', 'Overlay render failed')}: {detail}")
-                final=layered
+                }
+                for visual_no, visual in enumerate(visual_tracks):
+                    visual_start=float(visual["start"])
+                    if visual["end"] > 0 and visual["end"] <= visual_start:
+                        raise ValueError(tr("پایان لایه باید بعد از شروع باشد.", "Layer end must be after its start."))
+                    if visual_start >= timeline_duration:
+                        raise ValueError(tr("شروع لایه خارج از مدت ویدئو است.", "Layer starts outside the video duration."))
+                    visual_end=min(float(visual["end"]) if visual["end"] > 0 else timeline_duration,timeline_duration)
+                    visual_duration=visual_end-visual_start
+                    visual_fade=min(float(visual["fade"]),visual_duration/2)
+                    visual_path=td/("visual_"+str(visual_no)+(Path(visual["name"]).suffix or ".png"))
+                    visual_path.write_bytes(visual["source"].getvalue())
+                    visual_width=int(1280*int(visual["scale"])/100)
+                    x,y=overlay_xy[visual["position"]]
+                    is_video=Path(visual["name"]).suffix.lower() in {".mp4",".mov",".mkv",".webm"}
+                    visual_input=(["-stream_loop","-1","-i",str(visual_path)] if is_video else ["-loop","1","-framerate","30","-i",str(visual_path)])
+                    alpha_filters=[]
+                    if visual_fade > 0:
+                        alpha_filters += [
+                            f"fade=t=in:st=0:d={visual_fade:.3f}:alpha=1",
+                            f"fade=t=out:st={max(0,visual_duration-visual_fade):.3f}:d={visual_fade:.3f}:alpha=1",
+                        ]
+                    visual_chain=(f"[1:v]setpts=PTS-STARTPTS,scale={visual_width}:-1,format=rgba,"
+                                  + (",".join(alpha_filters)+"," if alpha_filters else "")
+                                  + f"colorchannelmixer=aa={int(visual['opacity'])/100:.3f}[ov];"
+                                  + f"[0:v][ov]overlay=x={x}:y={y}:eof_action=repeat:shortest=0:"
+                                  + f"enable='between(t,{visual_start:.3f},{visual_end:.3f})'[v]")
+                    layered=td/f"ZENITH_visual_layer_{visual_no+1}.mp4"
+                    rr=subprocess.run(
+                        [ffmpeg,"-y","-i",str(final),*visual_input,
+                         "-filter_complex",visual_chain,"-map","[v]","-map","0:a?",
+                         "-t",f"{timeline_duration:.3f}",
+                         "-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p",
+                         "-c:a","copy","-movflags","+faststart",str(layered)],
+                        capture_output=True,text=True,timeout=600,
+                    )
+                    if rr.returncode or not layered.exists():
+                        detail=(rr.stderr or "unknown")[-1600:]
+                        raise RuntimeError(f"{tr('رندر لایه تصویری ناموفق شد','Visual layer render failed')} {visual_no+1}: {detail}")
+                    final=layered
             if audio_tracks:
                 timeline_duration=float(transition_plan["total_duration"])
                 from timeline import validate_audio_tracks
@@ -329,16 +344,19 @@ if ordered:
         if total:
             left=min(100,start/total*100); width=max(1,min(100-left,duration/total*100))
             st.markdown(f'<div style="font-size:13px;margin-top:7px">{j+1} · {c["name"]} ({start:.1f}–{start+duration:.1f}s)</div><div style="background:rgba(120,120,120,.16);height:26px;border-radius:6px;position:relative;overflow:hidden"><div style="position:absolute;left:{left:.2f}%;width:{width:.2f}%;height:26px;background:#4c83c3;border-radius:6px;color:white;text-align:center;line-height:26px;font-size:12px;overflow:hidden">V1 · {duration:.1f}s</div></div>',unsafe_allow_html=True)
-    if overlay_media is not None and total > 0:
-        layer_left=min(100,max(0,overlay_start/total*100))
-        layer_width=max(0,min(100-layer_left,(min(overlay_end,total)-overlay_start)/total*100))
+    for visual_no, visual in enumerate(visual_tracks):
+        visual_start=max(0,float(visual["start"]))
+        visual_end=min(float(visual["end"]) if visual["end"]>0 else total,total)
+        layer_left=min(100,visual_start/total*100)
+        layer_width=max(0,min(100-layer_left,(visual_end-visual_start)/total*100))
+        safe_name=__import__("html").escape(str(visual["name"]))
         st.markdown(
-            f'<div style="font-size:13px;margin-top:10px">V2 · {tr("لایه تصویری/ویدئویی", "Visual/video overlay")} ({overlay_start:.1f}–{min(overlay_end,total):.1f}s)</div>'
+            f'<div style="font-size:13px;margin-top:10px">V{visual_no+2} · {safe_name} ({visual_start:.1f}–{visual_end:.1f}s)</div>'
             f'<div style="background:rgba(120,120,120,.16);height:26px;border-radius:6px;position:relative;overflow:hidden">'
-            f'<div style="position:absolute;left:{layer_left:.2f}%;width:{layer_width:.2f}%;height:26px;background:#b08b45;border-radius:6px;color:white;text-align:center;line-height:26px;font-size:12px">V2 · {overlay_opacity}%</div></div>',
+            f'<div style="position:absolute;left:{layer_left:.2f}%;width:{layer_width:.2f}%;height:26px;background:#b08b45;border-radius:6px;color:white;text-align:center;line-height:26px;font-size:12px">V{visual_no+2} · {visual["opacity"]}%</div></div>',
             unsafe_allow_html=True,
         )
 else:
     st.info(tr("ویدئو اضافه کنید تا تایم‌لاین نمایش داده شود.", "Add videos to display the timeline."))
 
-st.caption(tr("امکانات موجود: افزودن چند ویدئو و صدا، میکس هم‌زمان چند لایه صوتی با زمان‌بندی و Fade مستقل، پیش‌نمایش، برش، جابه‌جایی کلیپ، نمای گرافیکی و خروجی MP4. فاصله‌های خالی به‌صورت سیاه رندر می‌شوند و هم‌پوشانی کلیپ‌ها پیش از رندر اعتبارسنجی می‌شود. لایه دوم تصویر/ویدئو با تنظیم شفافیت و زمان نمایش و انتقال Crossfade در دسترس است؛ امکانات بیشتر در توسعه بعدی اضافه می‌شوند.", "Available: multiple video/audio imports, simultaneous multitrack audio mixing with independent timing, volume and fades, preview, trimming, clip reordering, visual timeline and MP4 export. Gaps render as black video and overlaps are validated before rendering. A second image/video layer with opacity and timing controls, plus crossfade transitions, is available. More advanced tools are planned for later development."))
+st.caption(tr("امکانات موجود: افزودن چند ویدئو و صدا، میکس هم‌زمان چند لایه صوتی با زمان‌بندی و Fade مستقل، پیش‌نمایش، برش، جابه‌جایی کلیپ، نمای گرافیکی و خروجی MP4. فاصله‌های خالی به‌صورت سیاه رندر می‌شوند و هم‌پوشانی کلیپ‌ها پیش از رندر اعتبارسنجی می‌شود. چند لایه مستقل تصویر/ویدئو با تنظیم اندازه، جایگاه، شفافیت و زمان نمایش و انتقال Crossfade در دسترس است؛ امکانات بیشتر در توسعه بعدی اضافه می‌شوند.", "Available: multiple video/audio imports, simultaneous multitrack audio mixing with independent timing, volume and fades, preview, trimming, clip reordering, visual timeline and MP4 export. Gaps render as black video and overlaps are validated before rendering. Multiple independent image/video layers with size, position, opacity and timing controls, plus crossfade transitions, are available. More advanced tools are planned for later development."))
