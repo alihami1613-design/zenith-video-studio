@@ -22,3 +22,9 @@ def test_secrets_not_committed_as_environment_values():
     example = read(".env.example")
     assert "YOUR_API_KEY" not in example
     assert "LLM_API_KEY=" in example
+
+
+def test_streamlit_page_configuration_precedes_theme():
+    auto = read("pages/Auto_Studio.py")
+    assert "st.set_page_config" in auto
+    assert auto.index("st.set_page_config") < auto.index("apply_theme()")
