@@ -14,25 +14,37 @@ apply_theme(direction="rtl" if locale == "fa" else "ltr")
 st.markdown("""
 <style>
 :root { color-scheme: dark; }
-.block-container { max-width: 1800px !important; padding-top: .8rem !important; }
+.block-container { max-width: 1900px !important; padding: .65rem 1.4rem 2.5rem !important; }
 [data-testid="stAppViewContainer"] { background: radial-gradient(ellipse at 50% -18%, #29251d 0%, #111214 42%, #090a0c 100%); }
-.zenith-topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 20px; margin:0 0 14px; border:1px solid #55462a; border-radius:14px; background:linear-gradient(110deg,#1d1d1e,#111214 65%,#211b11); box-shadow:0 10px 32px #0006; }
+[data-testid="stSidebar"] { background:linear-gradient(180deg,#171719,#0d0e10); border-inline-end:1px solid #67532f; }
+.zenith-topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:13px 18px; margin:0 0 14px; border:1px solid #55462a; border-radius:12px; background:linear-gradient(110deg,#202124,#111214 62%,#211b11); box-shadow:0 12px 35px #0007; }
 .zenith-brand { color:#e4c577; font-size:19px; font-weight:850; letter-spacing:2px; }
-.zenith-subbrand { color:#aaa39a; font-size:11px; letter-spacing:2px; }
-.zenith-tools { display:flex; gap:7px; flex-wrap:wrap; }
-.zenith-tool { color:#d5d0c7; border:1px solid #49433a; background:#17181a; border-radius:7px; padding:7px 11px; font-size:12px; }
-.zenith-tool.active { color:#f0d48b; border-color:#a78648; background:#302719; }
-.zenith-panel { border:1px solid #393a3d; border-radius:12px; background:linear-gradient(145deg,#1b1c1f,#121315); padding:13px 15px; min-height:110px; box-shadow:0 8px 22px #0003; }
-.zenith-panel-title { color:#d9bd79; font-size:12px; font-weight:800; letter-spacing:1px; margin-bottom:10px; }
-.zenith-media-item { color:#d5d5d5; padding:7px 8px; margin:4px 0; border-radius:6px; background:#24262a; font-size:12px; overflow-wrap:anywhere; }
-.zenith-muted { color:#8d9096; font-size:11px; }
-.zenith-screen { border:1px solid #4a4334; border-radius:10px; background:linear-gradient(135deg,#090b0f,#17191e); padding:9px; }
-.zenith-screen-label { text-align:center; color:#b9b2a5; font-size:11px; padding:5px; letter-spacing:1px; }
-.zenith-track-label { color:#cbb57e; font-size:12px; font-weight:700; margin:10px 0 5px; }
-.zenith-status { display:flex; justify-content:space-between; color:#a5a5a5; font-size:11px; padding:9px 13px; border:1px solid #343538; border-radius:8px; background:#101113; margin:12px 0; }
-div[data-testid="stExpander"] { border-color:#45413a; background:linear-gradient(145deg,#191a1c,#121315); }
-div[data-testid="stFileUploader"] { border:1px dashed #75613b; border-radius:10px; padding:5px; background:#171719; }
-.stButton>button { min-height:38px; }
+.zenith-subbrand { color:#aaa39a; font-size:10px; letter-spacing:2px; margin-top:3px; }
+.zenith-tools { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+.zenith-tool { color:#bdb8ae; border:1px solid #393a3d; background:#151619; border-radius:6px; padding:8px 12px; font-size:11px; letter-spacing:.5px; }
+.zenith-tool.active { color:#f0d48b; border-color:#a78648; background:linear-gradient(180deg,#3a3020,#241e14); box-shadow:inset 0 1px #e6c77a22; }
+.zenith-panel { border:1px solid #393a3d; border-radius:10px; background:linear-gradient(145deg,#1c1d20,#111214); padding:12px 13px; min-height:110px; box-shadow:0 8px 22px #0004; }
+.zenith-panel-title { color:#d9bd79; font-size:11px; font-weight:800; letter-spacing:1px; margin-bottom:10px; }
+.zenith-media-item { color:#d5d5d5; padding:7px 8px; margin:4px 0; border:1px solid #303136; border-radius:5px; background:#202226; font-size:11px; overflow-wrap:anywhere; }
+.zenith-muted { color:#858991; font-size:10px; }
+.zenith-screen { border:1px solid #51452f; border-radius:9px; background:linear-gradient(135deg,#07080b,#17191e); padding:9px; box-shadow:inset 0 0 28px #0008; }
+.zenith-screen-label { text-align:center; color:#b9b2a5; font-size:10px; padding:5px; letter-spacing:1.2px; border-bottom:1px solid #34312b; margin-bottom:8px; }
+.zenith-status { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; color:#a5a5a5; font-size:10px; padding:9px 13px; border:1px solid #343538; border-radius:7px; background:#101113; margin:12px 0; }
+.zenith-track-label { color:#cbb57e; font-size:11px; font-weight:700; margin:10px 0 5px; }
+.zenith-timeline { border:1px solid #3c3d40; border-radius:10px; overflow:hidden; background:#101114; padding:12px; box-shadow:0 12px 28px #0005; }
+.zenith-ruler { display:flex; justify-content:space-between; color:#858991; font:10px/1.5 monospace; padding:0 3px 8px 116px; border-bottom:1px solid #37383b; margin-bottom:7px; }
+.zenith-lane { display:grid; grid-template-columns:108px minmax(0,1fr); gap:8px; align-items:center; min-height:36px; border-bottom:1px solid #27292d; padding:4px 0; }
+.zenith-lane-name { color:#aaa69d; font-size:10px; font-weight:700; letter-spacing:.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.zenith-lane-track { height:25px; position:relative; border-radius:4px; background:repeating-linear-gradient(90deg,#1b1d21 0,#1b1d21 calc(25% - 1px),#303237 25%); overflow:hidden; }
+.zenith-clip { position:absolute; top:2px; height:21px; border-radius:4px; color:#f4f4f4; font:10px/21px sans-serif; text-align:center; white-space:nowrap; overflow:hidden; padding:0 5px; box-sizing:border-box; border:1px solid #ffffff22; }
+.zenith-clip.video { background:linear-gradient(90deg,#315f87,#477fae); }
+.zenith-clip.visual { background:linear-gradient(90deg,#79602f,#b08b45); }
+.zenith-clip.audio { background:linear-gradient(90deg,#315f50,#39846b); }
+div[data-testid="stExpander"] { border:1px solid #45413a; border-radius:9px; background:linear-gradient(145deg,#191a1c,#121315); }
+div[data-testid="stFileUploader"] { border:1px dashed #75613b; border-radius:9px; padding:5px; background:#171719; }
+.stButton>button { min-height:36px; }
+[data-testid="stMetric"] { background:linear-gradient(145deg,#1c1c1e,#131416); border:1px solid #51442c; border-radius:9px; padding:12px; }
+h1 { letter-spacing:.2px; }
 </style>
 <div class="zenith-topbar">
  <div><div class="zenith-brand">✦ ZENITH VIDEO STUDIO</div><div class="zenith-subbrand">PROFESSIONAL EDITING WORKSPACE</div></div>
@@ -397,29 +409,40 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
 elif st.session_state.timeline_video and len(st.session_state.timeline_video)<2:
     st.info(tr("برای رندر ترکیبی، حداقل دو کلیپ وارد کنید.", "Add at least two clips to render a combined video."))
 
-st.subheader(tr("۷ — نمای گرافیکی تایم‌لاین", "7 — Timeline overview"))
+st.subheader(tr("۷ — تایم‌لاین چندلایه", "7 — Multitrack timeline"))
 ordered=sorted(st.session_state.timeline_video,key=lambda x:x.get("start",0))
 if ordered:
     total=max((float(c.get("start",0))+float(c.get("duration",0)) for c in ordered),default=0)
-    st.metric(tr("مدت تخمینی", "Estimated duration"),f"{total:.1f} s")
-    for j,c in enumerate(ordered):
-        start=max(0,float(c.get("start",0))); duration=max(.1,float(c.get("duration",0)))
-        if total:
-            left=min(100,start/total*100); width=max(1,min(100-left,duration/total*100))
-            st.markdown(f'<div style="font-size:13px;margin-top:7px">{j+1} · {c["name"]} ({start:.1f}–{start+duration:.1f}s)</div><div style="background:rgba(120,120,120,.16);height:26px;border-radius:6px;position:relative;overflow:hidden"><div style="position:absolute;left:{left:.2f}%;width:{width:.2f}%;height:26px;background:#4c83c3;border-radius:6px;color:white;text-align:center;line-height:26px;font-size:12px;overflow:hidden">V1 · {duration:.1f}s</div></div>',unsafe_allow_html=True)
+    total=max(total,0.1)
+    st.metric(tr("مدت تخمینی پروژه", "Estimated project duration"),f"{total:.1f} s")
+    st.markdown('<div class="zenith-timeline">',unsafe_allow_html=True)
+    ticks=''.join(f'<span>{total*p/4:.1f}s</span>' for p in range(5))
+    st.markdown(f'<div class="zenith-ruler">{ticks}</div>',unsafe_allow_html=True)
+    def draw_lane(label, clips, kind):
+        blocks=[]
+        for item in clips:
+            start=max(0.0,float(item.get("start",0)))
+            end=min(total,start+max(0.0,float(item.get("duration",0))))
+            if kind=="visual":
+                end=min(total,float(item.get("end",0)) if float(item.get("end",0))>0 else total)
+                start=max(0.0,float(item.get("start",0)))
+            if kind=="audio":
+                start=max(0.0,float(item.get("start",0)))
+                end=min(total,float(item.get("end",0)) if float(item.get("end",0))>0 else total)
+            width=max(0.5,(end-start)/total*100)
+            left=min(99.5,start/total*100)
+            title=__import__("html").escape(str(item.get("name","Track")))
+            blocks.append(f'<div class="zenith-clip {kind}" style="left:{left:.3f}%;width:{width:.3f}%" title="{title}">{title}</div>')
+        lane_html=f'<div class="zenith-lane"><div class="zenith-lane-name">{__import__("html").escape(label)}</div><div class="zenith-lane-track">{"".join(blocks)}</div></div>'
+        st.markdown(lane_html,unsafe_allow_html=True)
+    draw_lane("V1 · MAIN VIDEO",[{"name":c["name"],"start":c.get("start",0),"duration":c.get("duration",0)} for c in ordered],"video")
     for visual_no, visual in enumerate(visual_tracks):
-        visual_start=max(0,float(visual["start"]))
-        visual_end=min(float(visual["end"]) if visual["end"]>0 else total,total)
-        layer_left=min(100,visual_start/total*100)
-        layer_width=max(0,min(100-layer_left,(visual_end-visual_start)/total*100))
-        safe_name=__import__("html").escape(str(visual["name"]))
-        st.markdown(
-            f'<div style="font-size:13px;margin-top:10px">V{visual_no+2} · {safe_name} ({visual_start:.1f}–{visual_end:.1f}s)</div>'
-            f'<div style="background:rgba(120,120,120,.16);height:26px;border-radius:6px;position:relative;overflow:hidden">'
-            f'<div style="position:absolute;left:{layer_left:.2f}%;width:{layer_width:.2f}%;height:26px;background:#b08b45;border-radius:6px;color:white;text-align:center;line-height:26px;font-size:12px">V{visual_no+2} · {visual["opacity"]}%</div></div>',
-            unsafe_allow_html=True,
-        )
+        visual_end=float(visual.get("end",0)) if float(visual.get("end",0))>0 else total
+        draw_lane(f"V{visual_no+2} · OVERLAY",[{"name":visual["name"],"start":visual["start"],"end":visual_end,"duration":visual_end-visual["start"]}],"visual")
+    for audio_no, audio_item in enumerate(st.session_state.timeline_audio):
+        draw_lane(f"A{audio_no+1} · AUDIO",[{"name":audio_item["name"],"start":audio_item.get("start",0),"end":audio_item.get("end",0),"duration":total}],"audio")
+    st.markdown('</div>',unsafe_allow_html=True)
+    st.caption(tr("نمایش بصری زمان‌بندی لایه‌های ویدئو، تصویر و صدا؛ تنظیمات هر ترک در پنل‌های بالاتر قابل تغییر است.", "Visual overview of video, image and audio track timing. Each track can be adjusted in the panels above."))
 else:
     st.info(tr("ویدئو اضافه کنید تا تایم‌لاین نمایش داده شود.", "Add videos to display the timeline."))
-
 st.caption(tr("امکانات موجود: افزودن چند ویدئو و صدا، میکس هم‌زمان چند لایه صوتی با زمان‌بندی و Fade مستقل، پیش‌نمایش، برش، جابه‌جایی کلیپ، نمای گرافیکی و خروجی MP4. فاصله‌های خالی به‌صورت سیاه رندر می‌شوند و هم‌پوشانی کلیپ‌ها پیش از رندر اعتبارسنجی می‌شود. چند لایه مستقل تصویر/ویدئو با تنظیم اندازه، جایگاه، شفافیت و زمان نمایش و انتقال Crossfade در دسترس است؛ امکانات بیشتر در توسعه بعدی اضافه می‌شوند.", "Available: multiple video/audio imports, simultaneous multitrack audio mixing with independent timing, volume and fades, preview, trimming, clip reordering, visual timeline and MP4 export. Gaps render as black video and overlaps are validated before rendering. Multiple independent image/video layers with size, position, opacity and timing controls, plus crossfade transitions, are available. More advanced tools are planned for later development."))
