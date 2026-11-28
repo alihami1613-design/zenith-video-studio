@@ -42,3 +42,34 @@ def build_timeline_plan(clips: list[dict]) -> list[dict]:
         cursor = start + duration
 
     return plan
+
+
+
+def build_transition_plan(durations: list[float], transition_duration: float = 0.5) -> dict:
+    """Calculate safe sequential crossfade offsets and the final output duration."""
+    values = [float(value) for value in durations]
+    transition_duration = float(transition_duration)
+    if not values:
+        raise ValueError("At least one segment is required.")
+    if not all(math.isfinite(value) and value > 0 for value in values):
+        raise ValueError("Segment durations must be finite positive numbers.")
+    if not math.isfinite(transition_duration) or transition_duration < 0:
+        raise ValueError("Transition duration must be a finite non-negative number.")
+    if len(values) == 1 or transition_duration == 0:
+        return {
+            "duration": 0.0,
+            "offsets": [],
+            "total_duration": sum(values),
+        }
+    effective = min(transition_duration, min(values) / 2)
+    offsets = []
+    elapsed = values[0]
+    for duration in values[1:]:
+        offset = elapsed - effective
+        offsets.append(round(offset, 6))
+        elapsed = offset + duration
+    return {
+        "duration": effective,
+        "offsets": offsets,
+        "total_duration": round(elapsed, 6),
+    }
