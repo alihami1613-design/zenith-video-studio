@@ -40,6 +40,8 @@ st.markdown("""
 .zenith-clip.video { background:linear-gradient(90deg,#315f87,#477fae); }
 .zenith-clip.visual { background:linear-gradient(90deg,#79602f,#b08b45); }
 .zenith-clip.audio { background:linear-gradient(90deg,#315f50,#39846b); }
+.zenith-playhead { position:absolute; z-index:5; top:0; bottom:0; width:2px; background:#f0d48b; box-shadow:0 0 7px #f0d48b; pointer-events:none; }
+.zenith-playhead:before { content:""; position:absolute; top:0; left:-4px; width:10px; height:7px; background:#f0d48b; clip-path:polygon(0 0,100% 0,50% 100%); }
 div[data-testid="stExpander"] { border:1px solid #45413a; border-radius:9px; background:linear-gradient(145deg,#191a1c,#121315); }
 div[data-testid="stFileUploader"] { border:1px dashed #75613b; border-radius:9px; padding:5px; background:#171719; }
 .stButton>button { min-height:36px; }
@@ -89,6 +91,30 @@ if st.button(tr("افزودن رسانه", "Add media")):
             st.session_state.timeline_audio.append({"name":f.name,"size":f.size,"source":f})
     st.success(tr("رسانه اضافه شد.", "Media added."))
 
+# Interactive transport: playhead navigation and precise timeline scrubbing.
+timeline_total=max((float(item.get("start",0))+float(item.get("duration",0)) for item in st.session_state.timeline_video),default=0.0)
+timeline_total=max(timeline_total,0.1)
+if "timeline_playhead" not in st.session_state:
+    st.session_state.timeline_playhead=0.0
+st.session_state.timeline_playhead=min(max(0.0,float(st.session_state.timeline_playhead)),timeline_total)
+st.markdown('<div class="zenith-panel"><div class="zenith-panel-title">◀◀ TRANSPORT / کنترل پخش</div>',unsafe_allow_html=True)
+transport_cols=st.columns([1,1,1,1,1,2])
+if transport_cols[0].button("⏮",key="playhead_home",help=tr("رفتن به ابتدای تایم‌لاین","Go to timeline start")):
+    st.session_state.timeline_playhead=0.0
+if transport_cols[1].button("−1s",key="playhead_back",help=tr("یک ثانیه عقب","Step back one second")):
+    st.session_state.timeline_playhead=max(0.0,st.session_state.timeline_playhead-1.0)
+if transport_cols[2].button("+1s",key="playhead_forward",help=tr("یک ثانیه جلو","Step forward one second")):
+    st.session_state.timeline_playhead=min(timeline_total,st.session_state.timeline_playhead+1.0)
+if transport_cols[3].button("⏭",key="playhead_end",help=tr("رفتن به انتهای تایم‌لاین","Go to timeline end")):
+    st.session_state.timeline_playhead=timeline_total
+transport_cols[4].markdown('<div class="zenith-muted" style="padding-top:10px">30 FPS · FRAME STEP 1s</div>',unsafe_allow_html=True)
+playhead=st.slider(tr("موقعیت پخش","Playhead position"),min_value=0.0,max_value=float(timeline_total),value=float(st.session_state.timeline_playhead),step=1/30,key="timeline_playhead",format="%.2f s")
+st.markdown(f'<div class="zenith-muted">{tr("زمان فعلی","Current time")}: <b style="color:#e4c577">{playhead:.2f}s</b> / {timeline_total:.2f}s</div></div>',unsafe_allow_html=True)
+if st.session_state.timeline_video:
+    clip_at_playhead=next((i for i,item in enumerate(st.session_state.timeline_video) if float(item.get("start",0)) <= playhead < float(item.get("start",0))+float(item.get("duration",0))),None)
+    if clip_at_playhead is not None:
+        st.session_state["monitor_clip"]=clip_at_playhead
+
 # Three-panel editing desk: media bin / program monitor / inspector.
 left_panel, center_panel, right_panel = st.columns([1.05, 2.25, 1.0], gap="medium")
 with left_panel:
@@ -105,7 +131,9 @@ with center_panel:
         monitor_idx = st.selectbox(tr("کلیپ فعال","Active clip"), range(len(st.session_state.timeline_video)),
             format_func=lambda n: st.session_state.timeline_video[n]["name"], key="monitor_clip")
         monitor_clip = st.session_state.timeline_video[monitor_idx]
-        st.video(monitor_clip["source"], start_time=int(monitor_clip.get("trim_in", 0)))
+        monitor_local_time=max(0.0,playhead-float(monitor_clip.get("start",0)))
+        monitor_source_time=float(monitor_clip.get("trim_in",0))+monitor_local_time
+        st.video(monitor_clip["source"], start_time=int(monitor_source_time))
     else:
         st.markdown('<div style="height:230px;display:flex;align-items:center;justify-content:center;color:#777;font-size:14px">ZENITH · READY FOR MEDIA</div>', unsafe_allow_html=True)
     st.markdown('</div>', unsafe_allow_html=True)
@@ -432,10 +460,13 @@ if ordered:
             width=max(0.5,(end-start)/total*100)
             left=min(99.5,start/total*100)
             title=__import__("html").escape(str(item.get("name","Track")))
-            blocks.append(f'<div class="zenith-clip {kind}" style="left:{left:.3f}%;width:{width:.3f}%" title="{title}">{title}</div>')
-        lane_html=f'<div class="zenith-lane"><div class="zenith-lane-name">{__import__("html").escape(label)}</div><div class="zenith-lane-track">{"".join(blocks)}</div></div>'
+            selected_class = " selected" if kind=="video" and item.get("index")==st.session_state.get("monitor_clip",0) else ""
+            blocks.append(f'<div class="zenith-clip {kind}{selected_class}" style="left:{left:.3f}%;width:{width:.3f}%" title="{title}">{title}</div>')
+        playhead_left=min(100.0,max(0.0,playhead/total*100))
+        marker=f'<div class="zenith-playhead" style="left:{playhead_left:.3f}%"></div>'
+        lane_html=f'<div class="zenith-lane"><div class="zenith-lane-name">{__import__("html").escape(label)}</div><div class="zenith-lane-track">{"".join(blocks)}{marker}</div></div>'
         st.markdown(lane_html,unsafe_allow_html=True)
-    draw_lane("V1 · MAIN VIDEO",[{"name":c["name"],"start":c.get("start",0),"duration":c.get("duration",0)} for c in ordered],"video")
+    draw_lane("V1 · MAIN VIDEO",[{"name":c["name"],"start":c.get("start",0),"duration":c.get("duration",0),"index":i} for i,c in sorted(enumerate(st.session_state.timeline_video),key=lambda pair:pair[1].get("start",0))],"video")
     for visual_no, visual in enumerate(visual_tracks):
         visual_end=float(visual.get("end",0)) if float(visual.get("end",0))>0 else total
         draw_lane(f"V{visual_no+2} · OVERLAY",[{"name":visual["name"],"start":visual["start"],"end":visual_end,"duration":visual_end-visual["start"]}],"visual")
