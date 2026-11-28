@@ -1,9 +1,11 @@
 import streamlit as st
+from studio_theme import apply_theme
 import subprocess
 import tempfile
 from pathlib import Path
 
 st.set_page_config(page_title="ZENITH Timeline", page_icon="🎞️", layout="wide")
+apply_theme()
 st.title("🎞️ ZENITH — Timeline Editor")
 st.caption("ویرایشگر مستقل و آزمایشی؛ پردازش سبک برای سازگاری با سیستم‌های معمولی.")
 st.warning("این صفحه مستقل است و به صفحات Documentary_Editor و Auto_Studio دست نمی‌زند.")
