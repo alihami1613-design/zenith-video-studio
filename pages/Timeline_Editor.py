@@ -279,7 +279,16 @@ if ordered:
         if total:
             left=min(100,start/total*100); width=max(1,min(100-left,duration/total*100))
             st.markdown(f'<div style="font-size:13px;margin-top:7px">{j+1} · {c["name"]} ({start:.1f}–{start+duration:.1f}s)</div><div style="background:rgba(120,120,120,.16);height:26px;border-radius:6px;position:relative;overflow:hidden"><div style="position:absolute;left:{left:.2f}%;width:{width:.2f}%;height:26px;background:#4c83c3;border-radius:6px;color:white;text-align:center;line-height:26px;font-size:12px;overflow:hidden">V1 · {duration:.1f}s</div></div>',unsafe_allow_html=True)
+    if overlay_media is not None and total > 0:
+        layer_left=min(100,max(0,overlay_start/total*100))
+        layer_width=max(0,min(100-layer_left,(min(overlay_end,total)-overlay_start)/total*100))
+        st.markdown(
+            f'<div style="font-size:13px;margin-top:10px">V2 · {tr("لایه تصویری/ویدئویی", "Visual/video overlay")} ({overlay_start:.1f}–{min(overlay_end,total):.1f}s)</div>'
+            f'<div style="background:rgba(120,120,120,.16);height:26px;border-radius:6px;position:relative;overflow:hidden">'
+            f'<div style="position:absolute;left:{layer_left:.2f}%;width:{layer_width:.2f}%;height:26px;background:#b08b45;border-radius:6px;color:white;text-align:center;line-height:26px;font-size:12px">V2 · {overlay_opacity}%</div></div>',
+            unsafe_allow_html=True,
+        )
 else:
     st.info(tr("ویدئو اضافه کنید تا تایم‌لاین نمایش داده شود.", "Add videos to display the timeline."))
 
-st.caption(tr("امکانات موجود: افزودن چند ویدئو و صدا، پیش‌نمایش، برش، جابه‌جایی کلیپ، تنظیم زمان شروع، نمای گرافیکی، اتصال کلیپ‌ها، کنترل حجم صدا و خروجی MP4. فاصله‌های خالی به‌صورت سیاه رندر می‌شوند و هم‌پوشانی کلیپ‌ها پیش از رندر اعتبارسنجی می‌شود. امکانات پیشرفته مانند چندلایه، انتقال‌های تصویری و افکت در توسعه بعدی.", "Available: multiple video/audio imports, preview, trimming, clip reordering, timeline positioning, visual timeline, clip concatenation, volume controls and MP4 export. Gaps render as black video and overlaps are validated before rendering. Advanced layers, transitions and effects are planned for later development."))
+st.caption(tr("امکانات موجود: افزودن چند ویدئو و صدا، پیش‌نمایش، برش، جابه‌جایی کلیپ، تنظیم زمان شروع، نمای گرافیکی، اتصال کلیپ‌ها، کنترل حجم صدا و خروجی MP4. فاصله‌های خالی به‌صورت سیاه رندر می‌شوند و هم‌پوشانی کلیپ‌ها پیش از رندر اعتبارسنجی می‌شود. لایه دوم تصویر/ویدئو با تنظیم شفافیت و زمان نمایش و انتقال Crossfade در دسترس است؛ امکانات بیشتر در توسعه بعدی اضافه می‌شوند.", "Available: multiple video/audio imports, preview, trimming, clip reordering, timeline positioning, visual timeline, clip concatenation, volume controls and MP4 export. Gaps render as black video and overlaps are validated before rendering. A second image/video layer with opacity and timing controls, plus crossfade transitions, is available. More advanced tools are planned for later development."))
