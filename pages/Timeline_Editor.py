@@ -40,6 +40,7 @@ st.markdown("""
 .zenith-clip.video { background:linear-gradient(90deg,#315f87,#477fae); }
 .zenith-clip.visual { background:linear-gradient(90deg,#79602f,#b08b45); }
 .zenith-clip.audio { background:linear-gradient(90deg,#315f50,#39846b); }
+.zenith-clip.selected { outline:2px solid #f0d48b; outline-offset:1px; }
 .zenith-playhead { position:absolute; z-index:5; top:0; bottom:0; width:2px; background:#f0d48b; box-shadow:0 0 7px #f0d48b; pointer-events:none; }
 .zenith-playhead:before { content:""; position:absolute; top:0; left:-4px; width:10px; height:7px; background:#f0d48b; clip-path:polygon(0 0,100% 0,50% 100%); }
 div[data-testid="stExpander"] { border:1px solid #45413a; border-radius:9px; background:linear-gradient(145deg,#191a1c,#121315); }
@@ -101,13 +102,13 @@ st.markdown('<div class="zenith-panel"><div class="zenith-panel-title">◀◀ TR
 transport_cols=st.columns([1,1,1,1,1,2])
 if transport_cols[0].button("⏮",key="playhead_home",help=tr("رفتن به ابتدای تایم‌لاین","Go to timeline start")):
     st.session_state.timeline_playhead=0.0
-if transport_cols[1].button("−1s",key="playhead_back",help=tr("یک ثانیه عقب","Step back one second")):
-    st.session_state.timeline_playhead=max(0.0,st.session_state.timeline_playhead-1.0)
-if transport_cols[2].button("+1s",key="playhead_forward",help=tr("یک ثانیه جلو","Step forward one second")):
-    st.session_state.timeline_playhead=min(timeline_total,st.session_state.timeline_playhead+1.0)
+if transport_cols[1].button("−1f",key="playhead_back",help=tr("یک فریم عقب","Step back one frame")):
+    st.session_state.timeline_playhead=max(0.0,st.session_state.timeline_playhead-(1/30))
+if transport_cols[2].button("+1f",key="playhead_forward",help=tr("یک فریم جلو","Step forward one frame")):
+    st.session_state.timeline_playhead=min(timeline_total,st.session_state.timeline_playhead+(1/30))
 if transport_cols[3].button("⏭",key="playhead_end",help=tr("رفتن به انتهای تایم‌لاین","Go to timeline end")):
     st.session_state.timeline_playhead=timeline_total
-transport_cols[4].markdown('<div class="zenith-muted" style="padding-top:10px">30 FPS · FRAME STEP 1s</div>',unsafe_allow_html=True)
+transport_cols[4].markdown('<div class="zenith-muted" style="padding-top:10px">30 FPS · FRAME STEP 1/30s</div>',unsafe_allow_html=True)
 playhead=st.slider(tr("موقعیت پخش","Playhead position"),min_value=0.0,max_value=float(timeline_total),value=float(st.session_state.timeline_playhead),step=1/30,key="timeline_playhead",format="%.2f s")
 st.markdown(f'<div class="zenith-muted">{tr("زمان فعلی","Current time")}: <b style="color:#e4c577">{playhead:.2f}s</b> / {timeline_total:.2f}s</div></div>',unsafe_allow_html=True)
 if st.session_state.timeline_video:
