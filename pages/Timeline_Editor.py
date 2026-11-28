@@ -96,12 +96,23 @@ if st.session_state.timeline_video:
                     st.download_button(tr("دانلود کلیپ برش‌خورده", "Download trimmed clip"),data=data,file_name=Path(clip["name"]).stem+"_trim.mp4",mime="video/mp4")
         except Exception as e: st.error(tr("خطا", "Error") + f": {e}")
 
-st.subheader(tr("۵ — تنظیم صدا", "5 — Audio controls"))
+st.subheader(tr("۵ — میکس چندلایه صدا", "5 — Multitrack audio mix"))
 video_gain=st.slider(tr("صدای کلیپ‌های اصلی", "Original clip volume"),0.0,2.0,1.0,.1,key="video_gain")
-audio_gain=st.slider(tr("صدای فایل صوتی انتخابی", "Added audio volume"),0.0,2.0,.35,.05,key="audio_gain")
-selected_audio_idx=None
-if st.session_state.timeline_audio:
-    selected_audio_idx=st.selectbox(tr("انتخاب موسیقی/صدا", "Select music/audio"),range(len(st.session_state.timeline_audio)),format_func=lambda n:st.session_state.timeline_audio[n]["name"],key="mix_audio_select")
+audio_tracks=[]
+for audio_idx, audio_item in enumerate(st.session_state.timeline_audio):
+    with st.expander(f"A{audio_idx+1} · {audio_item['name']}", expanded=(audio_idx==0)):
+        enabled=st.checkbox(tr("فعال‌سازی این لایه", "Enable this track"),value=audio_item.get("enabled",True),key=f"aud_enabled_{audio_idx}")
+        audio_item["enabled"]=enabled
+        track_cols=st.columns(3)
+        gain=track_cols[0].slider(tr("بلندی صدا", "Track volume"),0.0,2.0,float(audio_item.get("gain",0.35)),0.05,key=f"aud_gain_{audio_idx}")
+        start=track_cols[1].number_input(tr("شروع (ثانیه)", "Start (seconds)"),min_value=0.0,value=float(audio_item.get("start",0.0)),step=0.5,key=f"aud_start_{audio_idx}")
+        end=track_cols[2].number_input(tr("پایان (ثانیه؛ صفر = انتهای ویدئو)", "End (seconds; 0 = video end)"),min_value=0.0,value=float(audio_item.get("end",0.0)),step=0.5,key=f"aud_end_{audio_idx}")
+        fade_cols=st.columns(2)
+        fade_in=fade_cols[0].number_input(tr("Fade In (ثانیه)", "Fade In (seconds)"),min_value=0.0,max_value=10.0,value=float(audio_item.get("fade_in",0.0)),step=0.1,key=f"aud_fi_{audio_idx}")
+        fade_out=fade_cols[1].number_input(tr("Fade Out (ثانیه)", "Fade Out (seconds)"),min_value=0.0,max_value=10.0,value=float(audio_item.get("fade_out",0.0)),step=0.1,key=f"aud_fo_{audio_idx}")
+        audio_item.update({"gain":gain,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out})
+        if enabled:
+            audio_tracks.append({"index":audio_idx,"gain":gain,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out})
 
 st.subheader(tr("۶ — ترکیب کلیپ‌ها", "6 — Combine clips"))
 st.caption(tr("خروجی 720p و 30fps است. فاصله‌های خالی به‌صورت تصویر سیاه و سکوت وارد خروجی می‌شوند؛ هم‌پوشانی کلیپ‌ها برای جلوگیری از خروجی اشتباه متوقف می‌شود.", "Output is 720p at 30 fps. Empty gaps render as black video with silence. Overlapping clips are blocked to prevent an incorrect export."))
@@ -259,15 +270,48 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     detail=(rr.stderr or "unknown")[-1600:]
                     raise RuntimeError(f"{tr('ساخت لایه تصویری ناموفق شد', 'Overlay render failed')}: {detail}")
                 final=layered
-            if selected_audio_idx is not None:
-                aud=td/("music"+Path(st.session_state.timeline_audio[selected_audio_idx]["name"]).suffix)
-                aud.write_bytes(st.session_state.timeline_audio[selected_audio_idx]["source"].getvalue())
-                mixed=td/"ZENITH_mixed.mp4"
-                filt=f"[0:a]asetpts=PTS-STARTPTS,volume={video_gain}[va];[1:a]asetpts=PTS-STARTPTS,volume={audio_gain}[ma];[va][ma]amix=inputs=2:duration=first:dropout_transition=0[a]"
-                rr=subprocess.run([ffmpeg,"-y","-i",str(final),"-i",str(aud),"-filter_complex",filt,"-map","0:v","-map","[a]","-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart",str(mixed)],capture_output=True,text=True,timeout=300)
+            if audio_tracks:
+                timeline_duration=float(transition_plan["total_duration"])
+                from timeline import validate_audio_tracks
+                validated_tracks=validate_audio_tracks(audio_tracks,timeline_duration)
+                audio_inputs=[]
+                filter_parts=[f"[0:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,volume={video_gain}[base]"]
+                mix_labels=["base"]
+                for track_no, track in enumerate(validated_tracks):
+                    audio_item=st.session_state.timeline_audio[track["index"]]
+                    audio_path=td/f"audio_track_{track_no}{Path(audio_item['name']).suffix or '.mp3'}"
+                    audio_path.write_bytes(audio_item["source"].getvalue())
+                    input_no=track_no+1
+                    audio_inputs += ["-i",str(audio_path)]
+                    label=f"track{track_no}"
+                    track_end=track["end"] if track["end"] > 0 else timeline_duration
+                    track_duration=track_end-track["start"]
+                    fade_parts=[]
+                    if track["fade_in"] > 0:
+                        fade_parts.append(f"afade=t=in:st=0:d={min(track['fade_in'],track_duration):.3f}")
+                    if track["fade_out"] > 0:
+                        fade_parts.append(f"afade=t=out:st={max(0,track_duration-min(track['fade_out'],track_duration)):.3f}:d={min(track['fade_out'],track_duration):.3f}")
+                    chain=(f"[{input_no}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+                           f"asetpts=PTS-STARTPTS,atrim=duration={track_duration:.3f},"
+                           f"volume={track['gain']},")
+                    if fade_parts:
+                        chain += ",".join(fade_parts)+","
+                    chain += f"adelay={int(round(track['start']*1000))}:all=1,apad,atrim=duration={timeline_duration:.3f}[{label}]"
+                    filter_parts.append(chain)
+                    mix_labels.append(label)
+                mix_inputs="".join(f"[{label}]" for label in mix_labels)
+                filter_parts.append(f"{mix_inputs}amix=inputs={len(mix_labels)}:duration=longest:dropout_transition=0:normalize=0,alimiter=limit=0.95[aout]")
+                mixed=td/"ZENITH_multitrack_mixed.mp4"
+                rr=subprocess.run(
+                    [ffmpeg,"-y","-i",str(final),*audio_inputs,"-filter_complex",";".join(filter_parts),
+                     "-map","0:v","-map","[aout]","-t",f"{timeline_duration:.3f}",
+                     "-c:v","copy","-c:a","aac","-b:a","192k","-ar","44100","-ac","2",
+                     "-movflags","+faststart",str(mixed)],
+                    capture_output=True,text=True,timeout=600,
+                )
                 if rr.returncode or not mixed.exists():
                     detail=(rr.stderr or "unknown")[-1600:]
-                    raise RuntimeError(f"{tr('ترکیب صدا ناموفق شد', 'Audio mix failed')}: {detail}")
+                    raise RuntimeError(f"{tr('ترکیب چندلایه صدا ناموفق شد', 'Multitrack audio mix failed')}: {detail}")
                 final=mixed
             data=final.read_bytes(); status.success(tr("رندر آماده شد.", "Render complete."))
             st.video(data); st.download_button(tr("دانلود ویدئوی نهایی", "Download final video"),data=data,file_name="ZENITH_combined.mp4",mime="video/mp4")
@@ -297,4 +341,4 @@ if ordered:
 else:
     st.info(tr("ویدئو اضافه کنید تا تایم‌لاین نمایش داده شود.", "Add videos to display the timeline."))
 
-st.caption(tr("امکانات موجود: افزودن چند ویدئو و صدا، پیش‌نمایش، برش، جابه‌جایی کلیپ، تنظیم زمان شروع، نمای گرافیکی، اتصال کلیپ‌ها، کنترل حجم صدا و خروجی MP4. فاصله‌های خالی به‌صورت سیاه رندر می‌شوند و هم‌پوشانی کلیپ‌ها پیش از رندر اعتبارسنجی می‌شود. لایه دوم تصویر/ویدئو با تنظیم شفافیت و زمان نمایش و انتقال Crossfade در دسترس است؛ امکانات بیشتر در توسعه بعدی اضافه می‌شوند.", "Available: multiple video/audio imports, preview, trimming, clip reordering, timeline positioning, visual timeline, clip concatenation, volume controls and MP4 export. Gaps render as black video and overlaps are validated before rendering. A second image/video layer with opacity and timing controls, plus crossfade transitions, is available. More advanced tools are planned for later development."))
+st.caption(tr("امکانات موجود: افزودن چند ویدئو و صدا، میکس هم‌زمان چند لایه صوتی با زمان‌بندی و Fade مستقل، پیش‌نمایش، برش، جابه‌جایی کلیپ، نمای گرافیکی و خروجی MP4. فاصله‌های خالی به‌صورت سیاه رندر می‌شوند و هم‌پوشانی کلیپ‌ها پیش از رندر اعتبارسنجی می‌شود. لایه دوم تصویر/ویدئو با تنظیم شفافیت و زمان نمایش و انتقال Crossfade در دسترس است؛ امکانات بیشتر در توسعه بعدی اضافه می‌شوند.", "Available: multiple video/audio imports, simultaneous multitrack audio mixing with independent timing, volume and fades, preview, trimming, clip reordering, visual timeline and MP4 export. Gaps render as black video and overlaps are validated before rendering. A second image/video layer with opacity and timing controls, plus crossfade transitions, is available. More advanced tools are planned for later development."))
