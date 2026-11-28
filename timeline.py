@@ -110,3 +110,45 @@ def validate_audio_tracks(tracks: list[dict], timeline_duration: float) -> list[
         values["fade_out"] = min(values["fade_out"], track_duration)
         validated.append(values)
     return validated
+
+
+
+def validate_visual_tracks(tracks: list[dict], timeline_duration: float) -> list[dict]:
+    """Validate independent visual overlay timing and presentation settings."""
+    timeline_duration = float(timeline_duration)
+    if not math.isfinite(timeline_duration) or timeline_duration <= 0:
+        raise ValueError("Timeline duration must be a finite positive number.")
+    allowed_positions = {"top_right", "top_left", "center", "bottom_right", "bottom_left"}
+    validated = []
+    for position, track in enumerate(tracks):
+        values = {
+            key: float(track.get(key, default))
+            for key, default in (
+                ("start", 0.0), ("end", 0.0), ("scale", 25.0),
+                ("opacity", 100.0), ("fade", 0.0),
+            )
+        }
+        if not all(math.isfinite(value) for value in values.values()):
+            raise ValueError(f"Visual track {position + 1} contains a non-finite value.")
+        if values["start"] < 0 or values["start"] >= timeline_duration:
+            raise ValueError(f"Visual track {position + 1} starts outside the timeline.")
+        if values["end"] < 0 or (values["end"] > 0 and values["end"] <= values["start"]):
+            raise ValueError(f"Visual track {position + 1} end must be after its start.")
+        if not 5 <= values["scale"] <= 80:
+            raise ValueError(f"Visual track {position + 1} width must be between 5 and 80 percent.")
+        if not 10 <= values["opacity"] <= 100:
+            raise ValueError(f"Visual track {position + 1} opacity must be between 10 and 100 percent.")
+        if not 0 <= values["fade"] <= 5:
+            raise ValueError(f"Visual track {position + 1} fade must be between 0 and 5 seconds.")
+        effective_end = min(values["end"] or timeline_duration, timeline_duration)
+        duration = effective_end - values["start"]
+        if duration <= 0:
+            raise ValueError(f"Visual track {position + 1} has no visible duration.")
+        values["end"] = effective_end
+        values["fade"] = min(values["fade"], duration / 2)
+        values["index"] = int(track["index"])
+        values["position"] = str(track.get("position", "top_right"))
+        if values["position"] not in allowed_positions:
+            raise ValueError(f"Visual track {position + 1} has an unsupported position.")
+        validated.append(values)
+    return validated
