@@ -67,12 +67,14 @@ with e1:
         tr("سبک تدوین", "Editing style"),
         ["LUXURY — لوکس و شیک", "CINEMATIC — سینمایی", "DYNAMIC — پرانرژی"],
         index=0,
+        format_func=lambda value: ({"LUXURY — لوکس و شیک": "LUXURY — Premium", "CINEMATIC — سینمایی": "CINEMATIC — Cinematic", "DYNAMIC — پرانرژی": "DYNAMIC — Energetic"}.get(value, value) if locale == "en" else value),
     )
 with e2:
     transition = st.selectbox(
         tr("اتصال صحنه‌ها", "Scene transition"),
         ["محو شدن نرم بین صحنه‌ها (Crossfade)", "برش حرفه‌ای", "محو شدن از سیاهی"],
         index=0,
+        format_func=lambda value: ({"محو شدن نرم بین صحنه‌ها (Crossfade)": "Soft crossfade", "برش حرفه‌ای": "Professional cut", "محو شدن از سیاهی": "Fade from black"}.get(value, value) if locale == "en" else value),
     )
 with e3:
     vfx_strength = st.slider(tr("شدت جلوه تصویری", "Visual effect strength"), 0, 100, 45)
@@ -82,11 +84,11 @@ motion_graphics = st.checkbox(tr("افزودن موشن‌گرافیک تبلی�
 mg_title = st.text_input(tr("تیتر اصلی موشن‌گرافیک", "Main motion-graphic title"), value="DISCOVER THE DIFFERENCE", max_chars=48)
 mg_subtitle = st.text_input(tr("زیرتیتر", "Subtitle"), value="DESIGNED FOR YOUR LIFESTYLE", max_chars=64)
 mg_cta = st.text_input(tr("متن دعوت به اقدام", "Call-to-action text"), value="LEARN MORE", max_chars=24)
-mg_style = st.selectbox(tr("جایگاه و سبک نمایش", "Layout and display style"), ["لوکس — پایین تصویر", "مدرن — مرکز تصویر", "مینیمال — گوشه پایین"], index=0)
+mg_style = st.selectbox(tr("جایگاه و سبک نمایش", "Layout and display style"), ["لوکس — پایین تصویر", "مدرن — مرکز تصویر", "مینیمال — گوشه پایین"], index=0, format_func=lambda value: ({"لوکس — پایین تصویر": "Luxury — Bottom", "مدرن — مرکز تصویر": "Modern — Center", "مینیمال — گوشه پایین": "Minimal — Lower corner"}.get(value, value) if locale == "en" else value))
 
 
 with st.expander(tr("🎛️ کنترل‌های تکمیلی افکت حرفه‌ای", "🎛️ Advanced effect controls"), expanded=False):
-    fx_mode = st.selectbox(tr("افکت ویژه", "Special effect"), ["بدون افکت اضافه", "Glow نرم", "فیلم قدیمی (Film)", "سیاه‌وسفید", "RGB Split ساده (Glitch رنگی)"], index=0)
+    fx_mode = st.selectbox(tr("افکت ویژه", "Special effect"), ["بدون افکت اضافه", "Glow نرم", "فیلم قدیمی (Film)", "سیاه‌وسفید", "RGB Split ساده (Glitch رنگی)"], index=0, format_func=lambda value: ({"بدون افکت اضافه": "None", "Glow نرم": "Soft glow", "فیلم قدیمی (Film)": "Vintage film", "سیاه‌وسفید": "Black & white", "RGB Split ساده (Glitch رنگی)": "RGB split (glitch)"}.get(value, value) if locale == "en" else value))
     glow_amount = st.slider(tr("شدت Glow", "Glow intensity"), 0, 100, 30, disabled=(fx_mode != "Glow نرم"))
     grain_amount = st.slider(tr("میزان Grain", "Film grain amount"), 0, 100, 15, disabled=(fx_mode != "فیلم قدیمی (Film)"))
     use_flash = st.checkbox(tr("افکت Flash کوتاه (روشنایی)", "Short flash effect (brightness)"), value=False)
@@ -106,16 +108,16 @@ if narration:
     st.audio(narration)
 
 st.markdown("### 🧠 OFFLINE AD DIRECTOR — " + tr("کارگردان هوشمند آفلاین", "Offline creative director"))
-st.caption("بدون API Key، بدون ارسال فایل به اینترنت و بدون هزینه سرویس هوش مصنوعی. برنامه بر اساس نام فایل‌ها، نوع رسانه و تنظیمات تدوین، یک نقشه اجرایی پیشنهادی می‌سازد؛ این نسخه هنوز محتوای تصویری داخل کلیپ را مانند یک مدل بینایی درک نمی‌کند.")
+st.caption(tr("بدون API Key، بدون ارسال فایل به اینترنت و بدون هزینه سرویس هوش مصنوعی. برنامه بر اساس نام فایل‌ها، نوع رسانه و تنظیمات تدوین، یک نقشه اجرایی پیشنهادی می‌سازد؛ این نسخه هنوز محتوای تصویری داخل کلیپ را مانند یک مدل بینایی درک نمی‌کند.", "No API key, no media uploads to external AI services and no AI service fees. The offline director builds an editing plan from filenames, media types and settings; it does not yet understand video content like a vision model."))
 
 with st.expander("🎬 طراحی خودکار سناریو و برنامه تدوین", expanded=True):
     ai_brief = st.text_area(
-        "شرح تبلیغ: محصول، مخاطب و هدف تبلیغ را بنویس",
-        placeholder="مثلاً تبلیغ یک مبل مدرن برای خانواده‌ها؛ هدف افزایش فروش؛ حس لوکس، گرم و قابل اعتماد.",
+        tr("شرح تبلیغ: محصول، مخاطب و هدف تبلیغ را بنویس", "Describe the product, audience and advertising goal"),
+        placeholder=tr("مثلاً تبلیغ یک مبل مدرن برای خانواده‌ها؛ هدف افزایش فروش؛ حس لوکس، گرم و قابل اعتماد.", "Example: a modern sofa for families; increase sales; premium, warm and trustworthy tone."),
         height=90,
         key="offline_ad_brief",
     )
-    if st.button("✨ طراحی برنامه تدوین آفلاین", key="offline_ad_plan_btn", use_container_width=True):
+    if st.button(tr("✨ طراحی برنامه تدوین آفلاین", "✨ Build offline editing plan"), key="offline_ad_plan_btn", use_container_width=True):
         offline_assets = [(item, "ویدئو") for item in (videos or [])] + [(item, "عکس") for item in (photos or [])]
         if not ai_brief.strip():
             st.warning("لطفاً شرح کوتاهی از محصول و هدف تبلیغ بنویس.")
@@ -153,22 +155,22 @@ with st.expander("🎬 طراحی خودکار سناریو و برنامه تد
                 creative_direction = "شروع با معرفی سریع، سپس نمایش کاربرد یا جزئیات و در پایان تأکید روشن بر مزیت محصول."
 
             st.success("برنامه تدوین آفلاین آماده شد.")
-            st.markdown("#### جهت خلاقه پیشنهادی")
+            st.markdown("#### " + tr("جهت خلاقه پیشنهادی", "Suggested creative direction"))
             st.write(creative_direction)
-            st.markdown("#### ترتیب پیشنهادی و تایم‌لاین")
+            st.markdown("#### " + tr("ترتیب پیشنهادی و تایم‌لاین", "Suggested order and timeline"))
             for position, (original_index, (asset, asset_type)) in enumerate(ordered_assets):
                 t0 = position * segment
                 t1 = (position + 1) * segment
                 label = "نمای معرفی / شروع" if position == 0 else ("نمای پایانی / تأکید بر برند" if position == len(ordered_assets)-1 else "نمای محصول، کاربرد یا جزئیات")
                 st.write(f"**{position+1:02d}. {asset.name}** — {asset_type} | {t0:.1f} تا {t1:.1f} ثانیه | {label}")
-            st.markdown("#### تنظیمات پیشنهادی تدوین")
+            st.markdown("#### " + tr("تنظیمات پیشنهادی تدوین", "Suggested editing settings"))
             st.write(f"- مدت کل: {duration} ثانیه؛ سهم زمانی هر فایل: حدود {segment:.1f} ثانیه.")
             st.write(f"- کادر: {orientation}؛ خروجی: {output_w}×{output_h} پیکسل.")
             st.write(f"- سبک فعلی انتخاب‌شده: {edit_preset}؛ حال‌وهوای رنگ: {style}؛ شدت جلوه: {vfx_strength} از ۱۰۰.")
             st.write(f"- اتصال صحنه‌ها: {transition}. برای تبلیغ پرانرژی، برش حرفه‌ای معمولاً مناسب‌تر است؛ برای محصول لوکس، محوشدن کوتاه را با احتیاط استفاده کن.")
             st.write(f"- موشن‌گرافیک: تیتر «{mg_title}»، زیرتیتر «{mg_subtitle}» و دعوت به اقدام «{mg_cta}».")
             st.write(f"- صدا: گویندگی روی موسیقی قرار بگیرد؛ سطح فعلی گویندگی {voice_level}% و موسیقی {music_level}% است.")
-            st.markdown("#### کنترل کیفیت پیش از خروجی")
+            st.markdown("#### " + tr("کنترل کیفیت پیش از خروجی", "Pre-export quality checklist"))
             st.write("- مطمئن شو مهم‌ترین نمای محصول در ثانیه‌های ابتدایی دیده می‌شود.")
             st.write("- نوشته‌ها از لبه امن تصویر فاصله داشته باشند و روی سوژه اصلی نیفتند.")
             st.write("- صدای گویندگی واضح‌تر از موسیقی باشد و ابتدا و انتهای صدا نرم محو شود.")
