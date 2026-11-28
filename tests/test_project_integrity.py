@@ -27,10 +27,19 @@ def test_secrets_not_committed_as_environment_values():
 def test_streamlit_page_configuration_precedes_theme():
     auto = read("pages/Auto_Studio.py")
     assert "st.set_page_config" in auto
-    assert auto.index("st.set_page_config") < auto.index("apply_theme()")
+    assert auto.index("st.set_page_config") < auto.index("apply_theme(")
 
 
 def test_dashboard_handles_project_name_and_collision():
     app = read("app.py")
     assert r'r"[^\w\-]+"' in app
     assert "while project_path(pid).exists()" in app
+
+
+
+def test_all_studio_pages_use_shared_bilingual_controls():
+    assert (ROOT / "studio_i18n.py").is_file()
+    for page in ("Auto_Studio.py", "Documentary_Editor.py", "Advertising_Studio.py", "Timeline_Editor.py"):
+        source = read(f"pages/{page}")
+        assert "setup_language" in source
+        assert "apply_theme(direction=" in source
