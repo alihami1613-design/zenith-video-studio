@@ -32,5 +32,5 @@ def test_streamlit_page_configuration_precedes_theme():
 
 def test_dashboard_handles_project_name_and_collision():
     app = read("app.py")
-    assert 'r"[^\\w\\-]+"' in app
+    assert 'r"[^\w\-]+"' in app
     assert "while project_path(pid).exists()" in app
