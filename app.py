@@ -3,7 +3,8 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-import streamlit as st\nfrom workflow import approve_stage, revoke_stage, stage_is_unlocked, completion_count\nfrom workflow import approve_stage, revoke_stage, stage_is_unlocked, completion_count
+import streamlit as st
+from workflow import approve_stage, revoke_stage, stage_is_unlocked, completion_count
 
 APP_DIR = Path(__file__).parent
 DATA_DIR = APP_DIR / "projects"
@@ -55,7 +56,7 @@ LANGS = {
 if "ui_lang" not in st.session_state: st.session_state.ui_lang="fa"
 def T(key): return LANGS[st.session_state.ui_lang][key]
 def slugify(s):
- s=re.sub(r"[^\\w\\-]+","-",s.strip(),flags=re.UNICODE).strip("-")
+ s=re.sub(r"[^\w\-]+","-",s.strip(),flags=re.UNICODE).strip("-")
  return s[:48] or "project"
 def project_path(pid): return DATA_DIR/f"{pid}.json"
 def load_projects():
