@@ -13,9 +13,21 @@ st.set_page_config(page_title="ZENITH Video Studio", page_icon="🎬", layout="w
 
 st.markdown("""
 <style>
+:root { color-scheme: dark; }
 html, body, [class*="css"] { direction: rtl; text-align: right; }
-.block-container { max-width: 1150px; padding-top: 2rem; }
-div[data-testid="stTextInput"] input, div[data-testid="stTextArea"] textarea { direction: rtl; }
+.block-container { max-width: 1450px; padding-top: 1.8rem; padding-bottom: 3rem; }
+[data-testid="stAppViewContainer"] { background: radial-gradient(ellipse at 15% 0%, #29241b 0%, #111214 38%, #0b0c0e 100%); }
+[data-testid="stSidebar"] { background: linear-gradient(180deg,#171719,#101113); border-left: 1px solid #5b4825; }
+[data-testid="stSidebar"] * { text-align: right; }
+h1 { color: #e2c06d; font-weight: 800; } h2,h3 { color: #d5b66a; }
+p, label, li { line-height: 1.8; }
+div[data-testid="stTextInput"] input, div[data-testid="stTextArea"] textarea { direction: rtl; background:#17181b; border:1px solid #51442c; border-radius:10px; }
+div[data-testid="stMetric"] { background:linear-gradient(145deg,#1c1c1e,#131416); border:1px solid #51442c; border-radius:14px; padding:16px; }
+div[data-testid="stExpander"] { background:rgba(23,24,26,.75); border:1px solid #50432a; border-radius:12px; }
+.stButton>button, [data-testid="stFormSubmitButton"] button, [data-testid="stDownloadButton"] button { border:1px solid #9b7a38; border-radius:10px; transition:all .18s ease; font-weight:700; }
+.stButton>button:hover, [data-testid="stFormSubmitButton"] button:hover { border-color:#e4c36e; color:#e4c36e; box-shadow:0 0 12px #9b7a3830; }
+hr { border-color:#51442c; } [data-testid="stProgress"] > div > div { background-color:#c7a456; }
+div[data-testid="stAlert"] { border-radius:12px; }
 </style>
 """, unsafe_allow_html=True)
 
