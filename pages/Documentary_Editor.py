@@ -11,8 +11,10 @@ import requests
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 import numpy as np
 import streamlit as st
+from studio_theme import apply_theme
 
 st.set_page_config(page_title="ZENITH Documentary Editor", page_icon="🎬", layout="wide")
+apply_theme()
 st.title("🎬 ZENITH DOCUMENTARY EDITOR")
 st.caption("ZENITH BEYOND | Documentary Production Studio")
 
