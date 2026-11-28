@@ -8,146 +8,147 @@ import streamlit as st
 APP_DIR = Path(__file__).parent
 DATA_DIR = APP_DIR / "projects"
 DATA_DIR.mkdir(exist_ok=True)
-
 st.set_page_config(page_title="ZENITH Video Studio", page_icon="🎬", layout="wide")
 
-st.markdown("""
-<style>
-:root { color-scheme: dark; }
-html, body, [class*="css"] { direction: rtl; text-align: right; }
-.block-container { max-width: 1450px; padding-top: 1.8rem; padding-bottom: 3rem; }
-[data-testid="stAppViewContainer"] { background: radial-gradient(ellipse at 15% 0%, #29241b 0%, #111214 38%, #0b0c0e 100%); }
-[data-testid="stSidebar"] { background: linear-gradient(180deg,#171719,#101113); border-left: 1px solid #5b4825; }
-[data-testid="stSidebar"] * { text-align: right; }
-h1 { color: #e2c06d; font-weight: 800; } h2,h3 { color: #d5b66a; }
-p, label, li { line-height: 1.8; }
-div[data-testid="stTextInput"] input, div[data-testid="stTextArea"] textarea { direction: rtl; background:#17181b; border:1px solid #51442c; border-radius:10px; }
-div[data-testid="stMetric"] { background:linear-gradient(145deg,#1c1c1e,#131416); border:1px solid #51442c; border-radius:14px; padding:16px; }
-div[data-testid="stExpander"] { background:rgba(23,24,26,.75); border:1px solid #50432a; border-radius:12px; }
-.stButton>button, [data-testid="stFormSubmitButton"] button, [data-testid="stDownloadButton"] button { border:1px solid #9b7a38; border-radius:10px; transition:all .18s ease; font-weight:700; }
-.stButton>button:hover, [data-testid="stFormSubmitButton"] button:hover { border-color:#e4c36e; color:#e4c36e; box-shadow:0 0 12px #9b7a3830; }
-hr { border-color:#51442c; } [data-testid="stProgress"] > div > div { background-color:#c7a456; }
-div[data-testid="stAlert"] { border-radius:12px; }
-</style>
-""", unsafe_allow_html=True)
-
-st.title("🎬 استودیوی تولید خودکار ویدئو")
-st.caption("نسخه آزمایشی ۰.۱ — مدیریت پروژه، مراحل تولید و تأیید انسانی")
-
-STAGES = [
-    ("idea", "۱. ایده و زاویه روایت"),
-    ("research", "۲. تحقیق و منابع"),
-    ("script", "۳. متن گویندگی"),
-    ("storyboard", "۴. سناریوی تصویری و پرامپت‌ها"),
-    ("assets", "۵. تصاویر، ویدئوها و صدا"),
-    ("edit", "۶. تدوین و صداگذاری"),
-    ("export", "۷. بازبینی و خروجی نهایی"),
-]
-
+LANGS = {
+ "fa": {
+  "title":"ZENITH VIDEO STUDIO","subtitle":"استودیوی حرفه‌ای تولید و تدوین ویدئو",
+  "lang":"زبان محیط / Interface language","projects":"پروژه‌ها","new":"پروژه جدید",
+  "create":"ساخت پروژه جدید","title_field":"عنوان پروژه","type":"نوع محتوا",
+  "long":"مستند بلند","short":"ویدئوی کوتاه","brand":"کانال / برند",
+  "other":"سایر","output_lang":"زبان خروجی","topic":"موضوع یا ایده اولیه",
+  "create_btn":"ایجاد پروژه","missing":"عنوان و موضوع پروژه را وارد کن.",
+  "created":"پروژه ساخته شد.","project":"پروژه","content":"نوع محتوا",
+  "channel":"برند","language":"زبان","workflow":"گردش کار تولید",
+  "topic_header":"موضوع پروژه","approval_notice":"هر مرحله باید به‌صورت دستی بررسی و تأیید شود. مراحل بعدی تا تأیید مراحل قبلی قفل هستند.",
+  "status":"وضعیت","pending":"در انتظار بررسی","approved":"تأیید شد",
+  "review":"نیازمند بازبینی","notes":"خروجی، متن یا یادداشت این مرحله",
+  "save":"ذخیره یادداشت","saved":"ذخیره شد.","approve":"تأیید مرحله",
+  "revoke":"لغو تأیید","locked":"این مرحله قفل است؛ ابتدا مراحل قبلی را تأیید کنید.",
+  "progress":"پیشرفت تأیید مراحل","download":"دانلود پرونده پروژه (JSON)",
+  "footer":"ZENITH VIDEO STUDIO • فضای کاری مستقل • تأیید انسانی",
+  "stages":["۱. ایده و زاویه روایت","۲. تحقیق و منابع","۳. متن گویندگی","۴. سناریوی تصویری و پرامپت‌ها","۵. تصاویر، ویدئوها و صدا","۶. تدوین و صداگذاری","۷. بازبینی و خروجی نهایی"],
+  "types":["مستند بلند","ویدئوی کوتاه"],"languages":["English","فارسی","دو زبانه"],
+  "brands":["ZENITH BEYOND","ARTNOVA","سایر"],"choose":"انتخاب پروژه"
+ },
+ "en":{
+  "title":"ZENITH VIDEO STUDIO","subtitle":"Professional video production workspace",
+  "lang":"Interface language","projects":"Projects","new":"New project",
+  "create":"Create a project","title_field":"Project title","type":"Content type",
+  "long":"Long documentary","short":"Short video","brand":"Channel / brand",
+  "other":"Other","output_lang":"Output language","topic":"Topic or initial idea",
+  "create_btn":"Create project","missing":"Please enter a title and topic.",
+  "created":"Project created.","project":"Project","content":"Content type",
+  "channel":"Brand","language":"Language","workflow":"Production workflow",
+  "topic_header":"Project topic","approval_notice":"Each stage requires your manual review and approval. Later stages stay locked until previous stages are approved.",
+  "status":"Status","pending":"Pending review","approved":"Approved",
+  "review":"Needs review","notes":"Stage output, text or notes",
+  "save":"Save notes","saved":"Saved.","approve":"Approve stage",
+  "revoke":"Revoke approval","locked":"This stage is locked. Approve the previous stages first.",
+  "progress":"Stage approval progress","download":"Download project file (JSON)",
+  "footer":"ZENITH VIDEO STUDIO • Independent workspace • Human approval",
+  "stages":["1. Idea & narrative angle","2. Research & sources","3. Voice-over script","4. Visual storyboard & prompts","5. Images, video & audio","6. Editing & sound","7. Review & final export"],
+  "types":["Long documentary","Short video"],"languages":["English","Persian","Bilingual"],
+  "brands":["ZENITH BEYOND","ARTNOVA","Other"],"choose":"Select project"
+ }
+}
+if "ui_lang" not in st.session_state: st.session_state.ui_lang="fa"
+def T(key): return LANGS[st.session_state.ui_lang][key]
 def slugify(s):
-    s = re.sub(r"[^\w\-]+", "-", s.strip(), flags=re.UNICODE).strip("-")
-    return (s[:48] or "project")
-
-def project_path(pid):
-    return DATA_DIR / f"{pid}.json"
-
+ s=re.sub(r"[^\\w\\-]+","-",s.strip(),flags=re.UNICODE).strip("-")
+ return s[:48] or "project"
+def project_path(pid): return DATA_DIR/f"{pid}.json"
 def load_projects():
-    items = []
-    for p in sorted(DATA_DIR.glob("*.json"), key=lambda x: x.stat().st_mtime, reverse=True):
-        try:
-            items.append(json.loads(p.read_text(encoding="utf-8")))
-        except Exception:
-            pass
-    return items
-
+ items=[]
+ for p in sorted(DATA_DIR.glob("*.json"),key=lambda x:x.stat().st_mtime,reverse=True):
+  try: items.append(json.loads(p.read_text(encoding="utf-8")))
+  except (OSError,json.JSONDecodeError): pass
+ return items
 def save_project(obj):
-    project_path(obj["id"]).write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
+ tmp=project_path(obj["id"]).with_suffix(".tmp")
+ tmp.write_text(json.dumps(obj,ensure_ascii=False,indent=2),encoding="utf-8")
+ tmp.replace(project_path(obj["id"]))
+STAGES=[("idea","Idea"),("research","Research"),("script","Script"),("storyboard","Storyboard"),("assets","Assets"),("edit","Edit"),("export","Export")]
 
-projects = load_projects()
+rtl=st.session_state.ui_lang=="fa"
+direction="rtl" if rtl else "ltr"
+align="right" if rtl else "left"
+st.markdown(f"""
+<style>
+:root {{ color-scheme:dark; }}
+html,body,[class*="css"] {{ direction:{direction}; text-align:{align}; }}
+.block-container {{ max-width:1480px; padding-top:1.5rem; padding-bottom:3rem; }}
+[data-testid="stAppViewContainer"] {{ background:radial-gradient(ellipse at 12% 0%,#29241b 0%,#111214 42%,#0b0c0e 100%); }}
+[data-testid="stSidebar"] {{ background:linear-gradient(180deg,#171719,#101113); border-{ 'left' if rtl else 'right' }:1px solid #5b4825; }}
+[data-testid="stSidebar"] * {{ text-align:{align}; }}
+h1 {{ color:#e2c06d; font-weight:800; letter-spacing:.04em; }} h2,h3 {{ color:#d5b66a; }}
+p,label,li {{ line-height:1.8; }}
+input,textarea {{ background:#17181b!important; border:1px solid #51442c!important; border-radius:10px!important; direction:{direction}; }}
+div[data-testid="stMetric"] {{ background:linear-gradient(145deg,#1c1c1e,#131416); border:1px solid #51442c; border-radius:14px; padding:16px; }}
+div[data-testid="stExpander"] {{ background:rgba(23,24,26,.75); border:1px solid #50432a; border-radius:12px; }}
+.stButton>button,[data-testid="stFormSubmitButton"] button,[data-testid="stDownloadButton"] button {{ border:1px solid #9b7a38; border-radius:10px; transition:all .18s ease; font-weight:700; }}
+.stButton>button:hover,[data-testid="stFormSubmitButton"] button:hover {{ border-color:#e4c36e; color:#e4c36e; box-shadow:0 0 12px #9b7a3830; }}
+hr {{ border-color:#51442c; }} [data-testid="stProgress"]>div>div {{ background-color:#c7a456; }}
+div[data-testid="stAlert"] {{ border-radius:12px; }}
+</style>
+""",unsafe_allow_html=True)
+
 with st.sidebar:
-    st.header("پروژه‌ها")
-    selected = st.selectbox(
-        "انتخاب پروژه",
-        options=["پروژه جدید"] + [p["id"] for p in projects],
-        format_func=lambda x: "پروژه جدید" if x == "پروژه جدید" else next((p["title"] for p in projects if p["id"] == x), x)
-    )
-
-if selected == "پروژه جدید":
-    st.subheader("ساخت پروژه جدید")
-    with st.form("new_project"):
-        title = st.text_input("عنوان پروژه", placeholder="مثلاً The Secret Life Inside You")
-        content_type = st.radio("نوع محتوا", ["مستند بلند", "ویدئوی کوتاه"], horizontal=True)
-        brand = st.selectbox("کانال / برند", ["ZENITH BEYOND", "ARTNOVA", "سایر"])
-        language = st.selectbox("زبان خروجی", ["English", "Persian", "دو زبانه"])
-        target = st.text_area("موضوع یا ایده اولیه", placeholder="موضوع را در چند جمله توضیح بده...")
-        submitted = st.form_submit_button("ایجاد پروژه")
-    if submitted:
-        if not title.strip() or not target.strip():
-            st.error("عنوان و موضوع پروژه را وارد کن.")
-        else:
-            pid = datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + slugify(title)
-            obj = {
-                "id": pid, "title": title.strip(), "content_type": content_type,
-                "brand": brand, "language": language, "topic": target.strip(),
-                "created_at": datetime.now().isoformat(timespec="seconds"),
-                "approval_mode": True,
-                "stage_status": {k: "در انتظار" for k, _ in STAGES},
-                "notes": {k: "" for k, _ in STAGES},
-                "approved": {k: False for k, _ in STAGES},
-            }
-            save_project(obj)
-            st.success("پروژه ساخته شد. از نوار کناری آن را انتخاب کن.")
-            st.rerun()
+ st.markdown("### ✦ ZENITH")
+ st.selectbox(T("lang"),["fa","en"],format_func=lambda x:"فارسی" if x=="fa" else "English",key="ui_lang")
+ st.header(T("projects"))
+ projects=load_projects()
+ selected=st.selectbox(T("choose"),[T("new")]+[p["id"] for p in projects],format_func=lambda x:T("new") if x==T("new") else next((p.get("title",x) for p in projects if p["id"]==x),x))
+st.title("🎬 "+T("title"))
+st.caption(T("subtitle"))
+if selected==T("new"):
+ st.subheader(T("create"))
+ with st.form("new_project"):
+  title=st.text_input(T("title_field"))
+  content_type=st.radio(T("type"),T("types"),horizontal=True)
+  brand=st.selectbox(T("brand"),T("brands"))
+  language=st.selectbox(T("output_lang"),T("languages"))
+  topic=st.text_area(T("topic"),height=140)
+  submitted=st.form_submit_button(T("create_btn"))
+ if submitted:
+  if not title.strip() or not topic.strip(): st.error(T("missing"))
+  else:
+   pid=datetime.now().strftime("%Y%m%d-%H%M%S")+"-"+slugify(title)
+   obj={"id":pid,"title":title.strip(),"content_type":content_type,"brand":brand,"language":language,"topic":topic.strip(),"created_at":datetime.now().isoformat(timespec="seconds"),"approval_mode":True,"stage_status":{k:T("pending") for k,_ in STAGES},"notes":{k:"" for k,_ in STAGES},"approved":{k:False for k,_ in STAGES}}
+   save_project(obj); st.success(T("created")); st.rerun()
 else:
-    obj = next(p for p in projects if p["id"] == selected)
-    st.subheader(obj["title"])
-    c1, c2, c3 = st.columns(3)
-    c1.metric("نوع محتوا", obj["content_type"])
-    c2.metric("برند", obj["brand"])
-    c3.metric("زبان", obj["language"])
-    st.info("حالت تأیید فعال است: هر مرحله باید بررسی و تأیید شود تا مرحله بعدی نهایی شود.")
-
-    st.markdown("### موضوع پروژه")
-    st.write(obj["topic"])
-
-    st.markdown("### مسیر تولید")
-    for key, label in STAGES:
-        with st.expander(label, expanded=(not obj["approved"].get(key, False))):
-            status = obj["stage_status"].get(key, "در انتظار")
-            st.write(f"وضعیت فعلی: **{status}**")
-            note = st.text_area("متن، خروجی یا یادداشت این مرحله", value=obj["notes"].get(key, ""), key=f"note_{key}", height=130)
-            a, b = st.columns([1, 3])
-            with a:
-                if st.button("ذخیره یادداشت", key=f"save_{key}"):
-                    obj["notes"][key] = note
-                    save_project(obj)
-                    st.success("ذخیره شد.")
-            with b:
-                if obj["approved"].get(key, False):
-                    if st.button("لغو تأیید این مرحله", key=f"unapprove_{key}"):
-                        obj["approved"][key] = False
-                        obj["stage_status"][key] = "نیازمند بازبینی"
-                        save_project(obj)
-                        st.rerun()
-                else:
-                    if st.button("تأیید این مرحله", key=f"approve_{key}"):
-                        previous = [k for k, _ in STAGES if STAGES.index((k, dict(STAGES)[k])) < STAGES.index((key, dict(STAGES)[key]))]
-                        if previous and not all(obj["approved"].get(p, False) for p in previous):
-                            st.warning("ابتدا مرحله قبلی را تأیید کن.")
-                        else:
-                            obj["approved"][key] = True
-                            obj["stage_status"][key] = "تأیید شد"
-                            save_project(obj)
-                            st.rerun()
-
-    completed = sum(1 for k, _ in STAGES if obj["approved"].get(k, False))
-    st.progress(completed / len(STAGES), text=f"پیشرفت تأیید مراحل: {completed} از {len(STAGES)}")
-    st.download_button(
-        "دریافت پرونده پروژه (JSON)",
-        data=json.dumps(obj, ensure_ascii=False, indent=2),
-        file_name=f"{obj['id']}.json",
-        mime="application/json"
-    )
-
-st.divider()
-st.caption("این نسخه، اسکلت اجرایی گردش‌کار و تأییدهاست. اتصال واقعی به مدل‌های متن، تولید تصویر/ویدئو، گویندگی و رندر در مراحل بعدی اضافه می‌شود؛ کلیدهای API و محدودیت اعتبار سرویس‌ها باید جداگانه تنظیم شوند.")
+ obj=next(p for p in projects if p["id"]==selected)
+ # ensure legacy project structures remain compatible
+ obj.setdefault("notes",{});obj.setdefault("approved",{});obj.setdefault("stage_status",{})
+ for key,_ in STAGES:
+  obj["notes"].setdefault(key,"");obj["approved"].setdefault(key,False);obj["stage_status"].setdefault(key,T("pending"))
+ st.subheader(obj.get("title",""))
+ m1,m2,m3=st.columns(3)
+ m1.metric(T("content"),obj.get("content_type","—"));m2.metric(T("channel"),obj.get("brand","—"));m3.metric(T("language"),obj.get("language","—"))
+ st.info(T("approval_notice"))
+ st.markdown("### "+T("topic_header"));st.write(obj.get("topic",""))
+ st.markdown("### "+T("workflow"))
+ for index,(key,_) in enumerate(STAGES):
+  label=T("stages")[index]
+  unlocked=index==0 or all(obj["approved"].get(prev,False) for prev,_ in STAGES[:index])
+  with st.expander(("✓ " if obj["approved"].get(key,False) else ("🔒 " if not unlocked else ""))+label,expanded=unlocked and not obj["approved"].get(key,False)):
+   st.write(f'{T("status")}: **{T("approved") if obj["approved"].get(key,False) else T("pending")}**')
+   note=st.text_area(T("notes"),value=obj["notes"].get(key,""),key=f"note_{key}",height=150)
+   col1,col2=st.columns([1,2])
+   with col1:
+    if st.button(T("save"),key=f"save_{key}"):
+     obj["notes"][key]=note;save_project(obj);st.success(T("saved"))
+   with col2:
+    if not unlocked: st.warning(T("locked"))
+    elif obj["approved"].get(key,False):
+     if st.button(T("revoke"),key=f"unapprove_{key}"):
+      # Revoking this approval also invalidates downstream approvals.
+      for later,_ in STAGES[index:]:
+       obj["approved"][later]=False;obj["stage_status"][later]=T("review")
+      save_project(obj);st.rerun()
+    elif st.button(T("approve"),key=f"approve_{key}"):
+     obj["notes"][key]=note;obj["approved"][key]=True;obj["stage_status"][key]=T("approved");save_project(obj);st.rerun()
+ done=sum(bool(obj["approved"].get(k,False)) for k,_ in STAGES)
+ st.progress(done/len(STAGES),text=f'{T("progress")}: {done}/{len(STAGES)}')
+ st.download_button(T("download"),data=json.dumps(obj,ensure_ascii=False,indent=2),file_name=f'{obj["id"]}.json',mime="application/json")
+st.divider();st.caption(T("footer"))
