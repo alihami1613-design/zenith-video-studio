@@ -3,7 +3,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-import streamlit as st
+import streamlit as st\nfrom workflow import approve_stage, revoke_stage, stage_is_unlocked, completion_count
 
 APP_DIR = Path(__file__).parent
 DATA_DIR = APP_DIR / "projects"
@@ -148,7 +148,7 @@ else:
       save_project(obj);st.rerun()
     elif st.button(T("approve"),key=f"approve_{key}"):
      obj["notes"][key]=note;obj["approved"][key]=True;obj["stage_status"][key]=T("approved");save_project(obj);st.rerun()
- done=sum(bool(obj["approved"].get(k,False)) for k,_ in STAGES)
+ done=completion_count(obj)
  st.progress(done/len(STAGES),text=f'{T("progress")}: {done}/{len(STAGES)}')
  st.download_button(T("download"),data=json.dumps(obj,ensure_ascii=False,indent=2),file_name=f'{obj["id"]}.json',mime="application/json")
 st.divider();st.caption(T("footer"))
