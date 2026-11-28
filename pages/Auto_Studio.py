@@ -6,14 +6,16 @@ from pathlib import Path
 import requests
 import streamlit as st
 from studio_theme import apply_theme
+from studio_i18n import setup_language, tr
 import imageio_ffmpeg
 
 st.set_page_config(page_title="LUNAVERA Auto Studio", page_icon="🌙", layout="wide")
-apply_theme()
-st.title("🌙 LUNAVERA — 15-Minute Sleep Video")
-st.caption("تولید خودکار ویدئوی افقی خواب عمیق | Full HD 1080p | بدون تدوین دستی")
-st.info("این ابزار مستقل از ZENITH Documentary Editor است و به پروژه‌های مستند دست نمی‌زند.")
-st.caption("نسخه اصلاح‌شده: در نبود کلیپ جنگل، صحنه آرام جایگزین می‌شود.")
+locale = setup_language()
+apply_theme(direction="rtl" if locale == "fa" else "ltr")
+st.title("🌙 LUNAVERA — " + tr("ویدئوی خواب ۱۵ دقیقه‌ای", "15-Minute Sleep Video"))
+st.caption(tr("تولید خودکار ویدئوی افقی خواب عمیق | Full HD 1080p | بدون تدوین دستی", "Automatic horizontal deep-sleep video | Full HD 1080p | No manual editing"))
+st.info(tr("این ابزار مستقل از ZENITH Documentary Editor است و به پروژه‌های مستند دست نمی‌زند.", "This tool is separate from ZENITH Documentary Editor and does not modify documentary projects."))
+st.caption(tr("نسخه اصلاح‌شده: در نبود کلیپ جنگل، صحنه آرام جایگزین می‌شود.", "Fallback enabled: if a suitable forest clip is unavailable, a calm scene is reused."))
 
 DURATION = 900
 SCENES = [
@@ -25,8 +27,8 @@ SCENES = [
      ["forest", "fog", "mist"], ["driving", "motorway", "road", "car", "vehicle", "traffic", "dashcam", "gully", "highway"]),
 ]
 
-music = st.file_uploader("فایل موسیقی یک‌ساعته LUNAVERA را بارگذاری کن", type=["mp3", "wav", "m4a", "aac", "ogg"])
-st.caption("فایل MP3 یک‌ساعته‌ای را که در Audacity ساختی انتخاب کن.")
+music = st.file_uploader(tr("فایل موسیقی یک‌ساعته LUNAVERA را بارگذاری کن", "Upload your one-hour LUNAVERA music track"), type=["mp3", "wav", "m4a", "aac", "ogg"])
+st.caption(tr("فایل MP3 یک‌ساعته‌ای را که در Audacity ساختی انتخاب کن.", "Select the one-hour MP3 you created in Audacity."))
 
 def commons_search(query):
     params = {
@@ -112,10 +114,10 @@ def download_video(url, path):
                 time.sleep(min(60, 5 * (2 ** attempt)))
     raise RuntimeError(f"سرور Wikimedia چند بار درخواست دانلود را محدود کرد (429). آخرین خطا: {last_error}")
 if not music:
-    st.warning("فقط فایل موسیقی یک‌ساعته را انتخاب کن؛ بقیه مراحل خودکار انجام می‌شود.")
+    st.warning(tr("فقط فایل موسیقی یک‌ساعته را انتخاب کن؛ بقیه مراحل خودکار انجام می‌شود.", "Select only the one-hour music file; the remaining steps run automatically."))
 else:
-    st.success(f"فایل انتخاب شد: {music.name}")
-    if st.button("✨ ساخت خودکار ویدئوی ۱۵ دقیقه‌ای", type="primary", use_container_width=True):
+    st.success(tr("فایل انتخاب شد", "Selected file") + f": {music.name}")
+    if st.button(tr("✨ ساخت خودکار ویدئوی ۱۵ دقیقه‌ای", "✨ Generate 15-minute sleep video"), type="primary", use_container_width=True):
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
         progress = st.progress(0)
         status = st.empty()
@@ -241,11 +243,11 @@ else:
                 ]
                 subprocess.run(final_cmd, check=True, capture_output=True, text=True, timeout=1800)
                 progress.progress(100)
-                status.success("ویدئوی ۱۵ دقیقه‌ای LUNAVERA آماده شد.")
+                status.success(tr("ویدئوی ۱۵ دقیقه‌ای LUNAVERA آماده شد.", "Your 15-minute LUNAVERA video is ready."))
                 # Avoid loading a huge one-hour MP4 twice into server memory.
-                st.info("پیش‌نمایش داخل صفحه غیرفعال است تا حافظه سرور حفظ شود. خروجی نهایی Full HD 1080p و دقیقاً ۱۵ دقیقه است.")
+                st.info(tr("پیش‌نمایش داخل صفحه غیرفعال است تا حافظه سرور حفظ شود. خروجی نهایی Full HD 1080p و دقیقاً ۱۵ دقیقه است.", "In-page preview is disabled to conserve server memory. The final export is Full HD 1080p and exactly 15 minutes long."))
                 with final.open("rb") as video_file:
-                    st.download_button("⬇️ دریافت ویدئوی کامل LUNAVERA", data=video_file,
+                    st.download_button(tr("⬇️ دریافت ویدئوی کامل LUNAVERA", "⬇️ Download complete LUNAVERA video"), data=video_file,
                                        file_name="LUNAVERA_Deep_Sleep_15_Minutes.mp4",
                                        mime="video/mp4", use_container_width=True, on_click="ignore")
         except subprocess.CalledProcessError as e:
@@ -255,4 +257,4 @@ else:
             st.error(f"ساخت ویدئو انجام نشد: {e}")
 
 st.divider()
-st.caption("ویدئوها از Wikimedia Commons انتخاب می‌شوند. پیش از انتشار، صفحه منبع و شرایط درج اعتبار هر کلیپ را بررسی کن.")
+st.caption(tr("ویدئوها از Wikimedia Commons انتخاب می‌شوند. پیش از انتشار، صفحه منبع و شرایط درج اعتبار هر کلیپ را بررسی کن.", "Videos are selected from Wikimedia Commons. Check each source page and attribution requirements before publishing."))
