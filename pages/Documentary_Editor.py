@@ -73,18 +73,18 @@ st.write("MP4 • " + tr("عمودی", "Vertical") + " 9:16 • Full HD 1080×19
 create = st.button(tr("🎬 ساخت ویدئوی ۶۰ ثانیه‌ای", "🎬 Create 60-second video"), type="primary", use_container_width=True)
 
 SCENES = [
-    ("human face portrait cinematic", "چهره انسان — آغاز روایت"),
-    ("humanoid robot face close up", "چهره هوش مصنوعی"),
-    ("person using computer artificial intelligence", "ورود AI به زندگی روزمره"),
-    ("artificial neural network visualization", "شبکه‌های عصبی"),
-    ("robot learning machine learning technology", "یادگیری ماشین"),
-    ("artificial intelligence medical healthcare doctor", "هوش مصنوعی در پزشکی"),
-    ("industrial robotics automation factory", "هوش مصنوعی در صنعت"),
-    ("human robot collaboration working together", "همکاری انسان و ماشین"),
-    ("future of work office automation", "آینده مشاغل"),
-    ("smart city technology skyline", "شهرهای هوشمند"),
-    ("human hand robotic hand interaction", "رابطه انسان و ماشین"),
-    ("human silhouette digital technology sunrise", "پایان — آینده مشترک"),
+    ("human face portrait cinematic", tr("چهره انسان — آغاز روایت", "Human face — opening")),
+    ("humanoid robot face close up", tr("چهره هوش مصنوعی", "AI face")),
+    ("person using computer artificial intelligence", tr("ورود AI به زندگی روزمره", "AI in everyday life")),
+    ("artificial neural network visualization", tr("شبکه‌های عصبی", "Neural networks")),
+    ("robot learning machine learning technology", tr("یادگیری ماشین", "Machine learning")),
+    ("artificial intelligence medical healthcare doctor", tr("هوش مصنوعی در پزشکی", "AI in medicine")),
+    ("industrial robotics automation factory", tr("هوش مصنوعی در صنعت", "AI in industry")),
+    ("human robot collaboration working together", tr("همکاری انسان و ماشین", "Human-machine collaboration")),
+    ("future of work office automation", tr("آینده مشاغل", "Future of work")),
+    ("smart city technology skyline", tr("شهرهای هوشمند", "Smart cities")),
+    ("human hand robotic hand interaction", tr("رابطه انسان و ماشین", "Human-machine relationship")),
+    ("human silhouette digital technology sunrise", tr("پایان — آینده مشترک", "A shared future")),
 ]
 
 def make_scene_art(index, label, folder):
@@ -461,13 +461,13 @@ if create:
             st.caption(tr("فوتیج‌های واقعی از Pexels یا کلیپ‌های واردشده استفاده شده‌اند؛ هیچ تصویر کارتونی تولید نشده است.", "Real footage from Pexels or your uploaded clips was used. No cartoon images were generated."))
 
     except subprocess.TimeoutExpired:
-        st.error("رندر بیش از زمان مجاز طول کشید. تعداد یا حجم کلیپ‌ها را کمتر کن.")
+        st.error(tr("رندر بیش از زمان مجاز طول کشید. تعداد یا حجم کلیپ‌ها را کمتر کن.", "Rendering timed out. Reduce the number or size of your clips."))
     except subprocess.CalledProcessError as e:
-        st.error("پردازش ویدئو ناموفق بود.")
+        st.error(tr("پردازش ویدئو ناموفق بود.", "Video processing failed."))
         if e.stderr:
             st.code(e.stderr[-3500:])
     except Exception as e:
-        st.error(f"خطای غیرمنتظره: {e}")
+        st.error(tr("خطای غیرمنتظره", "Unexpected error") + f": {e}")
 
 st.markdown("---")
 st.caption("ZENITH BEYOND — Human & AI | Real Footage Documentary Editor")
