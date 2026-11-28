@@ -115,6 +115,9 @@ if selected==T("new"):
   if not title.strip() or not topic.strip(): st.error(T("missing"))
   else:
    pid=datetime.now().strftime("%Y%m%d-%H%M%S")+"-"+slugify(title)
+   base_pid=pid; suffix=2
+   while project_path(pid).exists():
+    pid=f"{base_pid}-{suffix}"; suffix+=1
    obj={"id":pid,"title":title.strip(),"content_type":content_type,"brand":brand,"language":language,"topic":topic.strip(),"created_at":datetime.now().isoformat(timespec="seconds"),"approval_mode":True,"stage_status":{k:T("pending") for k,_ in STAGES},"notes":{k:"" for k,_ in STAGES},"approved":{k:False for k,_ in STAGES}}
    save_project(obj); st.success(T("created")); st.rerun()
 else:
