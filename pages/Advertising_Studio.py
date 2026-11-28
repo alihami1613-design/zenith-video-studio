@@ -7,8 +7,10 @@ from pathlib import Path
 
 import imageio_ffmpeg
 import streamlit as st
+from studio_theme import apply_theme
 
 st.set_page_config(page_title="Advertising Studio", page_icon="🎬", layout="wide")
+apply_theme()
 st.markdown("""
 <style>
 html, body, [class*="css"] { direction: rtl; text-align: right; }
