@@ -143,11 +143,13 @@ else:
     elif obj["approved"].get(key,False):
      if st.button(T("revoke"),key=f"unapprove_{key}"):
       # Revoking this approval also invalidates downstream approvals.
-      for later,_ in STAGES[index:]:
-       obj["approved"][later]=False;obj["stage_status"][later]=T("review")
+      revoke_stage(obj,key)
       save_project(obj);st.rerun()
     elif st.button(T("approve"),key=f"approve_{key}"):
-     obj["notes"][key]=note;obj["approved"][key]=True;obj["stage_status"][key]=T("approved");save_project(obj);st.rerun()
+     try:
+      obj["notes"][key]=note;approve_stage(obj,key);save_project(obj);st.rerun()
+     except ValueError:
+      st.warning(T("locked"))
  done=completion_count(obj)
  st.progress(done/len(STAGES),text=f'{T("progress")}: {done}/{len(STAGES)}')
  st.download_button(T("download"),data=json.dumps(obj,ensure_ascii=False,indent=2),file_name=f'{obj["id"]}.json',mime="application/json")
