@@ -34,7 +34,12 @@ audios = st.file_uploader("فایل‌های صوتی", type=["mp3","wav","m4a",
 if st.button("افزودن رسانه"):
     for f in videos or []:
         if f.name not in [x["name"] for x in st.session_state.timeline_video]:
-            st.session_state.timeline_video.append({"name":f.name,"size":f.size,"duration":5.0,"start":0.0,"trim_in":0.0,"trim_out":5.0,"source":f})
+            next_start = max(
+                (float(x.get("start", 0.0)) + float(x.get("duration", 5.0))
+                 for x in st.session_state.timeline_video),
+                default=0.0,
+            )
+            st.session_state.timeline_video.append({"name":f.name,"size":f.size,"duration":5.0,"start":next_start,"trim_in":0.0,"trim_out":5.0,"source":f})
     for f in audios or []:
         if f.name not in [x["name"] for x in st.session_state.timeline_audio]:
             st.session_state.timeline_audio.append({"name":f.name,"size":f.size,"source":f})
