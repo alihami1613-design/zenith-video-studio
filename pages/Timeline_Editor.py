@@ -162,7 +162,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 for i, segment in enumerate(segments):
                     xfade_inputs += ["-i", str(segment)]
                     graph_parts.append(
-                        f"[{i}:v]fps=30,format=yuv420p,settb=AVTB,setpts=PTS-STARTPTS[v{i}]"
+                        f"[{i}:v]settb=AVTB,setpts=PTS-STARTPTS,fps=30,format=yuv420p[v{i}]"
                     )
                     graph_parts.append(
                         f"[{i}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[a{i}]"
