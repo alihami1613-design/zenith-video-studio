@@ -6,12 +6,42 @@ import tempfile
 from pathlib import Path
 from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks
 
-st.set_page_config(page_title="ZENITH Timeline", page_icon="🎞️", layout="wide")
+st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
 locale = setup_language()
 apply_theme(direction="rtl" if locale == "fa" else "ltr")
-st.title(tr("🎞️ ZENITH — ویرایشگر تایم‌لاین", "🎞️ ZENITH — Timeline Editor"))
-st.caption(tr("ویرایشگر مستقل و آزمایشی؛ پردازش سبک برای سازگاری با سیستم‌های معمولی.", "An independent, lightweight timeline editor designed for everyday computers."))
-st.warning(tr("این صفحه مستقل است و به صفحات Documentary_Editor و Auto_Studio دست نمی‌زند.", "This page is independent and does not modify Documentary_Editor or Auto_Studio."))
+
+# Premiere-inspired editing workspace with a restrained DaVinci-style finishing palette.
+st.markdown("""
+<style>
+:root { color-scheme: dark; }
+.block-container { max-width: 1800px !important; padding-top: .8rem !important; }
+[data-testid="stAppViewContainer"] { background: radial-gradient(ellipse at 50% -18%, #29251d 0%, #111214 42%, #090a0c 100%); }
+.zenith-topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 20px; margin:0 0 14px; border:1px solid #55462a; border-radius:14px; background:linear-gradient(110deg,#1d1d1e,#111214 65%,#211b11); box-shadow:0 10px 32px #0006; }
+.zenith-brand { color:#e4c577; font-size:19px; font-weight:850; letter-spacing:2px; }
+.zenith-subbrand { color:#aaa39a; font-size:11px; letter-spacing:2px; }
+.zenith-tools { display:flex; gap:7px; flex-wrap:wrap; }
+.zenith-tool { color:#d5d0c7; border:1px solid #49433a; background:#17181a; border-radius:7px; padding:7px 11px; font-size:12px; }
+.zenith-tool.active { color:#f0d48b; border-color:#a78648; background:#302719; }
+.zenith-panel { border:1px solid #393a3d; border-radius:12px; background:linear-gradient(145deg,#1b1c1f,#121315); padding:13px 15px; min-height:110px; box-shadow:0 8px 22px #0003; }
+.zenith-panel-title { color:#d9bd79; font-size:12px; font-weight:800; letter-spacing:1px; margin-bottom:10px; }
+.zenith-media-item { color:#d5d5d5; padding:7px 8px; margin:4px 0; border-radius:6px; background:#24262a; font-size:12px; overflow-wrap:anywhere; }
+.zenith-muted { color:#8d9096; font-size:11px; }
+.zenith-screen { border:1px solid #4a4334; border-radius:10px; background:linear-gradient(135deg,#090b0f,#17191e); padding:9px; }
+.zenith-screen-label { text-align:center; color:#b9b2a5; font-size:11px; padding:5px; letter-spacing:1px; }
+.zenith-track-label { color:#cbb57e; font-size:12px; font-weight:700; margin:10px 0 5px; }
+.zenith-status { display:flex; justify-content:space-between; color:#a5a5a5; font-size:11px; padding:9px 13px; border:1px solid #343538; border-radius:8px; background:#101113; margin:12px 0; }
+div[data-testid="stExpander"] { border-color:#45413a; background:linear-gradient(145deg,#191a1c,#121315); }
+div[data-testid="stFileUploader"] { border:1px dashed #75613b; border-radius:10px; padding:5px; background:#171719; }
+.stButton>button { min-height:38px; }
+</style>
+<div class="zenith-topbar">
+ <div><div class="zenith-brand">✦ ZENITH VIDEO STUDIO</div><div class="zenith-subbrand">PROFESSIONAL EDITING WORKSPACE</div></div>
+ <div class="zenith-tools"><span class="zenith-tool active">⌖ EDIT</span><span class="zenith-tool">▤ MEDIA</span><span class="zenith-tool">◉ COLOR</span><span class="zenith-tool">♫ AUDIO</span><span class="zenith-tool">⇧ EXPORT</span></div>
+</div>
+""", unsafe_allow_html=True)
+st.title(tr("میز تدوین حرفه‌ای", "Professional Editing Workspace"))
+st.caption(tr("چیدمان الهام‌گرفته از Premiere Pro با فضای اصلاح رنگ به سبک DaVinci؛ سبک، مستقل و سازگار با سیستم‌های معمولی.", "Premiere-inspired editing layout with DaVinci-style finishing space — lightweight and independent."))
+st.info(tr("این محیط مستقل است و به پروژه‌های Documentary Editor و Auto Studio دست نمی‌زند.", "This workspace is independent and does not modify Documentary Editor or Auto Studio."))
 
 if "timeline_video" not in st.session_state:
     st.session_state.timeline_video = []
@@ -47,8 +77,40 @@ if st.button(tr("افزودن رسانه", "Add media")):
             st.session_state.timeline_audio.append({"name":f.name,"size":f.size,"source":f})
     st.success(tr("رسانه اضافه شد.", "Media added."))
 
+# Three-panel editing desk: media bin / program monitor / inspector.
+left_panel, center_panel, right_panel = st.columns([1.05, 2.25, 1.0], gap="medium")
+with left_panel:
+    st.markdown('<div class="zenith-panel"><div class="zenith-panel-title">▤ MEDIA BIN / رسانه‌ها</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="zenith-media-item">🎞️ V1 · {len(st.session_state.timeline_video)} {tr("کلیپ ویدئویی","video clips")}</div>', unsafe_allow_html=True)
+    for media_item in st.session_state.timeline_video:
+        safe_media_name = __import__("html").escape(str(media_item["name"]))
+        st.markdown(f'<div class="zenith-media-item">▰ {safe_media_name}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="zenith-media-item">♫ A1+ · {len(st.session_state.timeline_audio)} {tr("فایل صوتی","audio files")}</div>', unsafe_allow_html=True)
+    st.markdown('<div class="zenith-muted">MP4 · MOV · MKV · MP3 · WAV</div></div>', unsafe_allow_html=True)
+with center_panel:
+    st.markdown('<div class="zenith-screen"><div class="zenith-screen-label">PROGRAM MONITOR · پیش‌نمایش</div>', unsafe_allow_html=True)
+    if st.session_state.timeline_video:
+        monitor_idx = st.selectbox(tr("کلیپ فعال","Active clip"), range(len(st.session_state.timeline_video)),
+            format_func=lambda n: st.session_state.timeline_video[n]["name"], key="monitor_clip")
+        monitor_clip = st.session_state.timeline_video[monitor_idx]
+        st.video(monitor_clip["source"], start_time=int(monitor_clip.get("trim_in", 0)))
+    else:
+        st.markdown('<div style="height:230px;display:flex;align-items:center;justify-content:center;color:#777;font-size:14px">ZENITH · READY FOR MEDIA</div>', unsafe_allow_html=True)
+    st.markdown('</div>', unsafe_allow_html=True)
+with right_panel:
+    st.markdown('<div class="zenith-panel"><div class="zenith-panel-title">⚙ INSPECTOR / تنظیمات</div>', unsafe_allow_html=True)
+    if st.session_state.timeline_video:
+        active = st.session_state.timeline_video[st.session_state.get("monitor_clip", 0)]
+        st.markdown(f'<div class="zenith-media-item">ACTIVE · {__import__("html").escape(str(active["name"]))}</div>', unsafe_allow_html=True)
+        st.metric(tr("مدت کلیپ","Clip duration"), f'{float(active.get("duration", 0)):.1f} s')
+        st.metric(tr("شروع تایم‌لاین","Timeline start"), f'{float(active.get("start", 0)):.1f} s')
+    else:
+        st.markdown('<div class="zenith-muted">'+tr("برای نمایش تنظیمات، رسانه وارد کن.","Import media to inspect clip settings.")+'</div>', unsafe_allow_html=True)
+    st.markdown('</div>', unsafe_allow_html=True)
+st.markdown('<div class="zenith-status"><span>● '+tr("وضعیت: آماده","STATUS: READY")+'</span><span>V1 · VIDEO &nbsp; | &nbsp; A1 · AUDIO &nbsp; | &nbsp; 30 FPS</span><span>ZENITH ENGINE</span></div>', unsafe_allow_html=True)
+
 st.divider()
-st.subheader(tr("۲ — تنظیم کلیپ‌ها", "2 — Configure clips"))
+st.subheader(tr("۲ — تنظیمات کلیپ و ابزارهای تدوین", "2 — Clip controls and editing tools"))
 for i, clip in enumerate(st.session_state.timeline_video):
     with st.expander(f"V1 · {clip['name']}", expanded=False):
         col1,col2,col3 = st.columns(3)
@@ -68,12 +130,9 @@ for i, clip in enumerate(st.session_state.timeline_video):
         if st.button(tr("حذف کلیپ", "Remove clip"),key=f"delete{i}"):
             st.session_state.timeline_video.pop(i); st.rerun()
 
-st.subheader(tr("۳ — پیش‌نمایش رسانه", "3 — Media preview"))
-if st.session_state.timeline_video:
-    vi = st.selectbox(tr("پیش‌نمایش ویدئو", "Video preview"),range(len(st.session_state.timeline_video)),format_func=lambda n:st.session_state.timeline_video[n]["name"],key="preview_v")
-    st.video(st.session_state.timeline_video[vi]["source"],start_time=int(st.session_state.timeline_video[vi].get("trim_in",0)))
+st.subheader(tr("۳ — مانیتور صدا", "3 — Audio monitor"))
 if st.session_state.timeline_audio:
-    ai = st.selectbox(tr("پیش‌نمایش صدا", "Audio preview"),range(len(st.session_state.timeline_audio)),format_func=lambda n:st.session_state.timeline_audio[n]["name"],key="preview_a")
+    ai = st.selectbox(tr("انتخاب فایل صوتی", "Select audio file"),range(len(st.session_state.timeline_audio)),format_func=lambda n:st.session_state.timeline_audio[n]["name"],key="preview_a")
     st.audio(st.session_state.timeline_audio[ai]["source"])
 
 st.subheader(tr("۴ — برش و خروجی مستقل", "4 — Trim and export"))
