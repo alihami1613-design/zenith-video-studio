@@ -12,11 +12,13 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 import numpy as np
 import streamlit as st
 from studio_theme import apply_theme
+from studio_i18n import setup_language, tr
 
 st.set_page_config(page_title="ZENITH Documentary Editor", page_icon="🎬", layout="wide")
-apply_theme()
+locale = setup_language()
+apply_theme(direction="rtl" if locale == "fa" else "ltr")
 st.title("🎬 ZENITH DOCUMENTARY EDITOR")
-st.caption("ZENITH BEYOND | Documentary Production Studio")
+st.caption(tr("ZENITH BEYOND | استودیوی تولید مستند", "ZENITH BEYOND | Documentary Production Studio"))
 
 st.markdown("""
 <style>
@@ -25,49 +27,50 @@ div[data-testid="stFileUploader"] {border-radius: 12px;}
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown("### 01 — تهیه فوتیج واقعی مستند")
+st.markdown("### " + tr("01 — تهیه فوتیج واقعی مستند", "01 — Real documentary footage"))
 mode = st.radio(
-    "منبع تصاویر",
+    tr("منبع تصاویر", "Footage source"),
     ["دریافت خودکار فوتیج واقعی از Pexels", "استفاده از کلیپ‌های ویدئویی خودم"],
     horizontal=True,
+    format_func=lambda value: ({"دریافت خودکار فوتیج واقعی از Pexels": "Fetch real footage from Pexels", "استفاده از کلیپ‌های ویدئویی خودم": "Use my own video clips"}.get(value, value) if locale == "en" else value),
 )
 videos = []
 pexels_key = ""
 if mode == "دریافت خودکار فوتیج واقعی از Pexels":
-    st.info("استودیو برای ۱۲ سکانس HUMAN & AI فوتیج‌های واقعی عمودی را جست‌وجو و دریافت می‌کند. هیچ تصویر کارتونی تولید نمی‌شود.")
-    pexels_key = st.text_input("کلید API رایگان Pexels", type="password", help="کلید را از صفحه رایگان Pexels API دریافت کن. کلید فقط برای درخواست‌های همین نشست استفاده می‌شود.")
-    st.caption("دریافت کلید رایگان: https://www.pexels.com/api/")
+    st.info(tr("استودیو برای ۱۲ سکانس HUMAN & AI فوتیج‌های واقعی عمودی را جست‌وجو و دریافت می‌کند. هیچ تصویر کارتونی تولید نمی‌شود.", "The studio searches for and downloads real vertical footage for 12 HUMAN & AI scenes. No cartoon images are generated."))
+    pexels_key = st.text_input(tr("کلید API رایگان Pexels", "Free Pexels API key"), type="password", help=tr("کلید را از صفحه رایگان Pexels API دریافت کن. کلید فقط برای درخواست‌های همین نشست استفاده می‌شود.", "Get a free key from the Pexels API page. The key is used only for requests in this session."))
+    st.caption(tr("دریافت کلید رایگان: https://www.pexels.com/api/", "Get a free API key: https://www.pexels.com/api/"))
 else:
     videos = st.file_uploader(
-        "کلیپ‌های واقعی را به ترتیب انتخاب کن (۱ تا ۱۲ کلیپ)",
+        tr("کلیپ‌های واقعی را به ترتیب انتخاب کن (۱ تا ۱۲ کلیپ)", "Select real clips in order (1–12 clips)"),
         type=["mp4", "mov", "mkv", "avi", "webm"],
         accept_multiple_files=True,
         key="video_scenes_v2",
     )
-    st.caption("مدت هر کلیپ به‌صورت خودکار تنظیم می‌شود تا خروجی نهایی دقیقاً ۶۰ ثانیه باشد.")
+    st.caption(tr("مدت هر کلیپ به‌صورت خودکار تنظیم می‌شود تا خروجی نهایی دقیقاً ۶۰ ثانیه باشد.", "Clip durations are adjusted automatically so the final export is exactly 60 seconds."))
 
 st.markdown("---")
-st.markdown("### 02 — صدا")
+st.markdown("### " + tr("02 — صدا", "02 — Audio"))
 narration = st.file_uploader(
-    "فایل گویندگی (اختیاری)",
+    tr("فایل گویندگی (اختیاری)", "Voice-over (optional)"),
     type=["mp3", "wav", "m4a", "aac", "ogg"],
     key="narration_v2",
 )
 music = st.file_uploader(
-    "موسیقی پس‌زمینه (اختیاری)",
+    tr("موسیقی پس‌زمینه (اختیاری)", "Background music (optional)"),
     type=["mp3", "wav", "m4a", "aac", "ogg"],
     key="music_v2",
 )
 c1, c2 = st.columns(2)
 with c1:
-    narration_volume = st.slider("بلندی صدای گوینده", 0, 150, 100, 5)
+    narration_volume = st.slider(tr("بلندی صدای گوینده", "Voice-over volume"), 0, 150, 100, 5)
 with c2:
-    music_volume = st.slider("بلندی موسیقی", 0, 50, 18, 1)
+    music_volume = st.slider(tr("بلندی موسیقی", "Music volume"), 0, 50, 18, 1)
 
 st.markdown("---")
-st.markdown("### 03 — خروجی")
-st.write("MP4 • عمودی 9:16 • Full HD 1080×1920 • 30 FPS • H.264")
-create = st.button("🎬 ساخت ویدئوی ۶۰ ثانیه‌ای", type="primary", use_container_width=True)
+st.markdown("### " + tr("03 — خروجی", "03 — Export"))
+st.write("MP4 • " + tr("عمودی", "Vertical") + " 9:16 • Full HD 1080×1920 • 30 FPS • H.264")
+create = st.button(tr("🎬 ساخت ویدئوی ۶۰ ثانیه‌ای", "🎬 Create 60-second video"), type="primary", use_container_width=True)
 
 SCENES = [
     ("human face portrait cinematic", "چهره انسان — آغاز روایت"),
@@ -292,13 +295,13 @@ def make_scene_art(index, label, folder):
 
 if create:
     if mode == "دریافت خودکار فوتیج واقعی از Pexels" and not pexels_key.strip():
-        st.error("برای دریافت خودکار فوتیج واقعی، ابتدا کلید رایگان Pexels API را وارد کن.")
+        st.error(tr("برای دریافت خودکار فوتیج واقعی، ابتدا کلید رایگان Pexels API را وارد کن.", "Enter your free Pexels API key to fetch real footage automatically."))
         st.stop()
     if mode == "استفاده از کلیپ‌های ویدئویی خودم" and not videos:
-        st.error("ابتدا حداقل یک کلیپ ویدئویی انتخاب کن.")
+        st.error(tr("ابتدا حداقل یک کلیپ ویدئویی انتخاب کن.", "Select at least one video clip first."))
         st.stop()
     if mode == "استفاده از کلیپ‌های ویدئویی خودم" and not (1 <= len(videos) <= 12):
-        st.error("برای ساخت مستند، بین ۱ تا ۱۲ کلیپ واقعی انتخاب کن.")
+        st.error(tr("برای ساخت مستند، بین ۱ تا ۱۲ کلیپ واقعی انتخاب کن.", "Select between 1 and 12 real clips for the documentary."))
         st.stop()
 
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
@@ -446,16 +449,16 @@ if create:
             status.write("در حال رندر خروجی نهایی Full HD...")
             subprocess.run(command, check=True, capture_output=True, text=True, timeout=1200)
             progress.progress(100)
-            status.success("ویدئوی ۶۰ ثانیه‌ای آماده شد.")
+            status.success(tr("ویدئوی ۶۰ ثانیه‌ای آماده شد.", "Your 60-second video is ready."))
             st.video(str(final_video))
             st.download_button(
-                "⬇️ دریافت ویدئوی نهایی",
+                tr("⬇️ دریافت ویدئوی نهایی", "⬇️ Download final video"),
                 data=final_video.read_bytes(),
                 file_name="ZENITH_HUMAN_AND_AI_VERTICAL_60S.mp4",
                 mime="video/mp4",
                 use_container_width=True,
             )
-            st.caption("فوتیج‌های واقعی از Pexels یا کلیپ‌های واردشده استفاده شده‌اند؛ هیچ تصویر کارتونی تولید نشده است.")
+            st.caption(tr("فوتیج‌های واقعی از Pexels یا کلیپ‌های واردشده استفاده شده‌اند؛ هیچ تصویر کارتونی تولید نشده است.", "Real footage from Pexels or your uploaded clips was used. No cartoon images were generated."))
 
     except subprocess.TimeoutExpired:
         st.error("رندر بیش از زمان مجاز طول کشید. تعداد یا حجم کلیپ‌ها را کمتر کن.")
