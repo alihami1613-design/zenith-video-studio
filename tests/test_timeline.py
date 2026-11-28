@@ -52,7 +52,7 @@ def test_crossfade_offsets_and_total_duration_are_consistent():
     result = build_transition_plan([5, 4, 6], 0.5)
     assert result["duration"] == 0.5
     assert result["offsets"] == [4.5, 8.0]
-    assert result["total_duration"] == 13.5
+    assert result["total_duration"] == 14.0
 
 
 def test_crossfade_is_clamped_to_half_the_shortest_segment():
