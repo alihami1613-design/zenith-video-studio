@@ -4,7 +4,7 @@ from studio_i18n import setup_language, tr
 import subprocess
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks
 
 st.set_page_config(page_title="ZENITH Timeline", page_icon="🎞️", layout="wide")
 locale = setup_language()
@@ -239,6 +239,13 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
             final=joined
             if visual_tracks:
                 timeline_duration=float(transition_plan["total_duration"])
+                validated_visual_tracks=validate_visual_tracks([
+                    {"index":v["index"],"start":v["start"],"end":v["end"],
+                     "scale":v["scale"],"opacity":v["opacity"],"fade":v["fade"],
+                     "position":{"بالا راست":"top_right","بالا چپ":"top_left","مرکز":"center",
+                                 "پایین راست":"bottom_right","پایین چپ":"bottom_left"}[v["position"]]}
+                    for v in visual_tracks
+                ],timeline_duration)
                 overlay_xy={
                     "بالا راست": ("W-w-32", "32"),
                     "بالا چپ": ("32", "32"),
@@ -247,14 +254,11 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     "پایین چپ": ("32", "H-h-32"),
                 }
                 for visual_no, visual in enumerate(visual_tracks):
-                    visual_start=float(visual["start"])
-                    if visual["end"] > 0 and visual["end"] <= visual_start:
-                        raise ValueError(tr("پایان لایه باید بعد از شروع باشد.", "Layer end must be after its start."))
-                    if visual_start >= timeline_duration:
-                        raise ValueError(tr("شروع لایه خارج از مدت ویدئو است.", "Layer starts outside the video duration."))
-                    visual_end=min(float(visual["end"]) if visual["end"] > 0 else timeline_duration,timeline_duration)
+                    checked=validated_visual_tracks[visual_no]
+                    visual_start=checked["start"]
+                    visual_end=checked["end"]
                     visual_duration=visual_end-visual_start
-                    visual_fade=min(float(visual["fade"]),visual_duration/2)
+                    visual_fade=checked["fade"]
                     visual_path=td/("visual_"+str(visual_no)+(Path(visual["name"]).suffix or ".png"))
                     visual_path.write_bytes(visual["source"].getvalue())
                     visual_width=int(1280*int(visual["scale"])/100)
