@@ -8,6 +8,7 @@ import streamlit as st
 from studio_theme import apply_theme
 import imageio_ffmpeg
 
+st.set_page_config(page_title="LUNAVERA Auto Studio", page_icon="🌙", layout="wide")
 apply_theme()
 st.title("🌙 LUNAVERA — 15-Minute Sleep Video")
 st.caption("تولید خودکار ویدئوی افقی خواب عمیق | Full HD 1080p | بدون تدوین دستی")
