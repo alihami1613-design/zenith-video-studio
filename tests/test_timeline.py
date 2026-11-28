@@ -1,4 +1,4 @@
-from timeline import build_timeline_plan
+from timeline import build_timeline_plan, build_transition_plan
 
 
 def test_timeline_orders_clips_by_start_and_inserts_gaps():
@@ -45,3 +45,35 @@ def test_timeline_rejects_non_finite_times():
         assert "finite" in str(exc)
     else:
         raise AssertionError("Non-finite timeline values must be rejected")
+
+
+
+def test_crossfade_offsets_and_total_duration_are_consistent():
+    result = build_transition_plan([5, 4, 6], 0.5)
+    assert result["duration"] == 0.5
+    assert result["offsets"] == [4.5, 8.0]
+    assert result["total_duration"] == 13.5
+
+
+def test_crossfade_is_clamped_to_half_the_shortest_segment():
+    result = build_transition_plan([0.4, 3], 1.0)
+    assert result["duration"] == 0.2
+    assert result["offsets"] == [0.2]
+    assert result["total_duration"] == 3.2
+
+
+def test_crossfade_rejects_invalid_durations():
+    for durations in ([], [0, 2], [float("nan"), 1]):
+        try:
+            build_transition_plan(durations, 0.5)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid segment durations must be rejected")
+
+
+def test_crossfade_can_be_disabled():
+    result = build_transition_plan([2, 3], 0)
+    assert result["duration"] == 0
+    assert result["offsets"] == []
+    assert result["total_duration"] == 5
