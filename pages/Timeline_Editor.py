@@ -1,15 +1,17 @@
 import streamlit as st
 from studio_theme import apply_theme
+from studio_i18n import setup_language, tr
 import subprocess
 import tempfile
 from pathlib import Path
 from timeline import build_timeline_plan
 
 st.set_page_config(page_title="ZENITH Timeline", page_icon="🎞️", layout="wide")
-apply_theme()
-st.title("🎞️ ZENITH — Timeline Editor")
-st.caption("ویرایشگر مستقل و آزمایشی؛ پردازش سبک برای سازگاری با سیستم‌های معمولی.")
-st.warning("این صفحه مستقل است و به صفحات Documentary_Editor و Auto_Studio دست نمی‌زند.")
+locale = setup_language()
+apply_theme(direction="rtl" if locale == "fa" else "ltr")
+st.title(tr("🎞️ ZENITH — Timeline Editor", "🎞️ ZENITH — ویرایشگر تایم‌لاین"))
+st.caption(tr("ویرایشگر مستقل و آزمایشی؛ پردازش سبک برای سازگاری با سیستم‌های معمولی.", "An independent, lightweight timeline editor designed for everyday computers."))
+st.warning(tr("این صفحه مستقل است و به صفحات Documentary_Editor و Auto_Studio دست نمی‌زند.", "This page is independent and does not modify Documentary_Editor or Auto_Studio."))
 
 if "timeline_video" not in st.session_state:
     st.session_state.timeline_video = []
@@ -28,10 +30,10 @@ def move_clip(index, direction):
             item["duration"] = max(.1, float(item.get("trim_out", 5))-float(item.get("trim_in", 0)))
             cursor += item["duration"]
 
-st.subheader("۱ — وارد کردن رسانه")
-videos = st.file_uploader("ویدئوها (V1)", type=["mp4","mov","mkv","avi","webm"], accept_multiple_files=True, key="tl_v")
-audios = st.file_uploader("فایل‌های صوتی", type=["mp3","wav","m4a","aac","ogg"], accept_multiple_files=True, key="tl_a")
-if st.button("افزودن رسانه"):
+st.subheader(tr("۱ — وارد کردن رسانه", "1 — Import media"))
+videos = st.file_uploader(tr("ویدئوها (V1)", "Videos (V1)"), type=["mp4","mov","mkv","avi","webm"], accept_multiple_files=True, key="tl_v")
+audios = st.file_uploader(tr("فایل‌های صوتی", "Audio files"), type=["mp3","wav","m4a","aac","ogg"], accept_multiple_files=True, key="tl_a")
+if st.button(tr("افزودن رسانه", "Add media")):
     for f in videos or []:
         if f.name not in [x["name"] for x in st.session_state.timeline_video]:
             next_start = max(
@@ -43,43 +45,43 @@ if st.button("افزودن رسانه"):
     for f in audios or []:
         if f.name not in [x["name"] for x in st.session_state.timeline_audio]:
             st.session_state.timeline_audio.append({"name":f.name,"size":f.size,"source":f})
-    st.success("رسانه اضافه شد.")
+    st.success(tr("رسانه اضافه شد.", "Media added."))
 
 st.divider()
-st.subheader("۲ — تنظیم کلیپ‌ها")
+st.subheader(tr("۲ — تنظیم کلیپ‌ها", "2 — Configure clips"))
 for i, clip in enumerate(st.session_state.timeline_video):
     with st.expander(f"V1 · {clip['name']}", expanded=False):
         col1,col2,col3 = st.columns(3)
-        clip["trim_in"] = col1.number_input("شروع برش (ثانیه)", min_value=0.0, value=float(clip.get("trim_in",0)), step=.1, key=f"tin{i}")
-        clip["trim_out"] = col2.number_input("پایان برش (ثانیه)", min_value=.1, value=max(float(clip.get("trim_out",5)),float(clip.get("trim_in",0))+.1), step=.1, key=f"tout{i}")
-        clip["start"] = col3.number_input("شروع روی تایم‌لاین (ثانیه)", min_value=0.0, value=float(clip.get("start",0)), step=.5, key=f"vstart{i}")
+        clip["trim_in"] = col1.number_input(tr("شروع برش (ثانیه)", "Trim in (seconds)"), min_value=0.0, value=float(clip.get("trim_in",0)), step=.1, key=f"tin{i}")
+        clip["trim_out"] = col2.number_input(tr("پایان برش (ثانیه)", "Trim out (seconds)"), min_value=.1, value=max(float(clip.get("trim_out",5)),float(clip.get("trim_in",0))+.1), step=.1, key=f"tout{i}")
+        clip["start"] = col3.number_input(tr("شروع روی تایم‌لاین (ثانیه)", "Timeline start (seconds)"), min_value=0.0, value=float(clip.get("start",0)), step=.5, key=f"vstart{i}")
         if clip["trim_out"] > clip["trim_in"]:
             clip["duration"] = clip["trim_out"]-clip["trim_in"]
             st.write(f"مدت انتخابی: {clip['duration']:.2f} ثانیه")
         else:
-            st.error("پایان برش باید از شروع بزرگ‌تر باشد.")
+            st.error(tr("پایان برش باید از شروع بزرگ‌تر باشد.", "Trim out must be greater than trim in."))
         left,right = st.columns(2)
-        if left.button("⬆️ جابه‌جایی به بالا", key=f"up{i}"):
+        if left.button(tr("⬆️ جابه‌جایی به بالا", "⬆️ Move up"), key=f"up{i}"):
             move_clip(i,-1); st.rerun()
-        if right.button("⬇️ جابه‌جایی به پایین", key=f"down{i}"):
+        if right.button(tr("⬇️ جابه‌جایی به پایین", "⬇️ Move down"), key=f"down{i}"):
             move_clip(i,1); st.rerun()
-        if st.button("حذف کلیپ",key=f"delete{i}"):
+        if st.button(tr("حذف کلیپ", "Remove clip"),key=f"delete{i}"):
             st.session_state.timeline_video.pop(i); st.rerun()
 
-st.subheader("۳ — پیش‌نمایش رسانه")
+st.subheader(tr("۳ — پیش‌نمایش رسانه", "3 — Media preview"))
 if st.session_state.timeline_video:
-    vi = st.selectbox("پیش‌نمایش ویدئو",range(len(st.session_state.timeline_video)),format_func=lambda n:st.session_state.timeline_video[n]["name"],key="preview_v")
+    vi = st.selectbox(tr("پیش‌نمایش ویدئو", "Video preview"),range(len(st.session_state.timeline_video)),format_func=lambda n:st.session_state.timeline_video[n]["name"],key="preview_v")
     st.video(st.session_state.timeline_video[vi]["source"],start_time=int(st.session_state.timeline_video[vi].get("trim_in",0)))
 if st.session_state.timeline_audio:
-    ai = st.selectbox("پیش‌نمایش صدا",range(len(st.session_state.timeline_audio)),format_func=lambda n:st.session_state.timeline_audio[n]["name"],key="preview_a")
+    ai = st.selectbox(tr("پیش‌نمایش صدا", "Audio preview"),range(len(st.session_state.timeline_audio)),format_func=lambda n:st.session_state.timeline_audio[n]["name"],key="preview_a")
     st.audio(st.session_state.timeline_audio[ai]["source"])
 
-st.subheader("۴ — برش و خروجی مستقل")
-st.caption("فایل اصلی تغییر نمی‌کند؛ یک فایل جدید ساخته می‌شود.")
+st.subheader(tr("۴ — برش و خروجی مستقل", "4 — Trim and export"))
+st.caption(tr("فایل اصلی تغییر نمی‌کند؛ یک فایل جدید ساخته می‌شود.", "The source file remains unchanged; a new file is created."))
 if st.session_state.timeline_video:
-    idx=st.selectbox("انتخاب کلیپ برای برش",range(len(st.session_state.timeline_video)),format_func=lambda n:st.session_state.timeline_video[n]["name"],key="trim_export_select")
+    idx=st.selectbox(tr("انتخاب کلیپ برای برش", "Select clip to trim"),range(len(st.session_state.timeline_video)),format_func=lambda n:st.session_state.timeline_video[n]["name"],key="trim_export_select")
     clip=st.session_state.timeline_video[idx]
-    if st.button("استخراج بخش انتخابی"):
+    if st.button(tr("استخراج بخش انتخابی", "Export selected section")):
         try:
             import imageio_ffmpeg
             ffmpeg=imageio_ffmpeg.get_ffmpeg_exe()
@@ -88,22 +90,22 @@ if st.session_state.timeline_video:
                 inp.write_bytes(clip["source"].getvalue())
                 cmd=[ffmpeg,"-y","-ss",str(clip["trim_in"]),"-i",str(inp),"-t",str(clip["trim_out"]-clip["trim_in"]),"-c:v","libx264","-preset","ultrafast","-crf","23","-c:a","aac","-movflags","+faststart",str(out)]
                 result=subprocess.run(cmd,capture_output=True,text=True,timeout=240)
-                if result.returncode or not out.exists(): st.error("برش ناموفق بود؛ احتمالاً کدک یا فرمت پشتیبانی نشده.")
+                if result.returncode or not out.exists(): st.error(tr("برش ناموفق بود؛ احتمالاً کدک یا فرمت پشتیبانی نشده.", "Trim failed. The codec or format may be unsupported."))
                 else:
                     data=out.read_bytes(); st.video(data)
-                    st.download_button("دانلود کلیپ برش‌خورده",data=data,file_name=Path(clip["name"]).stem+"_trim.mp4",mime="video/mp4")
+                    st.download_button(tr("دانلود کلیپ برش‌خورده", "Download trimmed clip"),data=data,file_name=Path(clip["name"]).stem+"_trim.mp4",mime="video/mp4")
         except Exception as e: st.error(f"خطا: {e}")
 
-st.subheader("۵ — تنظیم صدا")
-video_gain=st.slider("صدای کلیپ‌های اصلی",0.0,2.0,1.0,.1,key="video_gain")
-audio_gain=st.slider("صدای فایل صوتی انتخابی",0.0,2.0,.35,.05,key="audio_gain")
+st.subheader(tr("۵ — تنظیم صدا", "5 — Audio controls"))
+video_gain=st.slider(tr("صدای کلیپ‌های اصلی", "Original clip volume"),0.0,2.0,1.0,.1,key="video_gain")
+audio_gain=st.slider(tr("صدای فایل صوتی انتخابی", "Added audio volume"),0.0,2.0,.35,.05,key="audio_gain")
 selected_audio_idx=None
 if st.session_state.timeline_audio:
-    selected_audio_idx=st.selectbox("انتخاب موسیقی/صدا",range(len(st.session_state.timeline_audio)),format_func=lambda n:st.session_state.timeline_audio[n]["name"],key="mix_audio_select")
+    selected_audio_idx=st.selectbox(tr("انتخاب موسیقی/صدا", "Select music/audio"),range(len(st.session_state.timeline_audio)),format_func=lambda n:st.session_state.timeline_audio[n]["name"],key="mix_audio_select")
 
-st.subheader("۶ — ترکیب کلیپ‌ها")
+st.subheader(tr("۶ — ترکیب کلیپ‌ها", "6 — Combine clips"))
 st.caption("خروجی 720p و 30fps است. فاصله‌های خالی به‌صورت تصویر سیاه و سکوت وارد خروجی می‌شوند؛ هم‌پوشانی کلیپ‌ها برای جلوگیری از خروجی اشتباه متوقف می‌شود.")
-if len(st.session_state.timeline_video)>=2 and st.button("رندر ویدئوی ترکیبی"):
+if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئوی ترکیبی", "Render combined video")):
     try:
         import imageio_ffmpeg
         ffmpeg=imageio_ffmpeg.get_ffmpeg_exe()
@@ -157,23 +159,23 @@ if len(st.session_state.timeline_video)>=2 and st.button("رندر ویدئوی 
                     detail=(rr.stderr or "نامشخص")[-1600:]
                     raise RuntimeError(f"ترکیب صدا ناموفق شد: {detail}")
                 final=mixed
-            data=final.read_bytes(); status.success("رندر آماده شد.")
-            st.video(data); st.download_button("دانلود ویدئوی نهایی",data=data,file_name="ZENITH_combined.mp4",mime="video/mp4")
+            data=final.read_bytes(); status.success(tr("رندر آماده شد.", "Render complete."))
+            st.video(data); st.download_button(tr("دانلود ویدئوی نهایی", "Download final video"),data=data,file_name="ZENITH_combined.mp4",mime="video/mp4")
     except Exception as e: st.error(f"خطا در رندر: {e}")
 elif st.session_state.timeline_video and len(st.session_state.timeline_video)<2:
-    st.info("برای رندر ترکیبی، حداقل دو کلیپ وارد کنید.")
+    st.info(tr("برای رندر ترکیبی، حداقل دو کلیپ وارد کنید.", "Add at least two clips to render a combined video."))
 
-st.subheader("۷ — نمای گرافیکی تایم‌لاین")
+st.subheader(tr("۷ — نمای گرافیکی تایم‌لاین", "7 — Timeline overview"))
 ordered=sorted(st.session_state.timeline_video,key=lambda x:x.get("start",0))
 if ordered:
     total=max((float(c.get("start",0))+float(c.get("duration",0)) for c in ordered),default=0)
-    st.metric("مدت تخمینی",f"{total:.1f} ثانیه")
+    st.metric(tr("مدت تخمینی", "Estimated duration"),f"{total:.1f} ثانیه")
     for j,c in enumerate(ordered):
         start=max(0,float(c.get("start",0))); duration=max(.1,float(c.get("duration",0)))
         if total:
             left=min(100,start/total*100); width=max(1,min(100-left,duration/total*100))
             st.markdown(f'<div style="font-size:13px;margin-top:7px">{j+1} · {c["name"]} ({start:.1f}–{start+duration:.1f}s)</div><div style="background:rgba(120,120,120,.16);height:26px;border-radius:6px;position:relative;overflow:hidden"><div style="position:absolute;left:{left:.2f}%;width:{width:.2f}%;height:26px;background:#4c83c3;border-radius:6px;color:white;text-align:center;line-height:26px;font-size:12px;overflow:hidden">V1 · {duration:.1f}s</div></div>',unsafe_allow_html=True)
 else:
-    st.info("ویدئو اضافه کنید تا تایم‌لاین نمایش داده شود.")
+    st.info(tr("ویدئو اضافه کنید تا تایم‌لاین نمایش داده شود.", "Add videos to display the timeline."))
 
-st.caption("امکانات موجود: افزودن چند ویدئو و صدا، پیش‌نمایش، برش، جابه‌جایی کلیپ، تنظیم زمان شروع، نمای گرافیکی، اتصال کلیپ‌ها، کنترل حجم صدا و خروجی MP4. فاصله‌های خالی به‌صورت سیاه رندر می‌شوند و هم‌پوشانی کلیپ‌ها پیش از رندر اعتبارسنجی می‌شود. امکانات پیشرفته مانند چندلایه، انتقال‌های تصویری و افکت در توسعه بعدی.")
+st.caption(tr("امکانات موجود: افزودن چند ویدئو و صدا، پیش‌نمایش، برش، جابه‌جایی کلیپ، تنظیم زمان شروع، نمای گرافیکی، اتصال کلیپ‌ها، کنترل حجم صدا و خروجی MP4. فاصله‌های خالی به‌صورت سیاه رندر می‌شوند و هم‌پوشانی کلیپ‌ها پیش از رندر اعتبارسنجی می‌شود. امکانات پیشرفته مانند چندلایه، انتقال‌های تصویری و افکت در توسعه بعدی.", "Available: multiple video/audio imports, preview, trimming, clip reordering, timeline positioning, visual timeline, clip concatenation, volume controls and MP4 export. Gaps render as black video and overlaps are validated before rendering. Advanced layers, transitions and effects are planned for later development."))
