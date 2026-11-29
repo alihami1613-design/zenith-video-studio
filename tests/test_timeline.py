@@ -1681,6 +1681,8 @@ def test_build_export_canvas_filter_validates_portrait_landscape_and_square():
         "pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30"
     )
     assert "scale=720:1280" in build_export_canvas_filter(720, 1280)
+    assert "scale=1920:1080" in build_export_canvas_filter(1920, 1080)
+    assert "scale=1080:1920" in build_export_canvas_filter(1080, 1920)
     assert "scale=1080:1080" in build_export_canvas_filter(1080, 1080)
     for args in ((63, 720), (1280, 4097), (1279, 720), (1280, 720, 0), (1280, 720, 121)):
         with pytest.raises(ValueError):
