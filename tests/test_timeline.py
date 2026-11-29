@@ -2195,3 +2195,39 @@ def test_video_color_grading_chain_executes_in_ffmpeg(tmp_path):
     )
     assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
     assert output.exists() and output.stat().st_size > 0
+
+
+
+def test_transform_canvas_animated_reframe_color_chain_executes_with_ffmpeg(tmp_path):
+    """Exercise rotation, export sizing, animated pan/zoom, and grading in one render."""
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import (
+        build_animated_reframe_filter,
+        build_export_canvas_filter,
+        build_video_color_filter,
+        build_video_transform_filter,
+    )
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    transform = build_video_transform_filter(90, True, False)
+    canvas = build_export_canvas_filter(160, 120, 25)
+    motion = build_animated_reframe_filter(
+        1.0, 1.3, -0.2, 0.25, 0.1, -0.15,
+        width=160, height=120, duration=1.2, fps=25, easing="ease-in-out",
+    )
+    grade = build_video_color_filter(
+        brightness=0.02, contrast=1.08, saturation=1.12, gamma=0.98,
+    )
+    graph = ",".join(part for part in (transform, canvas, motion, grade) if part)
+    output = tmp_path / "combined transform motion grade.mp4"
+    result = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error",
+         "-f", "lavfi", "-i", "testsrc2=s=320x240:r=25:d=1.2",
+         "-vf", graph, "-frames:v", "30", "-pix_fmt", "yuv420p",
+         "-c:v", "libx264", "-y", str(output)],
+        capture_output=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 0
