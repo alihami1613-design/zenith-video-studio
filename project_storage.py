@@ -52,9 +52,19 @@ def load_projects(data_dir):
             if isinstance(project.get("notes"), dict):
                 project["notes"] = {k: (v if isinstance(v, str) else "") for k, v in project["notes"].items() if k in stage_keys}
             if isinstance(project.get("approved"), dict):
-                project["approved"] = {k: (v if isinstance(v, bool) else False) for k, v in project["approved"].items() if k in stage_keys}
+                # Prevent a malformed/tampered file from skipping the manual approval gate.
+                raw_approved = project["approved"]
+                normalized_approved = {k: (v if isinstance(v, bool) else False) for k, v in raw_approved.items() if k in stage_keys}
+                previous_stages_approved = True
+                for stage in stage_keys:
+                    normalized_approved[stage] = normalized_approved.get(stage, False) and previous_stages_approved
+                    previous_stages_approved = normalized_approved[stage]
+                project["approved"] = normalized_approved
             if isinstance(project.get("stage_status"), dict):
                 project["stage_status"] = {k: (v if isinstance(v, str) else "Needs review") for k, v in project["stage_status"].items() if k in stage_keys}
+                if isinstance(project.get("approved"), dict):
+                    for stage in stage_keys:
+                        project["stage_status"][stage] = "Approved" if project["approved"].get(stage, False) else "Needs review"
             projects.append(project)
         except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError):
             continue
