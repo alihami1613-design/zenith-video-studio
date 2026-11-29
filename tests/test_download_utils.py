@@ -10,6 +10,7 @@ from download_utils import (
     save_streaming_response,
     DownloadTooLargeError,
     uploaded_file_identity,
+    probe_media_duration,
 )
 
 
@@ -134,3 +135,62 @@ def test_save_streaming_response_rejects_empty_response_and_cleans_output(tmp_pa
             max_bytes=100,
         )
     assert not destination.exists()
+
+
+def test_probe_media_duration_returns_duration_after_successful_ffmpeg_probe(monkeypatch):
+    from types import SimpleNamespace
+    import download_utils
+
+    monkeypatch.setattr(
+        download_utils.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0, stderr="Duration: 00:01:02.500", stdout=""
+        ),
+    )
+    assert probe_media_duration("ffmpeg", "valid.mp4") == 62.5
+
+
+def test_probe_media_duration_rejects_nonzero_ffmpeg_even_if_duration_is_printed(monkeypatch):
+    from types import SimpleNamespace
+    import download_utils
+
+    monkeypatch.setattr(
+        download_utils.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=1, stderr="Duration: 00:01:02.500\\ncorrupt packet", stdout=""
+        ),
+    )
+    with pytest.raises(ValueError, match="Media probe failed"):
+        probe_media_duration("ffmpeg", "corrupt.mp4")
+
+
+def test_probe_media_duration_rejects_missing_duration(monkeypatch):
+    from types import SimpleNamespace
+    import download_utils
+
+    monkeypatch.setattr(
+        download_utils.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0, stderr="Input opened but duration is unknown", stdout=""
+        ),
+    )
+    with pytest.raises(ValueError, match="could not be detected"):
+        probe_media_duration("ffmpeg", "unknown-duration.mp4")
+
+
+def test_probe_media_duration_rejects_zero_duration(monkeypatch):
+    from types import SimpleNamespace
+    import download_utils
+
+    monkeypatch.setattr(
+        download_utils.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0, stderr="Duration: 00:00:00.000", stdout=""
+        ),
+    )
+    with pytest.raises(ValueError, match="positive finite"):
+        probe_media_duration("ffmpeg", "empty.mp4")
