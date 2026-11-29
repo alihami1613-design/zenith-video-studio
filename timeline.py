@@ -1289,6 +1289,33 @@ def build_rgb_parade_preview(image_bytes: bytes, width: int = 640, height: int =
     output_image.save(buffer, format="PNG")
     return buffer.getvalue()
 
+def build_video_color_filter(
+    brightness: float = 0.0,
+    contrast: float = 1.0,
+    saturation: float = 1.0,
+    gamma: float = 1.0,
+) -> str | None:
+    """Build a validated FFmpeg eq filter for timeline video color adjustments."""
+    values = (brightness, contrast, saturation, gamma)
+    if any(not isinstance(value, (int, float)) or not math.isfinite(float(value)) for value in values):
+        raise ValueError("Video color values must be finite numbers")
+    brightness, contrast, saturation, gamma = map(float, values)
+    if not -1.0 <= brightness <= 1.0:
+        raise ValueError("Brightness must be between -1 and 1")
+    if not 0.0 <= contrast <= 2.0:
+        raise ValueError("Contrast must be between 0 and 2")
+    if not 0.0 <= saturation <= 3.0:
+        raise ValueError("Saturation must be between 0 and 3")
+    if not 0.1 <= gamma <= 10.0:
+        raise ValueError("Gamma must be between 0.1 and 10")
+    if (abs(brightness) < 1e-9 and abs(contrast - 1.0) < 1e-9
+            and abs(saturation - 1.0) < 1e-9 and abs(gamma - 1.0) < 1e-9):
+        return None
+    return (
+        f"eq=brightness={brightness:.5f}:contrast={contrast:.5f}:"
+        f"saturation={saturation:.5f}:gamma={gamma:.5f}"
+    )
+
 def analyze_video_frame_scopes(image_bytes: bytes) -> dict:
     """Return RGB/luma histograms and clipping statistics for one decoded frame."""
     import io
