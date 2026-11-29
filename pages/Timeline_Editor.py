@@ -1177,6 +1177,12 @@ visual_tracks=[]
 position_values=["بالا راست", "بالا چپ", "مرکز", "پایین راست", "پایین چپ"]
 position_labels={"بالا راست":"Top right","بالا چپ":"Top left","مرکز":"Center","پایین راست":"Bottom right","پایین چپ":"Bottom left"}
 for visual_idx, visual_file in enumerate(overlay_media or []):
+    if int(visual_file.size) > MAX_TIMELINE_MEDIA_BYTES:
+        st.error(tr(
+            f"فایل لایه {visual_file.name} از سقف ۲۰۰ مگابایت بیشتر است و نادیده گرفته شد.",
+            f"Visual layer {visual_file.name} exceeds the 200 MiB per-file limit and was skipped."
+        ))
+        continue
     previous_visual = st.session_state.timeline_visual[visual_idx] if visual_idx < len(st.session_state.timeline_visual) and st.session_state.timeline_visual[visual_idx].get("name") == visual_file.name else {}
     with st.expander(f"V{visual_idx+2} · {visual_file.name}", expanded=(visual_idx==0)):
         track_cols=st.columns(3)
