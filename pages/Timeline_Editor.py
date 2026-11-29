@@ -1109,10 +1109,8 @@ aspect_label = st.selectbox(
     key="timeline_export_aspect_ratio",
 )
 output_width, output_height = aspect_presets[aspect_label]
-base_video_filter = (
-    f"scale={output_width}:{output_height}:force_original_aspect_ratio=decrease,"
-    f"pad={output_width}:{output_height}:(ow-iw)/2:(oh-ih)/2,fps=30"
-)
+from timeline import build_export_canvas_filter
+base_video_filter = build_export_canvas_filter(output_width, output_height, 30)
 export_video_filter = base_video_filter + ("," + video_color_filter if video_color_filter else "")
 if st.button(tr("پیش‌نمایش اصلاح رنگ روی فریم فعلی", "Preview color grade on current frame"), key="preview_export_color_grade"):
     preview_scope = st.session_state.get("video_scope_result")
