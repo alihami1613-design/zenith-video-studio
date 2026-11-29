@@ -121,7 +121,9 @@ if selected==T("new"):
    while project_path(pid).exists():
     pid=f"{base_pid}-{suffix}"; suffix+=1
    obj={"id":pid,"title":title.strip(),"content_type":content_type,"brand":brand,"language":language,"topic":topic.strip(),"created_at":datetime.now().isoformat(timespec="seconds"),"approval_mode":True,"stage_status":{k:T("pending") for k,_ in STAGES},"notes":{k:"" for k,_ in STAGES},"approved":{k:False for k,_ in STAGES}}
-   if save_project(obj): st.success(T("created")); st.rerun()
+   if save_project(obj):
+    st.success(T("created"))
+    st.rerun()
 else:
  obj=next(p for p in projects if p["id"]==selected)
  # ensure legacy project structures remain compatible
