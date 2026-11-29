@@ -1695,3 +1695,17 @@ def srt_to_ass_content(srt_text: str, font_size: int = 36, position: str = "bott
         cs=int(round(t*100)); return f"{int(cs//360000):01d}:{int((cs//6000)%60):02d}:{int((cs//100)%60):02d}.{cs%100:02d}"
     header=f"""[Script Info]\nScriptType: v4.00+\nPlayResX: {play_res_x}\nPlayResY: {play_res_y}\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,{font_size},{primary_ass},&H000000FF,{outline_ass},&H64000000,{1 if bold else 0},0,0,0,100,100,0,0,1,{outline_width},{shadow},{align},60,60,45,1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"""
     return header+"".join(f"Dialogue: 0,{fmt(a)},{fmt(b)},Default,,0,0,0,,{t}\n" for a,b,t in cues)
+
+
+def set_bounded_cache_item(cache: dict, key, value, max_entries: int = 32) -> dict:
+    """Insert or refresh one cache entry and evict oldest entries above the limit."""
+    if not isinstance(cache, dict):
+        raise ValueError("Cache must be a dictionary.")
+    if isinstance(max_entries, bool) or not isinstance(max_entries, int) or max_entries < 1:
+        raise ValueError("max_entries must be a positive integer.")
+    cache.pop(key, None)
+    cache[key] = value
+    while len(cache) > max_entries:
+        oldest_key = next(iter(cache))
+        cache.pop(oldest_key, None)
+    return cache
