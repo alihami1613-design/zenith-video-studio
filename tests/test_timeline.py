@@ -1724,3 +1724,21 @@ def test_video_fade_filter_rejects_invalid_duration():
     from timeline import build_video_fade_filter
     for vals in ((0,0,0),(-2,1,1),(4,5,0),(4,0,5),(4,2,3),(4,float('nan'),0)):
         with pytest.raises(ValueError): build_video_fade_filter(*vals)
+
+
+
+def test_xfade_transition_filter_builds_supported_effects():
+    from timeline import build_xfade_transition_filter
+    assert build_xfade_transition_filter("fade", 0.5, 2.25) == "xfade=transition=fade:duration=0.500:offset=2.250"
+    for effect in ("dissolve", "wipeleft", "slideup", "circleopen", "smoothright", "fadeblack", "pixelize"):
+        assert f"transition={effect}" in build_xfade_transition_filter(effect, 0.4, 1.0)
+
+
+def test_xfade_transition_filter_rejects_unsupported_and_invalid_values():
+    import pytest
+    from timeline import build_xfade_transition_filter
+    for args in (("not-a-transition", 0.5, 1), ("fade", 0, 1),
+                 ("fade", float("nan"), 1), ("fade", 0.5, -1),
+                 ("fade", 0.5, float("inf"))):
+        with pytest.raises(ValueError):
+            build_xfade_transition_filter(*args)
