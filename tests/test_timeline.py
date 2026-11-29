@@ -1620,7 +1620,7 @@ def test_video_color_filters_execute_in_ffmpeg(tmp_path):
         for r in (0, 1) for g in (0, 1) for b in (0, 1)
     )
     cube_path.write_text("LUT_3D_SIZE 2\n" + cube_rows, encoding="utf-8")
-    for width, height in ((1280, 720), (720, 1280), (1080, 1080)):
+    for width, height in ((1280, 720), (1920, 1080), (720, 1280), (1080, 1920), (1080, 1080), (1080, 1350)):
         filters = [
             build_video_transform_filter(90, True, False),
             build_export_canvas_filter(width, height),
