@@ -13,6 +13,7 @@ from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_fil
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
 
 MAX_TIMELINE_MEDIA_BYTES = 200 * 1024 * 1024
+MAX_TEXT_ASSET_BYTES = 10 * 1024 * 1024
 locale = setup_language()
 apply_theme(direction="rtl" if locale == "fa" else "ltr")
 
@@ -259,14 +260,17 @@ with right_panel:
             help=tr("LUT فقط روی همین کلیپ اعمال می‌شود.", "The LUT is applied only to this clip.")
         )
         if uploaded_lut is not None:
-            try:
-                lut_bytes = uploaded_lut.getvalue()
-                lut_info = validate_cube_lut(lut_bytes)
-                active["lut_data"] = lut_bytes
-                active["lut_name"] = uploaded_lut.name
-                st.success(tr(f"LUT معتبر · اندازه {lut_info['size']}³", f"Valid LUT · size {lut_info['size']}³"))
-            except ValueError as lut_error:
-                st.error(tr("فایل LUT نامعتبر است: ", "Invalid LUT file: ") + str(lut_error))
+            if int(uploaded_lut.size) > MAX_TEXT_ASSET_BYTES:
+                st.error(tr("فایل LUT نباید بیشتر از ۱۰ مگابایت باشد.", "LUT files must be 10 MiB or smaller."))
+            else:
+                try:
+                    lut_bytes = uploaded_lut.getvalue()
+                    lut_info = validate_cube_lut(lut_bytes)
+                    active["lut_data"] = lut_bytes
+                    active["lut_name"] = uploaded_lut.name
+                    st.success(tr(f"LUT معتبر · اندازه {lut_info['size']}³", f"Valid LUT · size {lut_info['size']}³"))
+                except ValueError as lut_error:
+                    st.error(tr("فایل LUT نامعتبر است: ", "Invalid LUT file: ") + str(lut_error))
         if active.get("lut_data"):
             lut_remove_cols = st.columns([3, 1])
             lut_remove_cols[0].caption(tr("LUT فعال: ", "Active LUT: ") + str(active.get("lut_name", "custom.cube")))
@@ -1155,6 +1159,9 @@ title_enabled = st.checkbox(tr("افزودن این عنوان به خروجی",
 
 st.markdown("#### " + tr("زیرنویس SRT", "SRT subtitles"))
 subtitle_file = st.file_uploader(tr("فایل زیرنویس .srt", "Subtitle file (.srt)"), type=["srt"], key="timeline_srt_file")
+if subtitle_file is not None and int(subtitle_file.size) > MAX_TEXT_ASSET_BYTES:
+    st.error(tr("فایل زیرنویس نباید بیشتر از ۱۰ مگابایت باشد.", "Subtitle files must be 10 MiB or smaller."))
+    subtitle_file = None
 subtitle_enabled = st.checkbox(tr("افزودن زیرنویس به خروجی", "Burn subtitles into render"), value=False, key="tl_srt_enabled")
 subtitle_size = st.slider(tr("اندازه زیرنویس", "Subtitle size"), 8, 120, 36, key="tl_srt_size")
 subtitle_position = st.selectbox(tr("جایگاه زیرنویس", "Subtitle position"), ["bottom", "center", "top"], format_func=lambda v: {"bottom":tr("پایین","Bottom"),"center":tr("وسط","Center"),"top":tr("بالا","Top")}[v], key="tl_srt_position")
