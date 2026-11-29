@@ -467,6 +467,17 @@ gate_cols2=st.columns(2)
 gate_release=gate_cols2[0].slider(tr("رهاسازی گیت (ms)", "Gate release (ms)"),1.0,2000.0,250.0,1.0,key="mix_gate_release",disabled=not gate_enabled)
 gate_range=gate_cols2[1].slider(tr("کاهش سطح نویز (dB)", "Noise reduction range (dB)"),-80.0,0.0,-36.0,1.0,key="mix_gate_range",disabled=not gate_enabled)
 st.caption(tr("گیت فقط روی صدای اصلی ویدئو اعمال می‌شود تا موسیقی و افکت‌های صوتیِ ترک‌های جداگانه قطع نشوند. آستانه را کمی بالاتر از سطح نویز محیط تنظیم کن.", "The gate affects only the original video audio, preserving separate music and effects tracks. Set the threshold just above the background-noise floor."))
+eq_enabled=st.checkbox(tr("فعال‌سازی اکولایزر پارامتریک سه‌باند روی صدای اصلی", "Enable 3-band parametric EQ on original clip audio"),value=False,key="mix_parametric_eq_enabled")
+eq_cols=st.columns(3)
+eq_band_values=[]
+for band_no, (band_label, default_freq) in enumerate(((tr("بم / Low","LOW"),120.0),(tr("میانی / Mid","MID"),1000.0),(tr("زیر / High","HIGH"),8000.0))):
+    with eq_cols[band_no]:
+        st.markdown(f"**{band_label}**")
+        freq=st.slider(tr("فرکانس (Hz)","Frequency (Hz)"),20,20000,int(default_freq),key=f"mix_eq_freq_{band_no}",disabled=not eq_enabled)
+        gain=st.slider(tr("Gain (dB)","Gain (dB)"),-18.0,18.0,0.0,0.5,key=f"mix_eq_gain_{band_no}",disabled=not eq_enabled)
+        q_value=st.slider("Q",0.1,10.0,1.0,0.1,key=f"mix_eq_q_{band_no}",disabled=not eq_enabled)
+        eq_band_values.append((freq,gain,q_value))
+st.caption(tr("اکولایزر فقط صدای اصلی ویدئو را شکل می‌دهد؛ موسیقی و افکت‌های ترک‌های جداگانه دست‌نخورده می‌مانند. هر باند از نوع Peaking است و با Gain صفر اثری ندارد.", "EQ shapes only the original video audio; separate music/effects remain untouched. Each band is a peaking filter, and 0 dB gain makes no change."))
 compressor_enabled=st.checkbox(tr("فعال‌سازی کمپرسور خروجی", "Enable output compressor"),value=False,key="mix_compressor_enabled")
 comp_cols=st.columns(3)
 compressor_threshold=comp_cols[0].slider(tr("آستانه (dB)", "Threshold (dB)"),-60.0,0.0,-18.0,1.0,key="mix_comp_threshold",disabled=not compressor_enabled)
@@ -729,11 +740,14 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 from timeline import validate_audio_tracks
                 validated_tracks=validate_audio_tracks(audio_tracks,timeline_duration)
                 audio_inputs=[]
-                from timeline import build_noise_gate_filter
+                from timeline import build_noise_gate_filter, build_parametric_eq_filter
                 gate_filter=build_noise_gate_filter(gate_enabled,gate_threshold,gate_ratio,gate_attack,gate_release,gate_range)
+                eq_filter=build_parametric_eq_filter(eq_enabled,*[value for band in eq_band_values for value in band])
                 base_chain=f"aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,volume={video_gain}"
                 if gate_filter:
                     base_chain += "," + gate_filter
+                if eq_filter:
+                    base_chain += "," + eq_filter
                 filter_parts=[f"[0:a]{base_chain}[base]"]
                 mix_labels=["base"]
                 for track_no, track in enumerate(validated_tracks):
@@ -784,12 +798,13 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     detail=(rr.stderr or "unknown")[-1600:]
                     raise RuntimeError(f"{tr('ترکیب چندلایه صدا ناموفق شد', 'Multitrack audio mix failed')}: {detail}")
                 final=mixed
-            elif gate_enabled or compressor_enabled or limiter_enabled:
-                from timeline import build_compressor_filter, build_limiter_filter, build_noise_gate_filter
+            elif gate_enabled or eq_enabled or compressor_enabled or limiter_enabled:
+                from timeline import build_compressor_filter, build_limiter_filter, build_noise_gate_filter, build_parametric_eq_filter
                 gate_filter=build_noise_gate_filter(gate_enabled,gate_threshold,gate_ratio,gate_attack,gate_release,gate_range)
+                eq_filter=build_parametric_eq_filter(eq_enabled,*[value for band in eq_band_values for value in band])
                 compressor_filter=build_compressor_filter(compressor_enabled,compressor_threshold,compressor_ratio,compressor_attack,compressor_release,compressor_makeup,compressor_knee)
                 limiter_filter=build_limiter_filter(limiter_enabled,limiter_ceiling)
-                audio_filters=[item for item in (gate_filter,compressor_filter,limiter_filter) if item]
+                audio_filters=[item for item in (gate_filter,eq_filter,compressor_filter,limiter_filter) if item]
                 output_audio_filter=",".join(audio_filters)
                 protected=td/"ZENITH_audio_processed_output.mp4"
                 rr=subprocess.run(
