@@ -2231,3 +2231,45 @@ def test_transform_canvas_animated_reframe_color_chain_executes_with_ffmpeg(tmp_
     )
     assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
     assert output.exists() and output.stat().st_size > 0
+
+
+
+def test_three_scene_video_and_audio_crossfades_mux_in_sync_with_ffmpeg(tmp_path):
+    """Render three scenes with matching video xfade and audio acrossfade chains."""
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import build_transition_plan, build_xfade_transition_filter
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    plan = build_transition_plan([1.5, 1.5, 1.5], 0.2)
+    video_graph = (
+        f"[0:v][1:v]{build_xfade_transition_filter('fade', plan['duration'], plan['offsets'][0])}[v1];"
+        f"[v1][2:v]{build_xfade_transition_filter('wipeleft', plan['duration'], plan['offsets'][1])}[v]"
+    )
+    audio_graph = (
+        f"[3:a][4:a]acrossfade=d={plan['duration']:.3f}:c1=tri:c2=tri[a1];"
+        f"[a1][5:a]acrossfade=d={plan['duration']:.3f}:c1=tri:c2=tri[a]"
+    )
+    output = tmp_path / "three scene audio video synchronized.mp4"
+    result = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error",
+         "-f", "lavfi", "-i", "color=c=red:s=160x120:r=25:d=1.5",
+         "-f", "lavfi", "-i", "color=c=green:s=160x120:r=25:d=1.5",
+         "-f", "lavfi", "-i", "color=c=blue:s=160x120:r=25:d=1.5",
+         "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=1.5",
+         "-f", "lavfi", "-i", "sine=frequency=660:sample_rate=44100:duration=1.5",
+         "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=44100:duration=1.5",
+         "-filter_complex", video_graph + ";" + audio_graph,
+         "-map", "[v]", "-map", "[a]", "-t", str(plan["total_duration"]),
+         "-pix_fmt", "yuv420p", "-c:v", "libx264", "-c:a", "aac",
+         "-movflags", "+faststart", "-y", str(output)],
+        capture_output=True, timeout=90,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 10000
+    probe = subprocess.run(
+        [ffmpeg, "-hide_banner", "-i", str(output), "-f", "null", "-"],
+        capture_output=True, timeout=30,
+    )
+    assert probe.returncode == 0
