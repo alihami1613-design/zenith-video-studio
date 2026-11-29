@@ -121,8 +121,13 @@ def record_timeline_snapshot(state):
 import uuid
 for legacy_index, legacy_clip in enumerate(st.session_state.timeline_video):
     legacy_clip.setdefault("clip_id", f"legacy-{legacy_index}-{legacy_clip.get('name', 'clip')}")
+for video_item in st.session_state.timeline_video:
+    source = video_item.get("source")
+    video_item.setdefault("upload_id", uploaded_file_identity(source) if source is not None else f"legacy:{video_item.get('name', '')}:{video_item.get('size', '')}")
 for audio_item in st.session_state.timeline_audio:
     audio_item.setdefault("asset_id", uuid.uuid4().hex)
+    source = audio_item.get("source")
+    audio_item.setdefault("upload_id", uploaded_file_identity(source) if source is not None else f"legacy:{audio_item.get('name', '')}:{audio_item.get('size', '')}")
 for visual_item in st.session_state.timeline_visual:
     visual_item.setdefault("visual_id", uuid.uuid4().hex)
 
@@ -146,10 +151,10 @@ st.subheader(tr("۱ — وارد کردن رسانه", "1 — Import media"))
 videos = st.file_uploader(tr("ویدئوها (V1)", "Videos (V1)"), type=["mp4","mov","mkv","avi","webm"], accept_multiple_files=True, key="tl_v")
 audios = st.file_uploader(tr("فایل‌های صوتی", "Audio files"), type=["mp3","wav","m4a","aac","ogg"], accept_multiple_files=True, key="tl_a")
 if st.button(tr("افزودن رسانه", "Add media")):
-    existing_video_names = {x["name"] for x in st.session_state.timeline_video}
-    existing_audio_names = {x["name"] for x in st.session_state.timeline_audio}
-    pending_videos = [f for f in (videos or []) if f.name not in existing_video_names]
-    pending_audios = [f for f in (audios or []) if f.name not in existing_audio_names]
+    existing_video_uploads = {x.get("upload_id") for x in st.session_state.timeline_video}
+    existing_audio_uploads = {x.get("upload_id") for x in st.session_state.timeline_audio}
+    pending_videos = [f for f in (videos or []) if uploaded_file_identity(f) not in existing_video_uploads]
+    pending_audios = [f for f in (audios or []) if uploaded_file_identity(f) not in existing_audio_uploads]
     accepted_videos = []
     accepted_audios = []
     rejected = [f for f in pending_videos + pending_audios if int(f.size) > MAX_TIMELINE_MEDIA_BYTES]
@@ -201,7 +206,7 @@ if st.button(tr("افزودن رسانه", "Add media")):
             source_duration = None
         initial_duration = source_duration or 5.0
         st.session_state.timeline_video.append({
-            "clip_id": uuid.uuid4().hex, "name": f.name, "size": f.size,
+            "clip_id": uuid.uuid4().hex, "upload_id": uploaded_file_identity(f), "name": f.name, "size": f.size,
             "duration": initial_duration, "source_duration": source_duration,
             "start": next_start, "trim_in": 0.0, "trim_out": initial_duration,
             "source": f,
@@ -210,7 +215,7 @@ if st.button(tr("افزودن رسانه", "Add media")):
             st.warning(tr(f"مدت واقعی {f.name} شناسایی نشد؛ مقدار موقت ۵ ثانیه ثبت شد. قبل از خروجی، محدوده برش را بررسی کن.",
                           f"Could not read the duration of {f.name}; a temporary 5-second range was set. Verify the trim before export."))
     for f in accepted_audios:
-        st.session_state.timeline_audio.append({"asset_id": uuid.uuid4().hex, "name":f.name,"size":f.size,"source":f})
+        st.session_state.timeline_audio.append({"asset_id": uuid.uuid4().hex, "upload_id": uploaded_file_identity(f), "name":f.name,"size":f.size,"source":f})
     if accepted_videos or accepted_audios:
         st.success(tr("رسانه‌های مجاز اضافه شدند.", "Accepted media added."))
 
