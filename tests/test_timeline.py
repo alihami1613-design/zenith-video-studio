@@ -1,3 +1,4 @@
+from timeline import srt_to_ass_content
 from timeline import build_timeline_plan, build_transition_plan
 
 
@@ -1759,3 +1760,28 @@ def test_title_overlay_validation_rejects_bad_config():
                  ("x", 1, 4, 10, 48, 100, "bad"), ("x", 1, 4, 10, 7)):
         with pytest.raises(ValueError):
             validate_title_overlay(*args)
+
+
+def test_srt_conversion_produces_ass_dialogue_and_style():
+    srt = "1\\n00:00:01,000 --> 00:00:02,500\\nHello world"
+    ass = srt_to_ass_content(srt, font_size=40, position="bottom", duration=3)
+    assert "Style: Default,Arial,40" in ass
+    assert "Dialogue: 0,0:00:01.00,0:00:02.50" in ass
+    assert "Hello world" in ass
+
+
+def test_srt_conversion_rejects_bad_time_or_overrun():
+    bad = "1\\n00:00:03,000 --> 00:00:02,000\\nBad cue"
+    try:
+        srt_to_ass_content(bad, duration=4)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Invalid subtitle timing should be rejected")
+    over = "1\\n00:00:01,000 --> 00:00:05,000\\nOverrun"
+    try:
+        srt_to_ass_content(over, duration=4)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Subtitle exceeding duration should be rejected")
