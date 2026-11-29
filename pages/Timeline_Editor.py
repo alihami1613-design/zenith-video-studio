@@ -5,7 +5,7 @@ import subprocess
 import json
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history, set_bounded_cache_item, prune_cache_items, prune_track_widget_state
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history, set_bounded_cache_item, prune_cache_items, prune_track_widget_state, prune_clip_widget_state
 from streamlit_sortables import sort_items
 from timeline_drag_component import timeline_drag
 from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_fileobj, should_inline_preview, MAX_INLINE_VIDEO_PREVIEW_BYTES, MAX_INLINE_AUDIO_PREVIEW_BYTES
@@ -125,6 +125,13 @@ for audio_item in st.session_state.timeline_audio:
     audio_item.setdefault("asset_id", uuid.uuid4().hex)
 for visual_item in st.session_state.timeline_visual:
     visual_item.setdefault("visual_id", uuid.uuid4().hex)
+
+# Clean up widget state from clips removed in a previous rerun.
+# This runs before any clip-specific widgets are instantiated on this page.
+prune_clip_widget_state(
+    st.session_state,
+    [item["clip_id"] for item in st.session_state.timeline_video],
+)
 
 def move_clip(index, direction):
     try:
