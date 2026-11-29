@@ -2194,39 +2194,61 @@ if ordered:
     st.caption(tr("نمایش بصری زمان‌بندی لایه‌های ویدئو، تصویر و صدا؛ تنظیمات هر ترک در پنل‌های بالاتر قابل تغییر است.", "Visual overview of video, image and audio track timing. Each track can be adjusted in the panels above."))
 else:
     st.info(tr("ویدئو اضافه کنید تا تایم‌لاین نمایش داده شود.", "Add videos to display the timeline."))
-# AI assistant foundation — prepares context, but does not call a model or incur API costs.
+# AI Editing Assistant — optional OpenAI API connection. No key is stored in project files.
 st.divider()
-st.subheader(tr("🤖 دستیار هوشمند تدوین — نسخه آماده‌سازی", "🤖 AI Editing Assistant — preparation build"))
-st.caption(tr("این نسخه درخواست تدوین و خلاصه رسانه‌ها را آماده می‌کند؛ هنوز به مدل هوش مصنوعی متصل نیست و هیچ هزینه API ندارد.",
-              "This build prepares an editing brief and media summary. It is not connected to an AI model and makes no API calls."))
+st.subheader(tr("🤖 دستیار هوشمند تدوین", "🤖 AI Editing Assistant"))
+st.caption(tr("اتصال اختیاری به مدل AI. استفاده از API ممکن است هزینه داشته باشد؛ فقط با کلیک روی دکمه ارسال، درخواست ارسال می‌شود.",
+              "Optional AI model connection. API usage may incur charges; a request is sent only when you click Analyze."))
+ai_api_key = st.text_input(tr("کلید API", "API key"), type="password", key="tl_ai_api_key")
 ai_brief = st.text_area(
     tr("چه تدوینی می‌خواهید؟", "What edit would you like?"),
-    placeholder=tr("مثلاً: یک ویدئوی ۳۰ ثانیه‌ای تبلیغاتی با شروع سریع و موسیقی ملایم پیشنهاد بده.",
-                   "Example: Suggest a 30-second promo with a quick opening and gentle music."),
-    key="tl_ai_brief",
-    height=110,
+    placeholder=tr("مثلاً: یک ویدئوی ۳۰ ثانیه‌ای تبلیغاتی با شروع سریع پیشنهاد بده.",
+                   "Example: Suggest a 30-second promo with a strong opening."),
+    key="tl_ai_brief", height=110,
 )
-if st.button(tr("آماده‌سازی درخواست تدوین", "Prepare editing brief"), key="tl_ai_prepare"):
-    ai_context = {
-        "request": ai_brief.strip(),
-        "video_clips": [{"name": str(c.get("name", "Clip")), "duration": round(float(c.get("duration", 0) or 0), 3),
-                         "trim_in": round(float(c.get("trim_in", 0) or 0), 3),
-                         "trim_out": round(float(c.get("trim_out", 0) or 0), 3),
-                         "start": round(float(c.get("start", 0) or 0), 3)}
-                        for c in st.session_state.timeline_video],
-        "audio_tracks": [{"name": str(a.get("name", "Audio")), "start": round(float(a.get("start", 0) or 0), 3),
-                          "end": round(float(a.get("end", 0) or 0), 3)}
-                         for a in st.session_state.timeline_audio],
-        "visual_tracks": [{"name": str(v.get("name", "Visual")), "start": round(float(v.get("start", 0) or 0), 3),
-                           "end": round(float(v.get("end", 0) or 0), 3)}
-                          for v in st.session_state.timeline_visual],
-    }
-    st.session_state["tl_ai_prepared_context"] = ai_context
-if st.session_state.get("tl_ai_prepared_context"):
-    st.markdown("**" + tr("خلاصه آماده‌شده برای دستیار:", "Prepared assistant context:") + "**")
-    st.json(st.session_state["tl_ai_prepared_context"])
-    st.info(tr("مرحله بعد: اتصال انتخابی به مدل AI، با کلید API و تأیید پیش از فعال‌سازی.",
-                "Next: optional model connection, requiring an API key and approval before activation."))
+ai_context = {
+    "request": ai_brief.strip(),
+    "video_clips": [{"name": str(c.get("name", "Clip")), "duration": round(float(c.get("duration", 0) or 0), 3),
+                     "trim_in": round(float(c.get("trim_in", 0) or 0), 3),
+                     "trim_out": round(float(c.get("trim_out", 0) or 0), 3),
+                     "start": round(float(c.get("start", 0) or 0), 3)}
+                    for c in st.session_state.timeline_video],
+    "audio_tracks": [{"name": str(a.get("name", "Audio")), "start": round(float(a.get("start", 0) or 0), 3),
+                      "end": round(float(a.get("end", 0) or 0), 3)}
+                     for a in st.session_state.timeline_audio],
+    "visual_tracks": [{"name": str(v.get("name", "Visual")), "start": round(float(v.get("start", 0) or 0), 3),
+                       "end": round(float(v.get("end", 0) or 0), 3)}
+                     for v in st.session_state.timeline_visual],
+}
+if st.button(tr("تحلیل و پیشنهاد تدوین با AI", "Analyze and suggest an edit"), key="tl_ai_analyze"):
+    if not ai_api_key.strip() or not ai_brief.strip():
+        st.warning(tr("کلید API و درخواست تدوین را وارد کنید.", "Enter an API key and an editing request."))
+    else:
+        with st.spinner(tr("در حال دریافت پیشنهاد...", "Getting AI suggestions...")):
+            try:
+                import requests
+                response = requests.post(
+                    "https://api.openai.com/v1/chat/completions",
+                    headers={"Authorization": "Bearer " + ai_api_key.strip(), "Content-Type": "application/json"},
+                    json={"model": "gpt-4o-mini",
+                          "messages":[
+                              {"role":"system","content":"You are a careful video editing assistant. Suggest an actionable edit plan using only the provided media metadata. Do not claim to inspect actual media content. Do not execute edits. Return a concise structured plan with timeline, cuts, audio guidance, overlays and cautions. Respond in the user's language."},
+                              {"role":"user","content":json.dumps(ai_context,ensure_ascii=False)}
+                          ],
+                          "temperature":0.4},
+                    timeout=45,
+                )
+                response.raise_for_status()
+                result=response.json().get("choices",[{}])[0].get("message",{}).get("content","")
+                st.session_state["tl_ai_result"]=result
+            except Exception:
+                st.error(tr("اتصال یا درخواست ناموفق بود. کلید، دسترسی شبکه و تنظیمات API را بررسی کنید؛ جزئیات حساس نمایش داده نمی‌شود.",
+                            "Request failed. Check the key, network access and API settings. Sensitive error details are hidden."))
+if st.session_state.get("tl_ai_result"):
+    st.markdown("### " + tr("پیشنهاد هوش مصنوعی", "AI edit suggestion"))
+    st.markdown(st.session_state["tl_ai_result"])
+    st.warning(tr("این فقط پیشنهاد است؛ هیچ برش، جابه‌جایی یا خروجی خودکار اجرا نشده است.",
+                  "This is a suggestion only. No edits or exports were applied automatically."))
 
 st.caption(tr("امکانات موجود: افزودن چند ویدئو و صدا، میکس هم‌زمان چند لایه صوتی با زمان‌بندی و Fade مستقل، پیش‌نمایش، برش، جابه‌جایی کلیپ، نمای گرافیکی و خروجی MP4. فاصله‌های خالی به‌صورت سیاه رندر می‌شوند و هم‌پوشانی کلیپ‌ها پیش از رندر اعتبارسنجی می‌شود. چند لایه مستقل تصویر/ویدئو با تنظیم اندازه، جایگاه، شفافیت و زمان نمایش و انتقال Crossfade در دسترس است؛ امکانات بیشتر در توسعه بعدی اضافه می‌شوند.", "Available: multiple video/audio imports, simultaneous multitrack audio mixing with independent timing, volume and fades, preview, trimming, clip reordering, visual timeline and MP4 export. Gaps render as black video and overlaps are validated before rendering. Multiple independent image/video layers with size, position, opacity and timing controls, plus crossfade transitions, are available. More advanced tools are planned for later development."))
 
