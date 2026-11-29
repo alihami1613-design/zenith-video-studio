@@ -1,5 +1,6 @@
 """Safe bounded streaming downloads for external media assets."""
 from pathlib import Path
+import subprocess
 
 
 def safe_file_suffix(filename, allowed_suffixes, default_suffix):
@@ -71,12 +72,24 @@ def save_streaming_response(response, destination, max_bytes, chunk_size=1024 * 
         raise
 
 
-def validate_output_file(path):
-    """Reject missing, non-regular, or empty render artifacts before preview/download."""
+def validate_output_file(path, ffmpeg=None, timeout=300):
+    """Reject missing, empty, or undecodable render artifacts before preview/download."""
     output = Path(path)
     if not output.is_file():
         raise FileNotFoundError(f"Render output was not created: {output.name}")
     size = output.stat().st_size
     if size <= 0:
         raise ValueError("Render output is empty.")
+    if ffmpeg is not None:
+        try:
+            result = subprocess.run(
+                [str(ffmpeg), "-hide_banner", "-v", "error", "-xerror", "-i", str(output),
+                 "-map", "0:v:0", "-map", "0:a?", "-f", "null", "-"],
+                capture_output=True, text=True, timeout=timeout,
+            )
+        except subprocess.TimeoutExpired as error:
+            raise RuntimeError("Rendered output validation timed out.") from error
+        if result.returncode:
+            detail = (result.stderr or result.stdout or "FFmpeg could not decode the rendered output.")[-1800:]
+            raise ValueError(f"Rendered output is not valid or fully decodable: {detail}")
     return size
