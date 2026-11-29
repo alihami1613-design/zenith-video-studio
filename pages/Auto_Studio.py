@@ -107,13 +107,20 @@ def download_video(url, path):
                                 raise OversizeVideoError("حجم کلیپ از سقف ۱۰۰ مگابایت بیشتر است.")
                             f.write(chunk)
                 if total == 0:
+                    path.unlink(missing_ok=True)
                     raise ValueError("فایل ویدئو خالی دریافت شد.")
                 return
         except requests.RequestException as e:
+            # A network interruption can leave a truncated file; never reuse it on retry.
+            path.unlink(missing_ok=True)
             last_error = e
             if attempt < 5:
                 import time
                 time.sleep(min(60, 5 * (2 ** attempt)))
+        except Exception:
+            # Also remove partial files for local disk and unexpected streaming errors.
+            path.unlink(missing_ok=True)
+            raise
     raise RuntimeError(f"سرور Wikimedia چند بار درخواست دانلود را محدود کرد (429). آخرین خطا: {last_error}")
 if not music:
     st.warning(tr("فقط فایل موسیقی یک‌ساعته را انتخاب کن؛ بقیه مراحل خودکار انجام می‌شود.", "Select only the one-hour music file; the remaining steps run automatically."))
