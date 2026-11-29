@@ -1745,8 +1745,10 @@ def prune_track_widget_state(session_state, active_audio_ids, active_visual_ids)
         key_text = str(key)
         for prefix, active_ids in active_by_prefix.items():
             if key_text.startswith(prefix):
-                asset_id = key_text.rsplit("_", 1)[-1]
-                if asset_id not in active_ids:
+                belongs_to_active_track = any(
+                    key_text.endswith("_" + asset_id) for asset_id in active_ids
+                )
+                if not belongs_to_active_track:
                     session_state.pop(key, None)
                     removed += 1
                 break
