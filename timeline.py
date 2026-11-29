@@ -12,6 +12,16 @@ def calculate_visual_overlay_width(output_width: int, scale_percent: float) -> i
         raise ValueError("Output width and visual scale must be finite positive values.")
     return max(1, int(width * scale / 100))
 
+def ffmpeg_has_video_stream(diagnostic: str) -> bool:
+    """Return whether FFmpeg input diagnostics describe at least one video stream."""
+    import re
+
+    return any(
+        "Stream #" in line and re.search(r"\bVideo:", line, re.IGNORECASE)
+        for line in (diagnostic or "").splitlines()
+    )
+
+
 def parse_ffmpeg_duration(stderr: str) -> float | None:
     """Extract the container duration reported by ffmpeg, or return None."""
     import re
