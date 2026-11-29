@@ -1182,3 +1182,22 @@ def test_audio_bus_balance_filter_rejects_invalid_values():
             pass
         else:
             raise AssertionError("Invalid audio bus balance must be rejected")
+
+
+def test_audio_bus_polarity_filter_inverts_selected_channels_only():
+    from timeline import build_audio_bus_polarity_filter
+
+    assert build_audio_bus_polarity_filter(True, True, False) == "pan=stereo|c0=-1*c0|c1=c1"
+    assert build_audio_bus_polarity_filter(True, False, True) == "pan=stereo|c0=c0|c1=-1*c1"
+    assert build_audio_bus_polarity_filter(True, True, True) == "pan=stereo|c0=-1*c0|c1=-1*c1"
+    assert build_audio_bus_polarity_filter(True, False, False) is None
+    assert build_audio_bus_polarity_filter(False, True, True) is None
+
+
+def test_audio_bus_mono_compatibility_fold_down():
+    from timeline import build_audio_bus_mono_compatibility_filter
+
+    assert build_audio_bus_mono_compatibility_filter(True) == (
+        "pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1"
+    )
+    assert build_audio_bus_mono_compatibility_filter(False) is None
