@@ -780,7 +780,7 @@ def test_estimate_audio_mix_peak_rejects_invalid_values():
 def test_parse_loudnorm_stats_reads_ffmpeg_measurements():
     from timeline import parse_loudnorm_stats
 
-    stderr = 'noise before\\n{\n  "input_i" : "-18.40",\n  "input_tp" : "-1.20",\n  "input_lra" : "4.30",\n  "input_thresh" : "-28.10",\n  "target_offset" : "0.20"\n}\\ntrailing log'
+    stderr = 'noise before\n{\n  "input_i" : "-18.40",\n  "input_tp" : "-1.20",\n  "input_lra" : "4.30",\n  "input_thresh" : "-28.10",\n  "target_offset" : "0.20"\n}\ntrailing log'
     result = parse_loudnorm_stats(stderr)
     assert result == {
         "integrated_lufs": -18.4,
@@ -1763,7 +1763,7 @@ def test_title_overlay_validation_rejects_bad_config():
 
 
 def test_srt_conversion_produces_ass_dialogue_and_style():
-    srt = "1\\n00:00:01,000 --> 00:00:02,500\\nHello world"
+    srt = "1\n00:00:01,000 --> 00:00:02,500\nHello world"
     ass = srt_to_ass_content(srt, font_size=40, position="bottom", duration=3)
     assert "Style: Default,Arial,40" in ass
     assert "Dialogue: 0,0:00:01.00,0:00:02.50" in ass
@@ -1771,14 +1771,14 @@ def test_srt_conversion_produces_ass_dialogue_and_style():
 
 
 def test_srt_conversion_rejects_bad_time_or_overrun():
-    bad = "1\\n00:00:03,000 --> 00:00:02,000\\nBad cue"
+    bad = "1\n00:00:03,000 --> 00:00:02,000\nBad cue"
     try:
         srt_to_ass_content(bad, duration=4)
     except ValueError:
         pass
     else:
         raise AssertionError("Invalid subtitle timing should be rejected")
-    over = "1\\n00:00:01,000 --> 00:00:05,000\\nOverrun"
+    over = "1\n00:00:01,000 --> 00:00:05,000\nOverrun"
     try:
         srt_to_ass_content(over, duration=4)
     except ValueError:
