@@ -87,7 +87,8 @@ def test_audio_track_validation_accepts_independent_timing_and_fades():
     ], 12)
     assert result == [{
         "gain": 0.6, "start": 3, "end": 9, "fade_in": 1,
-        "fade_out": 2, "pan": 0.0, "index": 2
+        "fade_out": 2, "pan": 0.0, "duck_strength": 100.0,
+        "bus": "music", "bus_gain": 1.0, "index": 2
     }]
 
 
@@ -1029,3 +1030,48 @@ def test_validate_audio_tracks_preserves_and_validates_per_track_ducking_strengt
             pass
         else:
             raise AssertionError(f"Invalid per-track ducking strength was accepted: {invalid}")
+
+
+
+def test_audio_bus_settings_apply_gain_and_keep_only_solo_bus():
+    from timeline import apply_audio_bus_settings
+    tracks = [
+        {"index": 0, "bus": "music", "gain": 0.5},
+        {"index": 1, "bus": "sfx", "gain": 0.8},
+        {"index": 2, "bus": "ambience", "gain": 0.4},
+    ]
+    settings = {
+        "music": {"gain": 1.5, "enabled": True, "solo": False},
+        "sfx": {"gain": 0.75, "enabled": True, "solo": True},
+        "ambience": {"gain": 1.0, "enabled": True, "solo": False},
+    }
+    result = apply_audio_bus_settings(tracks, settings)
+    assert result == [{"index": 1, "bus": "sfx", "gain": 0.8, "bus_gain": 0.75}]
+
+
+def test_audio_bus_settings_mute_and_default_bus():
+    from timeline import apply_audio_bus_settings
+    tracks = [{"index": 0, "gain": 1.0}, {"index": 1, "bus": "sfx", "gain": 0.5}]
+    result = apply_audio_bus_settings(tracks, {
+        "music": {"enabled": False, "gain": 1.0},
+        "sfx": {"enabled": True, "gain": 1.25},
+    })
+    assert result == [{"index": 1, "bus": "sfx", "gain": 0.5, "bus_gain": 1.25}]
+
+
+def test_audio_bus_settings_reject_invalid_gain_or_bus():
+    from timeline import apply_audio_bus_settings
+    for settings in ({"music": {"gain": float("nan")}},
+                     {"music": {"gain": 2.1}}):
+        try:
+            apply_audio_bus_settings([{"index": 0}], settings)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid bus gain must be rejected")
+    try:
+        apply_audio_bus_settings([{"index": 0, "bus": "unknown"}], {})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Unknown bus must be rejected")
