@@ -1460,3 +1460,39 @@ def test_vectorscope_preview_rejects_invalid_input():
             pass
         else:
             raise AssertionError("Invalid vectorscope inputs must be rejected")
+
+def test_rgb_parade_preview_renders_three_channel_panels():
+    import io
+    import numpy as np
+    from PIL import Image
+    from timeline import build_rgb_parade_preview
+
+    pixels = np.zeros((12, 24, 3), dtype=np.uint8)
+    pixels[:, :, 0] = 220
+    pixels[:, :, 1] = 128
+    pixels[:, :, 2] = 32
+    buffer = io.BytesIO()
+    Image.fromarray(pixels, "RGB").save(buffer, format="PNG")
+
+    result = build_rgb_parade_preview(buffer.getvalue(), 300, 128)
+    with Image.open(io.BytesIO(result)) as parade:
+        assert parade.size == (300, 128)
+        data = np.asarray(parade.convert("RGB"))
+    assert np.count_nonzero(data[:, :100, 0] > 0) > 0
+    assert np.count_nonzero(data[:, 100:200, 1] > 0) > 0
+    assert np.count_nonzero(data[:, 200:, 2] > 0) > 0
+
+
+def test_rgb_parade_preview_rejects_invalid_input():
+    from timeline import build_rgb_parade_preview
+
+    for payload, width, height in (
+        (b"", 640, 256), (b"bad image", 640, 256),
+        (b"x", 128, 256), (b"x", 640, 32), (b"x", 640.5, 256),
+    ):
+        try:
+            build_rgb_parade_preview(payload, width, height)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid RGB parade inputs must be rejected")
