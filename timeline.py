@@ -154,6 +154,16 @@ def build_volume_expression(points: list[dict], duration: float) -> str:
     return expression
 
 
+
+def build_limiter_filter(enabled: bool = True, ceiling: float = 0.95) -> str | None:
+    """Return a validated FFmpeg limiter filter, or None when protection is disabled."""
+    ceiling = float(ceiling)
+    if not math.isfinite(ceiling) or not 0.1 <= ceiling <= 1.0:
+        raise ValueError("Limiter ceiling must be between 0.1 and 1.0.")
+    if not enabled:
+        return None
+    return f"alimiter=limit={ceiling:.6f}:level=false"
+
 def build_timeline_plan(clips: list[dict]) -> list[dict]:
     """Return clip/gap segments in timeline order; reject overlaps and invalid trims."""
     ordered = sorted(
