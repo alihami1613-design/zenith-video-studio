@@ -138,3 +138,19 @@ def validate_image_fileobj(source, max_pixels=20_000_000):
             source.seek(original_position)
         except (AttributeError, OSError):
             pass
+
+
+MAX_INLINE_VIDEO_PREVIEW_BYTES = 100 * 1024 * 1024
+MAX_INLINE_AUDIO_PREVIEW_BYTES = 32 * 1024 * 1024
+
+
+def should_inline_preview(file_size, max_bytes):
+    """Avoid duplicating large uploaded/rendered media in Streamlit's preview manager."""
+    if isinstance(file_size, bool) or isinstance(max_bytes, bool):
+        return False
+    try:
+        size = int(file_size)
+        limit = int(max_bytes)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return 0 <= size <= limit and limit > 0
