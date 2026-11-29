@@ -1108,6 +1108,7 @@ transition_effect = st.selectbox(
 
 st.markdown("#### " + tr("عنوان متنی روی ویدئو", "Text title overlay"))
 title_text = st.text_input(tr("متن عنوان", "Title text"), "", max_chars=500, key="tl_title_text")
+title_style_preset = st.selectbox(tr("قالب استایل عنوان", "Title style preset"), ["standard", "cinematic", "clean", "bold", "lower_third"], format_func=lambda v: {"standard":tr("استاندارد","Standard"),"cinematic":tr("سینمایی","Cinematic"),"clean":tr("مینیمال","Clean"),"bold":tr("پرقدرت","Bold"),"lower_third":tr("زیرنویس خبری","Lower third")}[v], key="tl_title_style_preset")
 title_cols = st.columns(4)
 title_start = title_cols[0].number_input(tr("شروع عنوان (ثانیه)", "Title start (s)"), min_value=0.0, value=0.0, step=0.5, key="tl_title_start")
 title_end = title_cols[1].number_input(tr("پایان عنوان (ثانیه)", "Title end (s)"), min_value=0.0, value=5.0, step=0.5, key="tl_title_end")
@@ -1482,13 +1483,15 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     plate_top=max(0,y0-pad)
                     plate_bottom=min(output_height,y0+total_h+pad)
                     draw.rounded_rectangle((plate_left,plate_top,plate_right,plate_bottom),radius=max(8,int(title_cfg["font_size"]*0.25)),fill=(12,14,18,int(title_plate_opacity*2.55)))
+                preset_stroke={"standard":2,"cinematic":3,"clean":1,"bold":4,"lower_third":2}.get(title_style_preset,2)
+                preset_shadow={"standard":0.06,"cinematic":0.10,"clean":0.02,"bold":0.08,"lower_third":0.05}.get(title_style_preset,0.06)
                 for line,w,h,b in zip(lines,widths,heights,boxes):
                     text_left=(output_width-max(widths))//2
                     if title_align=="left": x0=text_left
                     elif title_align=="right": x0=text_left+max(widths)-w
                     else: x0=(output_width-w)//2
-                    if title_shadow and title_shadow_strength>0: draw.text((x0+max(2,int(title_cfg["font_size"]*0.06)),y0-b[1]+max(2,int(title_cfg["font_size"]*0.06))),line,font=title_font,fill=(0,0,0,int(title_shadow_strength*2.55)))
-                    draw.text((x0,y0-b[1]),line,font=title_font,fill=(255,255,255,int(title_cfg["opacity"]*2.55)),stroke_width=2,stroke_fill=(0,0,0,int(title_cfg["opacity"]*1.7)))
+                    if title_shadow and title_shadow_strength>0: draw.text((x0+max(2,int(title_cfg["font_size"]*preset_shadow)),y0-b[1]+max(2,int(title_cfg["font_size"]*preset_shadow))),line,font=title_font,fill=(0,0,0,int(title_shadow_strength*2.55)))
+                    draw.text((x0,y0-b[1]),line,font=title_font,fill=(255,255,255,int(title_cfg["opacity"]*2.55)),stroke_width=preset_stroke,stroke_fill=(0,0,0,int(title_cfg["opacity"]*1.7)))
                     y0+=h+12
                 title_png=td/"title_overlay.png"; title_img.save(title_png)
                 title_fade=min(title_anim_duration,title_exit_duration,(title_cfg["end"]-title_cfg["start"])/2)
