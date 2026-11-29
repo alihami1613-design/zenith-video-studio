@@ -319,6 +319,16 @@ if st.session_state.timeline_video:
                                "Image position runs left to right; vertical position represents luma level."),
                     use_container_width=True,
                 )
+                st.markdown("**Vectorscope / Chroma Distribution**")
+                from timeline import build_vectorscope_preview
+                vectorscope_png = build_vectorscope_preview(scope_saved["frame"])
+                st.image(
+                    vectorscope_png,
+                    caption=tr("پراکندگی رنگ‌ها در فضای Cb/Cr؛ مرکز نشان‌دهنده رنگ خنثی است.",
+                               "Color distribution in Cb/Cr space; the center represents neutral chroma."),
+                    use_container_width=True,
+                )
+
 
 
         st.caption(tr("این نمودارها ابزار کمکی‌اند؛ تشخیص نوردهی و رنگ نهایی همچنان به نمایشگر کالیبره و بررسی چشمی نیاز دارد.",
