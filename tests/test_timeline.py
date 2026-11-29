@@ -2311,3 +2311,39 @@ def test_audio_bus_space_width_balance_chain_executes_in_ffmpeg(tmp_path):
     )
     assert pcm.returncode == 0, pcm.stderr.decode("utf-8", "replace")
     assert len(pcm.stdout) > 40000
+
+
+
+def test_audio_bus_polarity_and_mono_compatibility_execute_in_ffmpeg(tmp_path):
+    """Render channel polarity and mono fold-down and verify the resulting stereo PCM."""
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import (
+        build_audio_bus_mono_compatibility_filter,
+        build_audio_bus_polarity_filter,
+    )
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    output = tmp_path / "polarity mono compatibility.wav"
+    filters = [
+        build_audio_bus_polarity_filter(True, invert_left=True, invert_right=False),
+        build_audio_bus_mono_compatibility_filter(True),
+    ]
+    graph = ",".join(item for item in filters if item)
+    result = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error",
+         "-f", "lavfi", "-i",
+         "aevalsrc=sin(2*PI*440*t)|sin(2*PI*660*t):s=44100:d=2",
+         "-af", graph, "-c:a", "pcm_s16le", "-y", str(output)],
+        capture_output=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 100000
+    probe = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(output),
+         "-f", "s16le", "-ac", "2", "-ar", "12000", "-"],
+        capture_output=True, timeout=30,
+    )
+    assert probe.returncode == 0, probe.stderr.decode("utf-8", "replace")
+    assert len(probe.stdout) > 40000
