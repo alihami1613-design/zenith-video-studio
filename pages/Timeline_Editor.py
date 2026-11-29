@@ -382,10 +382,10 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     alpha_filters=[]
                     if visual_fade > 0:
                         alpha_filters += [
-                            f"fade=t=in:st=0:d={visual_fade:.3f}:alpha=1",
-                            f"fade=t=out:st={max(0,visual_duration-visual_fade):.3f}:d={visual_fade:.3f}:alpha=1",
+                            f"fade=t=in:st={visual_start:.3f}:d={visual_fade:.3f}:alpha=1",
+                            f"fade=t=out:st={max(visual_start,visual_end-visual_fade):.3f}:d={visual_fade:.3f}:alpha=1",
                         ]
-                    visual_chain=(f"[1:v]setpts=PTS-STARTPTS,scale={visual_width}:-1,format=rgba,"
+                    visual_chain=(f"[1:v]setpts=PTS-STARTPTS+{visual_start:.6f}/TB,scale={visual_width}:-1,format=rgba,"
                                   + (",".join(alpha_filters)+"," if alpha_filters else "")
                                   + f"colorchannelmixer=aa={int(visual['opacity'])/100:.3f}[ov];"
                                   + f"[0:v][ov]overlay=x={x}:y={y}:eof_action=repeat:shortest=0:"
