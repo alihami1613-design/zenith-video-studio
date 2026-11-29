@@ -1217,7 +1217,6 @@ for visual_idx, visual_file in enumerate(overlay_media or []):
             f"Adding visual layer {visual_file.name} would exceed the 1 GiB total timeline media limit."
         ))
         continue
-    visual_total_bytes += visual_size
     if Path(visual_file.name).suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
         try:
             image_width, image_height = validate_image_fileobj(visual_file)
@@ -1227,6 +1226,7 @@ for visual_idx, visual_file in enumerate(overlay_media or []):
                 f"Visual image {visual_file.name} is invalid or exceeds the 20-megapixel limit: {image_error}"
             ))
             continue
+    visual_total_bytes += visual_size
     previous_visual = st.session_state.timeline_visual[visual_idx] if visual_idx < len(st.session_state.timeline_visual) and st.session_state.timeline_visual[visual_idx].get("name") == visual_file.name else {}
     with st.expander(f"V{visual_idx+2} · {visual_file.name}", expanded=(visual_idx==0)):
         track_cols=st.columns(3)
