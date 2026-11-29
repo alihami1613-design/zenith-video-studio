@@ -772,3 +772,30 @@ def test_estimate_audio_mix_peak_rejects_invalid_values():
             pass
         else:
             raise AssertionError(f"Invalid peak contributor was accepted: {item}")
+
+
+
+def test_parse_loudnorm_stats_reads_ffmpeg_measurements():
+    from timeline import parse_loudnorm_stats
+
+    stderr = 'noise before\\n{\n  "input_i" : "-18.40",\n  "input_tp" : "-1.20",\n  "input_lra" : "4.30",\n  "input_thresh" : "-28.10",\n  "target_offset" : "0.20"\n}\\ntrailing log'
+    result = parse_loudnorm_stats(stderr)
+    assert result == {
+        "integrated_lufs": -18.4,
+        "true_peak_dbtp": -1.2,
+        "loudness_range_lu": 4.3,
+        "threshold_lufs": -28.1,
+    }
+
+
+def test_parse_loudnorm_stats_rejects_missing_or_non_finite_data():
+    from timeline import parse_loudnorm_stats
+
+    for stderr in ("no json here", '{"input_i":"-inf","input_tp":"-1","input_lra":"2","input_thresh":"-20"}',
+                   '{"input_i":"-18","input_tp":"-1"}'):
+        try:
+            parse_loudnorm_stats(stderr)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid loudnorm data was accepted")
