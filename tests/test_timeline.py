@@ -496,3 +496,43 @@ def test_duplicate_timeline_clip_numbers_repeated_copies_and_rejects_bad_inputs(
         pass
     else:
         raise AssertionError("Invalid clip index must be rejected")
+
+
+
+def test_timeline_history_undo_redo_preserves_media_references():
+    from timeline import push_timeline_history, undo_timeline_history, redo_timeline_history
+    media = object()
+    before = [{"clip_id":"a", "name":"a.mp4", "start":0, "source":media}]
+    changed = [{**before[0], "start":3}]
+    undo, redo = [], []
+    push_timeline_history(undo, redo, before)
+    restored = undo_timeline_history(undo, redo, changed)
+    assert restored[0]["start"] == 0
+    assert restored[0]["source"] is media
+    reapplied = redo_timeline_history(undo, redo, restored)
+    assert reapplied[0]["start"] == 3
+    assert reapplied[0]["source"] is media
+
+
+def test_timeline_history_clears_redo_after_new_edit_and_enforces_limit():
+    from timeline import push_timeline_history, undo_timeline_history, redo_timeline_history
+    undo, redo = [], []
+    clips = [{"name":"a", "start":0}]
+    push_timeline_history(undo, redo, clips, limit=2)
+    clips[0]["start"] = 1
+    push_timeline_history(undo, redo, clips, limit=2)
+    clips[0]["start"] = 2
+    push_timeline_history(undo, redo, clips, limit=2)
+    assert len(undo) == 2
+    restored = undo_timeline_history(undo, redo, clips)
+    assert restored[0]["start"] == 1
+    push_timeline_history(undo, redo, restored, limit=2)
+    assert redo == []
+    assert redo_timeline_history(undo, redo, restored)[0]["start"] == 1
+
+
+def test_timeline_history_empty_operations_are_safe():
+    from timeline import undo_timeline_history, redo_timeline_history
+    clips = [{"name":"a", "start":0}]
+    assert undo_timeline_history([], [], clips) == clips
+    assert redo_timeline_history([], [], clips) == clips
