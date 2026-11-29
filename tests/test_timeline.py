@@ -1700,3 +1700,15 @@ def test_animated_reframe_filter_validates_ranges():
     from timeline import build_animated_reframe_filter
     for args in ((0.4,1.2),(1,2.6),(1,1.2,2,0),(1,1.2,0,0,0,0,127,720),(1,1.2,0,0,0,0,128,720,5,30),(1,1.2,0,0,0,0,128,720,5,0)):
         with pytest.raises(ValueError): build_animated_reframe_filter(*args)
+
+
+def test_video_fade_filter_builds_in_and_out():
+    from timeline import build_video_fade_filter
+    assert build_video_fade_filter(6,1.0,2.0) == "fade=t=in:st=0:d=1.00000,fade=t=out:st=4.00000:d=2.00000"
+    assert build_video_fade_filter(3,0,0) == ""
+
+def test_video_fade_filter_rejects_invalid_duration():
+    import pytest
+    from timeline import build_video_fade_filter
+    for vals in ((0,0,0),(-2,1,1),(4,5,0),(4,0,5),(4,2,3),(4,float('nan'),0)):
+        with pytest.raises(ValueError): build_video_fade_filter(*vals)
