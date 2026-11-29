@@ -1074,8 +1074,33 @@ if st.button(tr("پیش‌نمایش اصلاح رنگ روی فریم فعلی"
                 preview_command = [
                     preview_ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(preview_input),
                 ]
-                if video_color_filter:
-                    preview_command += ["-vf", video_color_filter]
+                preview_clip = next(
+                    (item for item in st.session_state.timeline_video
+                     if item.get("clip_id") == preview_scope.get("clip_id")),
+                    None,
+                )
+                preview_filters = [video_color_filter] if video_color_filter else []
+                if preview_clip is not None:
+                    from timeline import build_video_color_filter, build_video_color_balance_filter
+                    preview_clip_eq = build_video_color_filter(
+                        float(preview_clip.get("color_brightness", 0.0)),
+                        float(preview_clip.get("color_contrast", 1.0)),
+                        float(preview_clip.get("color_saturation", 1.0)),
+                        float(preview_clip.get("color_gamma", 1.0)),
+                    )
+                    preview_balance = build_video_color_balance_filter(
+                        float(preview_clip.get("color_temperature", 0)),
+                        float(preview_clip.get("color_tint", 0)),
+                    )
+                    preview_filters.extend(x for x in (preview_clip_eq, preview_balance) if x)
+                    if preview_clip.get("lut_data"):
+                        from timeline import validate_cube_lut, build_lut3d_filter
+                        validate_cube_lut(preview_clip["lut_data"])
+                        preview_lut_path = Path(preview_dir) / "preview_grade.cube"
+                        preview_lut_path.write_bytes(preview_clip["lut_data"])
+                        preview_filters.append(build_lut3d_filter(str(preview_lut_path)))
+                if preview_filters:
+                    preview_command += ["-vf", ",".join(preview_filters)]
                 preview_command += ["-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "pipe:1"]
                 preview_run = subprocess.run(preview_command, capture_output=True, timeout=45)
                 if preview_run.returncode or not preview_run.stdout:
