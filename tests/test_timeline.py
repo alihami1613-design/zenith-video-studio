@@ -2086,3 +2086,30 @@ def test_two_pass_loudness_normalization_executes_in_ffmpeg(tmp_path):
     )
     assert rendered.returncode == 0, rendered.stderr.decode("utf-8", "replace")
     assert output.exists() and output.stat().st_size > 10000
+
+def test_all_supported_scene_transitions_execute_in_ffmpeg():
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import build_xfade_transition_filter
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    transitions = (
+        "fade", "dissolve", "wipeleft", "wiperight", "wipeup", "wipedown",
+        "slideleft", "slideright", "slideup", "slidedown", "circleopen",
+        "circleclose", "smoothleft", "smoothright", "smoothup", "smoothdown",
+        "fadeblack", "fadewhite", "radial", "pixelize",
+    )
+    for transition in transitions:
+        graph = f"[0:v][1:v]{build_xfade_transition_filter(transition, 0.2, 0.5)}[out]"
+        result = subprocess.run(
+            [ffmpeg, "-hide_banner", "-loglevel", "error",
+             "-f", "lavfi", "-i", "color=c=red:s=64x64:r=25:d=1",
+             "-f", "lavfi", "-i", "color=c=blue:s=64x64:r=25:d=1",
+             "-filter_complex", graph, "-map", "[out]", "-f", "null", "-"],
+            capture_output=True, timeout=30,
+        )
+        assert result.returncode == 0, (
+            f"Transition {transition} failed: "
+            + result.stderr.decode("utf-8", "replace")
+        )
