@@ -48,7 +48,7 @@ ZENITH VIDEO STUDIO یک محیط چندبخشی برای مدیریت تولی�
 
 ```bat
 py -m venv .venv
-.venv\\Scripts\\activate
+.venv\Scripts\activate
 py -m pip install -r requirements.txt
 streamlit run app.py
 ```
