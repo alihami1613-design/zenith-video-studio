@@ -69,3 +69,13 @@ def test_dashboard_handles_project_storage_errors_in_both_languages():
     assert '"save_error":"Project could not be saved' in app
     assert "except (OSError, ValueError) as error:" in app
     assert "if save_project(obj):" in app
+
+
+def test_readme_documents_current_media_and_project_limits():
+    from pathlib import Path
+
+    readme = Path("README_FA.md").read_text(encoding="utf-8")
+    assert "۵ مگابایت" in readme
+    assert "۸۰۰ مگابایت" in readme
+    assert "۱ گیگابایت" in readme
+    assert "۱۰ مگابایت" in readme
