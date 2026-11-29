@@ -326,13 +326,16 @@ def snap_clip_start(
         raise ValueError("Snap threshold must be a finite non-negative number.")
 
     build_timeline_plan(clips)
+    own_duration = float(clips[index].get("trim_out", 0.0)) - float(clips[index].get("trim_in", 0.0))
     candidates = {0.0}
     for other_index, other in enumerate(clips):
         if other_index == index:
             continue
         other_start = float(other.get("start", 0.0))
         other_end = other_start + float(other.get("trim_out", 0.0)) - float(other.get("trim_in", 0.0))
-        candidates.add(other_start)
+        # Align this clip's end to the other clip's start, or its start
+        # to the other clip's end. These are the two true edit-point snaps.
+        candidates.add(other_start - own_duration)
         candidates.add(other_end)
 
     eligible = sorted(
