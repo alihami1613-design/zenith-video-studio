@@ -1565,13 +1565,29 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 timeline_duration=float(transition_plan["total_duration"])
                 from timeline import validate_audio_tracks
                 validated_tracks=validate_audio_tracks(audio_tracks,timeline_duration)
+                audio_probe = subprocess.run(
+                    [ffmpeg, "-hide_banner", "-i", str(final)],
+                    capture_output=True, text=True, timeout=45,
+                )
+                probe_text = (audio_probe.stderr or "") + (audio_probe.stdout or "")
+                has_base_audio = "Audio:" in probe_text
                 audio_inputs=[]
+                base_audio_input = 0
+                track_input_offset = 1
+                if not has_base_audio:
+                    # Keep external music/narration usable even when the picture has no source audio.
+                    audio_inputs += [
+                        "-f", "lavfi", "-t", f"{timeline_duration:.3f}", "-i",
+                        "anullsrc=channel_layout=stereo:sample_rate=44100",
+                    ]
+                    base_audio_input = 1
+                    track_input_offset = 2
                 from timeline import build_noise_gate_filter, build_parametric_eq_filter, build_voice_cleanup_filter, build_deesser_filter, build_voice_ducking_filter
                 deesser_filter=build_deesser_filter(deesser_enabled,deesser_intensity,deesser_ducking,deesser_content)
                 voice_filter=build_voice_cleanup_filter(voice_cleanup_enabled,voice_rumble,voice_noise)
                 gate_filter=build_noise_gate_filter(gate_enabled,gate_threshold,gate_ratio,gate_attack,gate_release,gate_range)
                 eq_filter=build_parametric_eq_filter(eq_enabled,*[value for band in eq_band_values for value in band])
-                base_chain=f"aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,volume={video_gain}"
+                base_chain=f"[{base_audio_input}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,volume={video_gain}"
                 if voice_filter:
                     base_chain += "," + voice_filter
                 if deesser_filter:
@@ -1580,13 +1596,13 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     base_chain += "," + gate_filter
                 if eq_filter:
                     base_chain += "," + eq_filter
-                filter_parts=[f"[0:a]{base_chain}[base]"]
+                filter_parts=[f"{base_chain}[base]"]
                 mix_labels=["base"]
                 for track_no, track in enumerate(validated_tracks):
                     audio_item=st.session_state.timeline_audio[track["index"]]
                     audio_path=td/f"audio_track_{track_no}{Path(audio_item['name']).suffix or '.mp3'}"
                     audio_path.write_bytes(audio_item["source"].getvalue())
-                    input_no=track_no+1
+                    input_no=track_no+track_input_offset
                     audio_inputs += ["-i",str(audio_path)]
                     label=f"track{track_no}"
                     track_end=track["end"] if track["end"] > 0 else timeline_duration
