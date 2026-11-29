@@ -203,6 +203,13 @@ def test_documentary_editor_widgets_have_stable_keys():
         assert f'key="{key}"' in source
 
 
+def test_audio_inputs_are_validated_in_lunavera_and_advertising_studios():
+    auto = read("pages/Auto_Studio.py")
+    advertising = read("pages/Advertising_Studio.py")
+    assert "validate_audio_input(ffmpeg, music_path)" in auto
+    assert advertising.count("validate_audio_input(ffmpeg,") >= 3
+
+
 def test_advertising_editor_controls_have_stable_keys():
     source = read("pages/Advertising_Studio.py")
     for key in (
