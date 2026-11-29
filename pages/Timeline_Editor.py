@@ -210,17 +210,31 @@ if st.session_state.timeline_video:
     st.caption(tr("برای جابه‌جایی سریع از نیم‌ثانیه و برای تنظیم دقیق از یک فریم استفاده کن؛ می‌توانی ابتدای کلیپ را روی نشانگر پخش هم قرار بدهی. فاصله خالی مجاز است و هم‌پوشانی هنگام خروجی بررسی می‌شود.", "Use half-second steps for quick positioning and one-frame steps for precision, or align the clip start to the playhead. Gaps are allowed; overlaps are validated before export."))
 for i, clip in enumerate(st.session_state.timeline_video):
     with st.expander(f"V1 · {clip['name']}" + (f" · {clip['segment_label']}" if clip.get("segment_label") else ""), expanded=False):
-        col1,col2,col3 = st.columns(3)
         source_duration = clip.get("source_duration")
+        trim_in_key, trim_out_key = f"tin{clip['clip_id']}", f"tout{clip['clip_id']}"
+        st.session_state.setdefault(trim_in_key, float(clip.get("trim_in", 0)))
+        st.session_state.setdefault(trim_out_key, float(clip.get("trim_out", 5)))
+        nudge_cols = st.columns([1.2, 1, 1, 1, 1, 1])
+        nudge_cols[0].markdown("**FRAME NUDGE · 30 FPS**")
+        nudge_actions = [("trim_in", -1, "IN −1f"), ("trim_in", 1, "IN +1f"), ("trim_out", -1, "OUT −1f"), ("trim_out", 1, "OUT +1f"), ("start", 1, "START +1f")]
+        for nudge_col, (field, delta, label) in zip(nudge_cols[1:], nudge_actions):
+            if nudge_col.button(label, key=f"nudge_{field}_{delta}_{clip['clip_id']}"):
+                from timeline import adjust_clip_edit
+                adjusted = adjust_clip_edit(clip, field, delta, 30)
+                clip.update(adjusted)
+                st.session_state[trim_in_key] = adjusted["trim_in"]
+                st.session_state[trim_out_key] = adjusted["trim_out"]
+                st.rerun()
+        col1,col2,col3 = st.columns(3)
         trim_in_value = col1.number_input(
             tr("شروع برش (ثانیه)", "Trim in (seconds)"), min_value=0.0,
             max_value=max(0.0, float(source_duration) - 0.1) if source_duration else None,
-            value=float(clip.get("trim_in", 0)), step=0.1, key=f"tin{clip['clip_id']}",
+            value=float(clip.get("trim_in", 0)), step=0.1, key=trim_in_key,
         )
         trim_out_value = col2.number_input(
             tr("پایان برش (ثانیه)", "Trim out (seconds)"), min_value=0.1,
             max_value=float(source_duration) if source_duration else None,
-            value=float(clip.get("trim_out", 5)), step=0.1, key=f"tout{clip['clip_id']}",
+            value=float(clip.get("trim_out", 5)), step=0.1, key=trim_out_key,
         )
         clip["start"] = col3.number_input(
             tr("شروع روی تایم‌لاین (ثانیه)", "Timeline start (seconds)"),
