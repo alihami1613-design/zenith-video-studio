@@ -495,6 +495,17 @@ if selected_preset != "manual" and st.session_state.get("_voice_preset_applied")
 elif selected_preset == "manual":
     st.session_state["_voice_preset_applied"]="manual"
 st.caption(tr("پروفایل‌ها نقطه شروع هستند؛ با توجه به صدای واقعی گوینده و هدفون، تنظیم نهایی را با گوش بررسی کن.", "Presets are starting points. Always audition the actual voice and fine-tune by ear."))
+
+voice_ducking_enabled=st.checkbox(tr("کاهش خودکار موسیقی زیر صدای گوینده (Voice Ducking)", "Automatically lower music under narration (Voice Ducking)"),value=False,key="mix_voice_ducking_enabled")
+duck_cols=st.columns(3)
+duck_threshold=duck_cols[0].slider(tr("آستانه تشخیص گفتار (dB)", "Voice detection threshold (dB)"),-60.0,0.0,-28.0,1.0,key="mix_duck_threshold",disabled=not voice_ducking_enabled)
+duck_ratio=duck_cols[1].slider(tr("شدت کاهش موسیقی", "Ducking ratio"),1.0,20.0,6.0,0.5,key="mix_duck_ratio",disabled=not voice_ducking_enabled)
+duck_attack=duck_cols[2].slider(tr("سرعت واکنش (ms)", "Attack (ms)"),0.1,200.0,15.0,0.5,key="mix_duck_attack",disabled=not voice_ducking_enabled)
+duck_cols2=st.columns(2)
+duck_release=duck_cols2[0].slider(tr("بازگشت موسیقی (ms)", "Release (ms)"),1.0,2000.0,350.0,5.0,key="mix_duck_release",disabled=not voice_ducking_enabled)
+duck_makeup=duck_cols2[1].slider(tr("جبران سطح موسیقی (dB)", "Music makeup gain (dB)"),0.0,12.0,1.0,0.5,key="mix_duck_makeup",disabled=not voice_ducking_enabled)
+st.caption(tr("این قابلیت فقط روی ترک‌های صوتی جداگانه اعمال می‌شود و با صدای اصلی ویدئو به‌عنوان سیگنال راهنما، موسیقی را هنگام گفتار پایین می‌آورد. برای استفاده، حداقل یک ترک موسیقی/صوت جداگانه لازم است.", "This affects separate audio tracks only, using the original video voice as the sidechain signal. At least one separate music/audio track is required."))
+
 audio_state_before = timeline_edit_state()
 video_gain=st.slider(tr("صدای کلیپ‌های اصلی", "Original clip volume"),0.0,2.0,1.0,.1,key="video_gain")
 gate_enabled=st.checkbox(tr("کاهش نویز بین گفتار (Noise Gate) روی صدای اصلی", "Noise gate on original clip audio"),value=False,key="mix_noise_gate_enabled")
@@ -790,7 +801,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 from timeline import validate_audio_tracks
                 validated_tracks=validate_audio_tracks(audio_tracks,timeline_duration)
                 audio_inputs=[]
-                from timeline import build_noise_gate_filter, build_parametric_eq_filter, build_voice_cleanup_filter, build_deesser_filter
+                from timeline import build_noise_gate_filter, build_parametric_eq_filter, build_voice_cleanup_filter, build_deesser_filter, build_voice_ducking_filter
                 deesser_filter=build_deesser_filter(deesser_enabled,deesser_intensity,deesser_ducking,deesser_content)
                 voice_filter=build_voice_cleanup_filter(voice_cleanup_enabled,voice_rumble,voice_noise)
                 gate_filter=build_noise_gate_filter(gate_enabled,gate_threshold,gate_ratio,gate_attack,gate_release,gate_range)
@@ -832,6 +843,13 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     chain += f"adelay={int(round(track['start']*1000))}:all=1,apad,atrim=duration={timeline_duration:.3f}[{label}]"
                     filter_parts.append(chain)
                     mix_labels.append(label)
+                duck_filter=build_voice_ducking_filter(voice_ducking_enabled,duck_threshold,duck_ratio,duck_attack,duck_release,duck_makeup)
+                if duck_filter:
+                    for track_no in range(len(validated_tracks)):
+                        source_label=f"track{track_no}"
+                        ducked_label=f"ducked{track_no}"
+                        filter_parts.append(f"[{source_label}][base]{duck_filter}[{ducked_label}]")
+                        mix_labels[track_no+1]=ducked_label
                 mix_inputs="".join(f"[{label}]" for label in mix_labels)
                 from timeline import build_compressor_filter, build_limiter_filter
                 compressor_filter=build_compressor_filter(compressor_enabled,compressor_threshold,compressor_ratio,compressor_attack,compressor_release,compressor_makeup,compressor_knee)
@@ -856,7 +874,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 final=mixed
             elif voice_cleanup_enabled or deesser_enabled or gate_enabled or eq_enabled or compressor_enabled or limiter_enabled:
                 from timeline import build_compressor_filter, build_limiter_filter, build_noise_gate_filter, build_parametric_eq_filter, build_voice_cleanup_filter, build_deesser_filter
-                deesser_filter=build_deesser_filter(deesser_enabled,deesser_frequency,deesser_intensity,deesser_attenuation)
+                deesser_filter=build_deesser_filter(deesser_enabled,deesser_intensity,deesser_ducking,deesser_content)
                 voice_filter=build_voice_cleanup_filter(voice_cleanup_enabled,voice_rumble,voice_noise)
                 gate_filter=build_noise_gate_filter(gate_enabled,gate_threshold,gate_ratio,gate_attack,gate_release,gate_range)
                 eq_filter=build_parametric_eq_filter(eq_enabled,*[value for band in eq_band_values for value in band])
