@@ -1,0 +1,41 @@
+# Local Python environments and caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local Streamlit credentials and secrets
+.streamlit/secrets.toml
+secrets.toml
+.env
+.env.*
+!.env.example
+
+# User project data and generated media
+projects/*.json
+projects/*.tmp
+outputs/
+renders/
+exports/
+temp/
+tmp/
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+*.mp3
+*.wav
+*.m4a
+*.aac
+*.ogg
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
