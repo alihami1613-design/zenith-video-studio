@@ -111,3 +111,18 @@ def test_readme_discloses_timeline_project_persistence_boundary():
     assert "فایل JSON داشبورد فقط فراداده" in guide
     assert "تایم‌لاین فعلی یک فضای کاریِ نشست‌محور" in guide
     assert "Undo/Redo" in guide
+
+
+
+def test_project_note_widgets_are_namespaced_by_project_id():
+    source = read("app.py")
+    assert 'key=f"note_{obj[\'id\']}_{key}"' in source
+
+
+def test_timeline_audio_widget_state_uses_stable_asset_ids():
+    source = read("pages/Timeline_Editor.py")
+    assert 'key=f"aud_gain_{audio_item[\'asset_id\']}"' in source
+    assert 'key=f"aud_start_{audio_item[\'asset_id\']}"' in source
+    assert 'st.session_state[f"aud_{suffix}_{item[\'asset_id\']}"]' in source
+    assert 'key=f"aud_gain_{audio_idx}"' not in source
+    assert 'key=f"aud_start_{audio_idx}"' not in source
