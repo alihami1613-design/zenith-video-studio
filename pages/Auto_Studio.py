@@ -8,7 +8,7 @@ import streamlit as st
 from studio_theme import apply_theme
 from studio_i18n import setup_language, tr
 import imageio_ffmpeg
-from download_utils import save_bounded_fileobj, safe_file_suffix, validate_output_file
+from download_utils import save_bounded_fileobj, safe_file_suffix, validate_output_file, probe_media_duration
 
 st.set_page_config(page_title="LUNAVERA Auto Studio", page_icon="🌙", layout="wide")
 locale = setup_language()
@@ -61,13 +61,10 @@ def commons_search(query):
     return out
 
 def get_duration(ffmpeg, path):
-    p = subprocess.run([ffmpeg, "-i", str(path), "-f", "null", "-"],
-                       capture_output=True, text=True, timeout=90)
-    m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", p.stderr)
-    if not m:
-        raise ValueError("مدت فایل موسیقی قابل تشخیص نیست.")
-    h, mm, ss = m.groups()
-    return int(h) * 3600 + int(mm) * 60 + float(ss)
+    try:
+        return probe_media_duration(ffmpeg, path, timeout=90)
+    except ValueError as exc:
+        raise ValueError("مدت فایل موسیقی قابل تشخیص نیست: " + str(exc)) from exc
 
 class OversizeVideoError(Exception):
     pass
