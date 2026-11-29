@@ -124,6 +124,40 @@ def ripple_delete_timeline_clip(clips: list[dict], index: int) -> list[dict]:
     build_timeline_plan(updated)
     return updated
 
+
+def duplicate_timeline_clip(clips: list[dict], index: int) -> list[dict]:
+    """Duplicate a clip at the end of the timeline without mutating source clips.
+
+    The duplicate reuses the same media object and source trim, receives a
+    unique clip_id, and is appended after the current timeline end.
+    """
+    import uuid
+
+    if not 0 <= index < len(clips):
+        raise IndexError("Clip index is outside the timeline.")
+    build_timeline_plan(clips)
+    duplicate = dict(clips[index])
+    timeline_end = max(
+        float(item.get("start", 0.0))
+        + float(item.get("trim_out", 0.0))
+        - float(item.get("trim_in", 0.0))
+        for item in clips
+    )
+    source_id = str(duplicate.get("source_clip_id") or duplicate.get("clip_id") or uuid.uuid4().hex)
+    duplicate_number = 1 + max(
+        (int(item.get("duplicate_number", 0)) for item in clips
+         if str(item.get("source_clip_id") or item.get("clip_id")) == source_id),
+        default=0,
+    )
+    duplicate["source_clip_id"] = source_id
+    duplicate["duplicate_number"] = duplicate_number
+    duplicate["copy_label"] = f"COPY {duplicate_number}"
+    duplicate["clip_id"] = uuid.uuid4().hex
+    duplicate["start"] = timeline_end
+    updated = [dict(item) for item in clips] + [duplicate]
+    build_timeline_plan(updated)
+    return updated
+
 def reorder_timeline_clip(clips: list[dict], index: int, direction: int) -> list[dict]:
     """Swap a clip with its timeline neighbor while preserving all timeline slot times.
 
