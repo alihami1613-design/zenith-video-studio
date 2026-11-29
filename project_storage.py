@@ -5,7 +5,7 @@ import uuid
 from pathlib import Path
 
 MAX_PROJECT_FILE_BYTES = 5 * 1024 * 1024
-PROJECT_ID_PATTERN = re.compile(r"[\\w-]{1,100}", flags=re.UNICODE)
+PROJECT_ID_PATTERN = re.compile(r"[\w-]{1,100}", flags=re.UNICODE)
 
 
 def validate_project_id(project_id):
@@ -57,7 +57,7 @@ def save_project(data_dir, project):
     directory.mkdir(parents=True, exist_ok=True)
     temporary = directory / f".{destination.stem}.{uuid.uuid4().hex}.tmp"
     try:
-        with temporary.open("x", encoding="utf-8", newline="\\n") as handle:
+        with temporary.open("x", encoding="utf-8", newline="\n") as handle:
             handle.write(serialized)
             handle.flush()
         temporary.replace(destination)
