@@ -2710,6 +2710,47 @@ def test_external_audio_mix_succeeds_when_video_source_has_no_audio(tmp_path):
     assert len(decoded_audio.stdout) > 100000
     assert any(decoded_audio.stdout)
 
+def test_save_bounded_fileobj_copies_in_chunks_and_restores_position(tmp_path):
+    import io
+    from download_utils import save_bounded_fileobj
+
+    source = io.BytesIO(b"0123456789")
+    source.seek(3)
+    destination = tmp_path / "uploaded media.bin"
+    total = save_bounded_fileobj(source, destination, max_bytes=10, chunk_size=3)
+    assert total == 10
+    assert destination.read_bytes() == b"0123456789"
+    assert source.tell() == 3
+
+
+def test_save_bounded_fileobj_rejects_oversize_and_cleans_partial_file(tmp_path):
+    import io
+    from download_utils import DownloadTooLargeError, save_bounded_fileobj
+
+    source = io.BytesIO(b"0123456789")
+    destination = tmp_path / "too large.bin"
+    try:
+        save_bounded_fileobj(source, destination, max_bytes=5, chunk_size=2)
+        assert False, "Expected oversized upload to be rejected"
+    except DownloadTooLargeError:
+        pass
+    assert not destination.exists()
+    assert source.tell() == 0
+
+
+def test_save_bounded_fileobj_rejects_empty_file(tmp_path):
+    import io
+    from download_utils import save_bounded_fileobj
+
+    destination = tmp_path / "empty.bin"
+    try:
+        save_bounded_fileobj(io.BytesIO(b""), destination, max_bytes=5)
+        assert False, "Expected empty upload to be rejected"
+    except ValueError as exc:
+        assert "empty" in str(exc).lower()
+    assert not destination.exists()
+
+
 def test_save_streaming_response_enforces_size_limit_and_cleans_partial_file(tmp_path):
     from download_utils import DownloadTooLargeError, save_streaming_response
 
