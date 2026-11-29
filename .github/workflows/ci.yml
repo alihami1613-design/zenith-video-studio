@@ -4,6 +4,9 @@ on:
     branches: [main, zenith-studio-upgrade-2026]
   pull_request:
     branches: [main]
+permissions:
+  contents: read
+
 jobs:
   python-checks:
     runs-on: ubuntu-latest
