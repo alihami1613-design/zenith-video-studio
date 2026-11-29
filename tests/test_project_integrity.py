@@ -184,6 +184,13 @@ def test_dashboard_creation_and_project_selection_widgets_have_stable_keys():
     assert 'with st.form("new_project", clear_on_submit=False):' in source
 
 
+def test_documentary_pexels_downloads_share_combined_budget_with_uploaded_audio():
+    source = read("pages/Documentary_Editor.py")
+    assert "pexels_downloaded_bytes = total_upload_bytes" in source
+    assert "MAX_DOC_TOTAL_UPLOAD_BYTES - pexels_downloaded_bytes" in source
+    assert "مجموع فایل‌های ورودی و فوتیج‌های دریافتی" in source
+
+
 def test_documentary_editor_widgets_have_stable_keys():
     source = read("pages/Documentary_Editor.py")
     for key in (
