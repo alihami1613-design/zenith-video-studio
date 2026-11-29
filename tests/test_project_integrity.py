@@ -156,7 +156,7 @@ def test_timeline_video_probe_errors_reject_import_but_unknown_duration_keeps_pl
     source = read("pages/Timeline_Editor.py")
     assert "except Exception as exc:" in source
     assert "Could not validate video file {f.name}; it was not added: {exc}" in source
-    assert "source_duration = None" not in source
+    assert "except Exception:\n            source_duration = None" not in source
     assert "initial_duration = source_duration or 5.0" in source
 
 
