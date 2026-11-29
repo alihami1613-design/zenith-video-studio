@@ -1201,3 +1201,29 @@ def test_audio_bus_mono_compatibility_fold_down():
         "pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1"
     )
     assert build_audio_bus_mono_compatibility_filter(False) is None
+
+
+def test_audio_bus_phase_and_mono_filters_execute_with_ffmpeg():
+    """Smoke-test the generated channel filters against the bundled FFmpeg binary."""
+    import subprocess
+    import imageio_ffmpeg
+    from timeline import (
+        build_audio_bus_polarity_filter,
+        build_audio_bus_mono_compatibility_filter,
+    )
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    filters = ",".join((
+        build_audio_bus_polarity_filter(True, True, False),
+        build_audio_bus_mono_compatibility_filter(True),
+    ))
+    result = subprocess.run(
+        [
+            ffmpeg, "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i",
+            "aevalsrc=0.1*sin(2*PI*440*t)|0.1*sin(2*PI*440*t):s=44100:d=0.15",
+            "-af", filters, "-f", "null", "-",
+        ],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
