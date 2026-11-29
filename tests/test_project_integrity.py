@@ -79,3 +79,19 @@ def test_readme_documents_current_media_and_project_limits():
     assert "۸۰۰ مگابایت" in readme
     assert "۱ گیگابایت" in readme
     assert "۱۰ مگابایت" in readme
+
+
+
+def test_timeline_editor_reports_render_and_trim_timeouts_clearly():
+    source = read("pages/Timeline_Editor.py")
+    assert 'except subprocess.TimeoutExpired:' in source
+    assert "Clip trimming timed out" in source
+    assert "Rendering or processing timed out" in source
+    assert "temporary files are cleaned up automatically" in source
+
+
+def test_lunavera_auto_studio_reports_render_timeouts_clearly():
+    source = read("pages/Auto_Studio.py")
+    assert "except subprocess.TimeoutExpired:" in source
+    assert "Video generation timed out" in source
+    assert "Temporary files are cleaned up" in source
