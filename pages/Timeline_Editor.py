@@ -214,8 +214,12 @@ if st.button(tr("افزودن رسانه", "Add media")):
             st.error(tr(f"فایل {f.name} از سقف مجاز بزرگ‌تر است و اضافه نشد.",
                         f"{f.name} exceeds the allowed size and was not added."))
             continue
-        except Exception:
-            source_duration = None
+        except Exception as exc:
+            st.error(tr(
+                f"بررسی ویدئوی {f.name} ناموفق بود و فایل اضافه نشد: {exc}",
+                f"Could not validate video file {f.name}; it was not added: {exc}"
+            ))
+            continue
         initial_duration = source_duration or 5.0
         st.session_state.timeline_video.append({
             "clip_id": uuid.uuid4().hex, "upload_id": uploaded_file_identity(f), "name": f.name, "size": f.size,
