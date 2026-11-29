@@ -575,6 +575,12 @@ def validate_audio_tracks(tracks: list[dict], timeline_duration: float) -> list[
         values["duck_strength"] = float(track.get("duck_strength", 100.0))
         if not math.isfinite(values["duck_strength"]) or not 0.0 <= values["duck_strength"] <= 100.0:
             raise ValueError(f"Audio track {position + 1} ducking strength must be between 0 and 100.")
+        values["bus"] = str(track.get("bus", "music")).strip().lower()
+        if values["bus"] not in {"music", "sfx", "ambience", "dialogue"}:
+            raise ValueError(f"Audio track {position + 1} has an unsupported audio bus.")
+        values["bus_gain"] = float(track.get("bus_gain", 1.0))
+        if not math.isfinite(values["bus_gain"]) or not 0.0 <= values["bus_gain"] <= 2.0:
+            raise ValueError(f"Audio track {position + 1} bus gain must be between 0 and 2.")
         if values["start"] < 0 or values["start"] >= timeline_duration:
             raise ValueError(f"Audio track {position + 1} start must be inside the timeline.")
         if values["end"] < 0 or (values["end"] > 0 and values["end"] <= values["start"]):
@@ -601,6 +607,35 @@ def validate_audio_tracks(tracks: list[dict], timeline_duration: float) -> list[
             values["volume_expression"] = build_volume_expression(points, track_duration)
         validated.append(values)
     return validated
+
+
+
+def apply_audio_bus_settings(tracks: list[dict], bus_settings: dict) -> list[dict]:
+    """Apply logical bus mute/solo/gain controls to a list of audio tracks."""
+    allowed = {"music", "sfx", "ambience", "dialogue"}
+    normalized = {}
+    for bus in allowed:
+        settings = (bus_settings or {}).get(bus, {})
+        gain = float(settings.get("gain", 1.0))
+        enabled = bool(settings.get("enabled", True))
+        solo = bool(settings.get("solo", False))
+        if not math.isfinite(gain) or not 0.0 <= gain <= 2.0:
+            raise ValueError(f"Audio bus {bus} gain must be between 0 and 2.")
+        normalized[bus] = {"gain": gain, "enabled": enabled, "solo": solo}
+    solo_buses = {name for name, cfg in normalized.items() if cfg["solo"] and cfg["enabled"]}
+    active = []
+    for position, source in enumerate(tracks):
+        track = dict(source)
+        bus = str(track.get("bus", "music")).strip().lower()
+        if bus not in allowed:
+            raise ValueError(f"Audio track {position + 1} has an unsupported audio bus.")
+        cfg = normalized[bus]
+        if not cfg["enabled"] or (solo_buses and bus not in solo_buses):
+            continue
+        track["bus"] = bus
+        track["bus_gain"] = cfg["gain"]
+        active.append(track)
+    return active
 
 
 
