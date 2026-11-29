@@ -314,3 +314,37 @@ def test_validate_trim_range_returns_duration_and_rejects_invalid_ranges():
             pass
         else:
             raise AssertionError(f"Invalid trim range was accepted: {values}")
+
+
+def test_adjust_clip_edit_nudges_trim_edges_and_updates_duration():
+    from timeline import adjust_clip_edit
+    clip = {"start": 3.0, "trim_in": 1.0, "trim_out": 8.0, "duration": 7.0, "source_duration": 10.0}
+    moved_in = adjust_clip_edit(clip, "trim_in", 1)
+    assert moved_in["trim_in"] == 1 + 1 / 30
+    assert abs(moved_in["duration"] - (8 - (1 + 1 / 30))) < 1e-9
+    moved_out = adjust_clip_edit(clip, "trim_out", -1)
+    assert moved_out["trim_out"] == 8 - 1 / 30
+    assert abs(moved_out["duration"] - (7 - 1 / 30)) < 1e-9
+    assert clip["trim_in"] == 1.0 and clip["trim_out"] == 8.0
+
+
+def test_adjust_clip_edit_clamps_trim_edges_and_timeline_start():
+    from timeline import adjust_clip_edit
+    clip = {"start": 0.0, "trim_in": 0.0, "trim_out": 1 / 30, "duration": 1 / 30, "source_duration": 2.0}
+    assert adjust_clip_edit(clip, "trim_in", -4)["trim_in"] == 0.0
+    assert abs(adjust_clip_edit(clip, "trim_out", 4)["trim_out"] - 5 / 30) < 1e-9
+    assert abs(adjust_clip_edit(clip, "trim_out", -4)["trim_out"] - 1 / 30) < 1e-9
+    assert adjust_clip_edit(clip, "start", -2)["start"] == 0.0
+    assert adjust_clip_edit(clip, "trim_out", 100)["trim_out"] == 2.0
+
+
+def test_adjust_clip_edit_rejects_invalid_field_rate_and_frame_delta():
+    from timeline import adjust_clip_edit
+    clip = {"start": 0, "trim_in": 0, "trim_out": 2, "source_duration": 3}
+    for field, delta, fps in (("unknown", 1, 30), ("trim_in", 1, 0), ("trim_out", 1.5, 30), ("start", 1, float("nan"))):
+        try:
+            adjust_clip_edit(clip, field, delta, fps)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid frame nudge must be rejected")
