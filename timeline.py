@@ -152,3 +152,29 @@ def validate_visual_tracks(tracks: list[dict], timeline_duration: float) -> list
             raise ValueError(f"Visual track {position + 1} has an unsupported position.")
         validated.append(values)
     return validated
+
+
+
+def split_clip_at_playhead(clip: dict, playhead: float) -> tuple[dict, dict]:
+    """Split one timeline clip at an absolute playhead time without changing its source."""
+    start = float(clip.get("start", 0.0))
+    trim_in = float(clip.get("trim_in", 0.0))
+    trim_out = float(clip.get("trim_out", 0.0))
+    playhead = float(playhead)
+    if not all(math.isfinite(value) for value in (start, trim_in, trim_out, playhead)):
+        raise ValueError("Clip and playhead times must be finite numbers.")
+    if start < 0 or trim_in < 0 or trim_out <= trim_in:
+        raise ValueError("The clip has an invalid timeline or trim range.")
+    duration = trim_out - trim_in
+    end = start + duration
+    if not start < playhead < end:
+        raise ValueError("The playhead must be strictly inside the selected clip.")
+    local_offset = playhead - start
+    source_split = trim_in + local_offset
+    left = dict(clip)
+    right = dict(clip)
+    left.update({"trim_out": source_split, "duration": local_offset, "segment_label": "A"})
+    right.update({"trim_in": source_split, "start": playhead, "duration": end - playhead, "segment_label": "B"})
+    import uuid
+    right["id"] = uuid.uuid4().hex
+    return left, right
