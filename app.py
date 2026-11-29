@@ -104,6 +104,8 @@ with st.sidebar:
  selected=st.selectbox(T("choose"),[T("new")]+[p["id"] for p in projects],format_func=lambda x:T("new") if x==T("new") else next((p.get("title",x) for p in projects if p["id"]==x),x),key="dashboard_selected_project")
 st.title("🎬 "+T("title"))
 st.caption(T("subtitle"))
+# This app currently has no per-user authentication or project ownership isolation.
+st.warning("⚠️ این برنامه فعلاً ورود کاربری و جداسازی پروژه‌ها ندارد؛ روی فضای عمومی اطلاعات حساس وارد نکن. / This workspace currently has no user login or project isolation. Do not enter sensitive data on a public deployment.")
 if selected==T("new"):
  st.subheader(T("create"))
  with st.form("new_project", clear_on_submit=False):
