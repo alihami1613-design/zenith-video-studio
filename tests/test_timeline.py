@@ -647,3 +647,31 @@ def test_drag_trim_respects_source_and_one_frame_limits():
     assert trim_timeline_clip([clip], "a", "left", -5)[0]["trim_in"] == 0
     shortened = trim_timeline_clip([clip], "a", "right", -5)[0]
     assert abs(shortened["duration"] - 1.0 / 30) < 1e-9
+
+
+def test_adjust_timed_track_moves_and_trims_audio_or_visual_ranges():
+    from timeline import adjust_timed_track
+    tracks = [{"name":"overlay.png","start":2.0,"end":8.0,"position":"center"}]
+    moved = adjust_timed_track(tracks, 0, "move", 1.0, 12.0)
+    assert moved[0]["start"] == 3.0 and moved[0]["end"] == 9.0
+    left = adjust_timed_track(tracks, 0, "trim_left", -1.0, 12.0)
+    assert left[0]["start"] == 1.0 and left[0]["end"] == 8.0
+    right = adjust_timed_track(tracks, 0, "trim_right", -2.0, 12.0)
+    assert right[0]["start"] == 2.0 and right[0]["end"] == 6.0
+    assert tracks[0]["start"] == 2.0 and tracks[0]["end"] == 8.0
+
+
+def test_adjust_timed_track_clamps_timeline_and_keeps_one_frame():
+    from timeline import adjust_timed_track
+    tracks = [{"name":"music.mp3","start":0.0,"end":0.0}]
+    moved = adjust_timed_track(tracks, 0, "move", -5.0, 10.0)
+    assert moved[0]["start"] == 0.0 and moved[0]["end"] == 10.0
+    shortened = adjust_timed_track(tracks, 0, "trim_right", -20.0, 10.0)
+    assert abs(shortened[0]["end"] - 1.0 / 30) < 1e-9
+    for args in ((1,"move",0),(0,"bad",0)):
+        try:
+            adjust_timed_track(tracks,args[0],args[1],args[2],10)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid timed track edit must be rejected")
