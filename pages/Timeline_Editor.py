@@ -1466,7 +1466,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     save_bounded_fileobj(c["source"], src, MAX_TIMELINE_MEDIA_BYTES)
                     status.write(tr("پردازش کلیپ", "Processing clip") + f" {i+1}/{len(plan)}: {c['name']}")
                     probe=subprocess.run([ffmpeg,"-i",str(src)],capture_output=True,text=True,timeout=60)
-                    has_audio="Audio:" in (probe.stderr or "")
+                    has_audio=ffmpeg_has_audio_stream((probe.stderr or "") + "\n" + (probe.stdout or ""))
                     cmd=[ffmpeg,"-y","-i",str(src),"-ss",str(item["trim_in"])]
                     if not has_audio:
                         cmd += ["-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=44100"]
@@ -1727,7 +1727,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     capture_output=True, text=True, timeout=45,
                 )
                 probe_text = (audio_probe.stderr or "") + (audio_probe.stdout or "")
-                has_base_audio = "Audio:" in probe_text
+                has_base_audio = ffmpeg_has_audio_stream(probe_text)
                 audio_inputs=[]
                 base_audio_input = 0
                 track_input_offset = 1
