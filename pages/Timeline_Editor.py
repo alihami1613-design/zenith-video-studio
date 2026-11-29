@@ -515,6 +515,22 @@ if ordered:
         lane_html=f'<div class="zenith-lane"><div class="zenith-lane-name">{__import__("html").escape(label)}</div><div class="zenith-lane-track">{"".join(blocks)}{marker}</div></div>'
         st.markdown(lane_html,unsafe_allow_html=True)
     draw_lane("V1 · MAIN VIDEO",[{"name":c["name"],"start":c.get("start",0),"duration":c.get("duration",0),"index":i} for i,c in sorted(enumerate(st.session_state.timeline_video),key=lambda pair:pair[1].get("start",0))],"video")
+
+    st.markdown("**" + tr("انتخاب مستقیم کلیپ از تایم‌لاین", "Select a clip from the timeline") + "**")
+    st.caption(tr("برای انتخاب سریع، روی نام هر کلیپ بزن؛ مانیتور و پنل تنظیمات همان کلیپ را باز می‌کنند.", "Choose a clip by name to load it into the monitor and inspector."))
+    for row_start in range(0, len(st.session_state.timeline_video), 5):
+        clip_cols = st.columns(5)
+        for offset, clip_index in enumerate(range(row_start, min(row_start + 5, len(st.session_state.timeline_video)))):
+            timeline_clip = st.session_state.timeline_video[clip_index]
+            clip_label = str(timeline_clip.get("name", f"Clip {clip_index + 1}"))
+            if len(clip_label) > 22:
+                clip_label = clip_label[:19] + "..."
+            is_active = clip_index == st.session_state.get("monitor_clip", 0)
+            button_label = ("✓ " if is_active else "▰ ") + clip_label
+            if clip_cols[offset].button(button_label, key=f"timeline_pick_{timeline_clip['clip_id']}", use_container_width=True):
+                st.session_state["monitor_clip"] = clip_index
+                st.session_state["timeline_playhead"] = float(timeline_clip.get("start", 0.0))
+                st.rerun()
     for visual_no, visual in enumerate(visual_tracks):
         visual_end=float(visual.get("end",0)) if float(visual.get("end",0))>0 else total
         draw_lane(f"V{visual_no+2} · OVERLAY",[{"name":visual["name"],"start":visual["start"],"end":visual_end,"duration":visual_end-visual["start"]}],"visual")
