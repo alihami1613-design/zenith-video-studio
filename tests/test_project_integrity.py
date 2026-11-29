@@ -59,3 +59,13 @@ def test_readme_explains_local_project_backup_limitation():
     assert "پشتیبان‌گیری پروژه‌ها" in guide
     assert "دانلود JSON" in guide
     assert "Streamlit Cloud" in guide
+
+
+def test_dashboard_handles_project_storage_errors_in_both_languages():
+    from pathlib import Path
+
+    app = Path("app.py").read_text(encoding="utf-8")
+    assert '"save_error":"ذخیره پروژه انجام نشد' in app
+    assert '"save_error":"Project could not be saved' in app
+    assert "except (OSError, ValueError) as error:" in app
+    assert "if save_project(obj):" in app
