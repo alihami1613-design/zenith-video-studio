@@ -720,13 +720,39 @@ if ordered:
                 "lane": f"V{visual_idx + 2} · {str(item.get('name', 'Overlay'))}",
                 "name": str(item.get("name", "Overlay")), "start": float(item.get("start", 0.0)),
                 "duration": min(total, visual_end) - float(item.get("start", 0.0))})
+    # Cache compact waveform peaks per imported audio asset.
+    import array
+    if "timeline_waveform_cache" not in st.session_state:
+        st.session_state.timeline_waveform_cache = {}
     for audio_idx, item in enumerate(st.session_state.timeline_audio):
+        cache_key = str(item.get("name", "")) + ":" + str(item.get("size", 0))
+        if cache_key not in st.session_state.timeline_waveform_cache:
+            peaks = []
+            try:
+                ffmpeg = __import__("imageio_ffmpeg").get_ffmpeg_exe()
+                with tempfile.TemporaryDirectory() as wave_dir:
+                    wave_path = Path(wave_dir) / (Path(item["name"]).stem + (Path(item["name"]).suffix or ".mp3"))
+                    wave_path.write_bytes(item["source"].getvalue())
+                    decoded = subprocess.run([ffmpeg, "-v", "error", "-i", str(wave_path), "-vn", "-ac", "1", "-ar", "1000", "-t", "1800", "-f", "s16le", "pipe:1"], capture_output=True, timeout=45)
+                    if decoded.returncode == 0 and decoded.stdout:
+                        samples = array.array("h")
+                        samples.frombytes(decoded.stdout[:len(decoded.stdout) - len(decoded.stdout) % 2])
+                        bucket = max(1, (len(samples) + 419) // 420)
+                        for offset in range(0, len(samples), bucket):
+                            chunk = samples[offset:offset + bucket]
+                            peaks.append(round(max((abs(v) for v in chunk), default=0) / 32768, 3))
+            except Exception:
+                peaks = []
+            st.session_state.timeline_waveform_cache[cache_key] = peaks
         audio_end = float(item.get("end", 0.0)) or total
         if audio_end > float(item.get("start", 0.0)):
             drag_clips.append({"id": f"audio-{audio_idx}", "index": audio_idx, "kind": "audio",
                 "lane": f"A{audio_idx + 1} · {str(item.get('name', 'Audio'))}",
                 "name": str(item.get("name", "Audio")), "start": float(item.get("start", 0.0)),
-                "duration": min(total, audio_end) - float(item.get("start", 0.0))})
+                "duration": min(total, audio_end) - float(item.get("start", 0.0)),
+                "waveform": st.session_state.timeline_waveform_cache.get(cache_key, []),
+                "gain": float(item.get("gain", 0.35)), "fade_in": float(item.get("fade_in", 0.0)),
+                "fade_out": float(item.get("fade_out", 0.0))})
     drag_event = timeline_drag(drag_clips, drag_scale, key="timeline_multitrack_drag")
     if isinstance(drag_event, dict) and drag_event.get("event_id") != st.session_state.get("timeline_last_drag_event"):
         st.session_state["timeline_last_drag_event"] = drag_event.get("event_id")
@@ -747,11 +773,21 @@ if ordered:
                     if str(item.get("clip_id")) == moved_id), 0)
             elif kind == "audio":
                 track_index = int(drag_event.get("index", -1))
-                st.session_state.timeline_audio = adjust_timed_track(st.session_state.timeline_audio,
-                    track_index, mode, drag_event.get("delta", 0.0), total)
-                st.session_state[f"aud_start_{track_index}"] = st.session_state.timeline_audio[track_index]["start"]
-                st.session_state[f"aud_end_{track_index}"] = st.session_state.timeline_audio[track_index]["end"]
-                notice_fa, notice_en = "زمان‌بندی لایه صوتی تغییر کرد.", "Audio track timing updated."
+                if mode in {"fade_in", "fade_out"}:
+                    item = dict(st.session_state.timeline_audio[track_index])
+                    span = max(1.0 / 30.0, float(item.get("end", 0.0) or total) - float(item.get("start", 0.0)))
+                    field = "fade_in" if mode == "fade_in" else "fade_out"
+                    item[field] = round(min(span, max(0.0, float(item.get(field, 0.0)) + float(drag_event.get("delta", 0.0)))) * 30) / 30
+                    st.session_state.timeline_audio[track_index] = item
+                    suffix = "fi" if field == "fade_in" else "fo"
+                    st.session_state[f"aud_{suffix}_{track_index}"] = item[field]
+                    notice_fa, notice_en = "مدت محوشدن صدا با ماوس تنظیم شد.", "Audio fade adjusted with the mouse."
+                else:
+                    st.session_state.timeline_audio = adjust_timed_track(st.session_state.timeline_audio,
+                        track_index, mode, drag_event.get("delta", 0.0), total)
+                    st.session_state[f"aud_start_{track_index}"] = st.session_state.timeline_audio[track_index]["start"]
+                    st.session_state[f"aud_end_{track_index}"] = st.session_state.timeline_audio[track_index]["end"]
+                    notice_fa, notice_en = "زمان‌بندی لایه صوتی تغییر کرد.", "Audio track timing updated."
             elif kind == "visual":
                 track_index = int(drag_event.get("index", -1))
                 st.session_state.timeline_visual = adjust_timed_track(st.session_state.timeline_visual,
