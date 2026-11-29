@@ -183,3 +183,15 @@ def test_dashboard_creation_and_project_selection_widgets_have_stable_keys():
     ):
         assert f'key="{key}"' in source
     assert 'with st.form("new_project", clear_on_submit=False):' in source
+
+
+def test_documentary_editor_widgets_have_stable_keys():
+    source = read("pages/Documentary_Editor.py")
+    for key in (
+        "documentary_footage_mode",
+        "documentary_pexels_api_key",
+        "documentary_narration_volume",
+        "documentary_music_volume",
+        "documentary_render_60s",
+    ):
+        assert f'key="{key}"' in source
