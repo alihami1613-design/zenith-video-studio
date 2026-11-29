@@ -1530,7 +1530,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
             if subtitle_enabled and subtitle_file:
                 from timeline import srt_to_ass_content
                 timeline_duration=float(transition_plan["total_duration"])
-                ass_content=srt_to_ass_content(subtitle_file.getvalue().decode("utf-8-sig"),subtitle_size,subtitle_position,timeline_duration,subtitle_offset)
+                ass_content=srt_to_ass_content(subtitle_file.getvalue().decode("utf-8-sig"),subtitle_size,subtitle_position,timeline_duration,subtitle_offset,output_width,output_height)
                 ass_path=td/"zenith_subtitles.ass"
                 ass_path.write_text(ass_content,encoding="utf-8")
                 ass_escaped=str(ass_path).replace("\\\\","/").replace(":","\\\\:").replace("'","\\\\'")
