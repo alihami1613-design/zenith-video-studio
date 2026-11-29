@@ -8,8 +8,11 @@ from pathlib import Path
 from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
 from streamlit_sortables import sort_items
 from timeline_drag_component import timeline_drag
+from download_utils import DownloadTooLargeError, save_bounded_fileobj
 
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
+
+MAX_TIMELINE_MEDIA_BYTES = 200 * 1024 * 1024
 locale = setup_language()
 apply_theme(direction="rtl" if locale == "fa" else "ltr")
 
@@ -129,42 +132,56 @@ st.subheader(tr("۱ — وارد کردن رسانه", "1 — Import media"))
 videos = st.file_uploader(tr("ویدئوها (V1)", "Videos (V1)"), type=["mp4","mov","mkv","avi","webm"], accept_multiple_files=True, key="tl_v")
 audios = st.file_uploader(tr("فایل‌های صوتی", "Audio files"), type=["mp3","wav","m4a","aac","ogg"], accept_multiple_files=True, key="tl_a")
 if st.button(tr("افزودن رسانه", "Add media")):
-    if (any(f.name not in [x["name"] for x in st.session_state.timeline_video] for f in (videos or []))
-            or any(f.name not in [x["name"] for x in st.session_state.timeline_audio] for f in (audios or []))):
+    existing_video_names = {x["name"] for x in st.session_state.timeline_video}
+    existing_audio_names = {x["name"] for x in st.session_state.timeline_audio}
+    pending_videos = [f for f in (videos or []) if f.name not in existing_video_names]
+    pending_audios = [f for f in (audios or []) if f.name not in existing_audio_names]
+    accepted_videos = [f for f in pending_videos if int(f.size) <= MAX_TIMELINE_MEDIA_BYTES]
+    accepted_audios = [f for f in pending_audios if int(f.size) <= MAX_TIMELINE_MEDIA_BYTES]
+    rejected = [f for f in pending_videos + pending_audios if int(f.size) > MAX_TIMELINE_MEDIA_BYTES]
+    for f in rejected:
+        st.error(tr(
+            f"فایل {f.name} از سقف ۲۰۰ مگابایت بیشتر است و اضافه نشد.",
+            f"{f.name} exceeds the 200 MiB per-file limit and was not added."
+        ))
+    if accepted_videos or accepted_audios:
         checkpoint_timeline()
-    for f in videos or []:
-        if f.name not in [x["name"] for x in st.session_state.timeline_video]:
-            next_start = max(
-                (float(x.get("start", 0.0)) + float(x.get("duration", 5.0))
-                 for x in st.session_state.timeline_video),
-                default=0.0,
-            )
-            import uuid
+    for f in accepted_videos:
+        next_start = max(
+            (float(x.get("start", 0.0)) + float(x.get("duration", 5.0))
+             for x in st.session_state.timeline_video),
+            default=0.0,
+        )
+        import uuid
+        source_duration = None
+        try:
+            import imageio_ffmpeg
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            with tempfile.TemporaryDirectory() as probe_dir:
+                probe_path = Path(probe_dir) / (f"probe{Path(f.name).suffix or '.mp4'}")
+                save_bounded_fileobj(f, probe_path, MAX_TIMELINE_MEDIA_BYTES)
+                probe = subprocess.run([ffmpeg, "-i", str(probe_path)], capture_output=True, text=True, timeout=45)
+                source_duration = parse_ffmpeg_duration(probe.stderr or probe.stdout or "")
+        except DownloadTooLargeError:
+            st.error(tr(f"فایل {f.name} از سقف مجاز بزرگ‌تر است و اضافه نشد.",
+                        f"{f.name} exceeds the allowed size and was not added."))
+            continue
+        except Exception:
             source_duration = None
-            try:
-                import imageio_ffmpeg
-                ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-                with tempfile.TemporaryDirectory() as probe_dir:
-                    probe_path = Path(probe_dir) / (f"probe{Path(f.name).suffix or '.mp4'}")
-                    probe_path.write_bytes(f.getvalue())
-                    probe = subprocess.run([ffmpeg, "-i", str(probe_path)], capture_output=True, text=True, timeout=45)
-                    source_duration = parse_ffmpeg_duration(probe.stderr or probe.stdout or "")
-            except Exception:
-                source_duration = None
-            initial_duration = source_duration or 5.0
-            st.session_state.timeline_video.append({
-                "clip_id": uuid.uuid4().hex, "name": f.name, "size": f.size,
-                "duration": initial_duration, "source_duration": source_duration,
-                "start": next_start, "trim_in": 0.0, "trim_out": initial_duration,
-                "source": f,
-            })
-            if source_duration is None:
-                st.warning(tr(f"مدت واقعی {f.name} شناسایی نشد؛ مقدار موقت ۵ ثانیه ثبت شد. قبل از خروجی، محدوده برش را بررسی کن.",
-                              f"Could not read the duration of {f.name}; a temporary 5-second range was set. Verify the trim before export."))
-    for f in audios or []:
-        if f.name not in [x["name"] for x in st.session_state.timeline_audio]:
-            st.session_state.timeline_audio.append({"name":f.name,"size":f.size,"source":f})
-    st.success(tr("رسانه اضافه شد.", "Media added."))
+        initial_duration = source_duration or 5.0
+        st.session_state.timeline_video.append({
+            "clip_id": uuid.uuid4().hex, "name": f.name, "size": f.size,
+            "duration": initial_duration, "source_duration": source_duration,
+            "start": next_start, "trim_in": 0.0, "trim_out": initial_duration,
+            "source": f,
+        })
+        if source_duration is None:
+            st.warning(tr(f"مدت واقعی {f.name} شناسایی نشد؛ مقدار موقت ۵ ثانیه ثبت شد. قبل از خروجی، محدوده برش را بررسی کن.",
+                          f"Could not read the duration of {f.name}; a temporary 5-second range was set. Verify the trim before export."))
+    for f in accepted_audios:
+        st.session_state.timeline_audio.append({"name":f.name,"size":f.size,"source":f})
+    if accepted_videos or accepted_audios:
+        st.success(tr("رسانه‌های مجاز اضافه شدند.", "Accepted media added."))
 
 # Apply deferred selection before the monitor and quick-clip widgets are created.
 pending_selection = st.session_state.pop("pending_timeline_selection", None)
