@@ -287,6 +287,30 @@ if st.session_state.timeline_video:
             }, height=230)
             st.markdown("**Luma Histogram**")
             st.area_chart({"Luma": scope_data["luma_histogram"]}, height=150)
+            st.markdown("**False Color / Exposure Preview**")
+            threshold_cols = st.columns(2)
+            shadow_limit = threshold_cols[0].slider(
+                tr("آستانه سایه", "Shadow threshold"), 0, 120, 24,
+                key="scope_false_color_shadow"
+            )
+            highlight_limit = threshold_cols[1].slider(
+                tr("آستانه هایلایت", "Highlight threshold"), 135, 255, 235,
+                key="scope_false_color_highlight"
+            )
+            if shadow_limit >= highlight_limit:
+                st.warning(tr("آستانه سایه باید کمتر از آستانه هایلایت باشد.", "Shadow threshold must be lower than highlight threshold."))
+            else:
+                from timeline import build_exposure_false_color_preview
+                false_color_png = build_exposure_false_color_preview(
+                    scope_saved["frame"], int(shadow_limit), int(highlight_limit)
+                )
+                st.image(
+                    false_color_png,
+                    caption=tr("آبی: سایه عمیق · سبز: میانه · زرد: روشن · قرمز/راه‌راه: هایلایت نزدیک به کلیپ",
+                               "Blue: deep shadows · Green: midtones · Yellow: bright · Red/zebra: near-clipped highlights"),
+                    use_container_width=True,
+                )
+
         st.caption(tr("این نمودارها ابزار کمکی‌اند؛ تشخیص نوردهی و رنگ نهایی همچنان به نمایشگر کالیبره و بررسی چشمی نیاز دارد.",
                       "These scopes are assistive; final exposure and color decisions still require a calibrated display and visual review."))
 else:
