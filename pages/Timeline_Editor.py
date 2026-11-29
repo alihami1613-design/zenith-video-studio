@@ -130,6 +130,8 @@ for audio_item in st.session_state.timeline_audio:
     audio_item.setdefault("upload_id", uploaded_file_identity(source) if source is not None else f"legacy:{audio_item.get('name', '')}:{audio_item.get('size', '')}")
 for visual_item in st.session_state.timeline_visual:
     visual_item.setdefault("visual_id", uuid.uuid4().hex)
+    source = visual_item.get("source")
+    visual_item.setdefault("upload_id", uploaded_file_identity(source) if source is not None else f"legacy:{visual_item.get('name', '')}:{visual_item.get('size', '')}")
 
 # Clean up widget state from clips removed in a previous rerun.
 # This runs before any clip-specific widgets are instantiated on this page.
@@ -1257,12 +1259,8 @@ for visual_idx, visual_file in enumerate(overlay_media or []):
             ))
             continue
     visual_total_bytes += visual_size
-    upload_id = str(getattr(visual_file, "file_id", "") or "")
-    previous_visual = next((item for item in st.session_state.timeline_visual if upload_id and item.get("upload_id") == upload_id), {})
-    if not previous_visual and visual_idx < len(st.session_state.timeline_visual):
-        candidate = st.session_state.timeline_visual[visual_idx]
-        if candidate.get("name") == visual_file.name and int(candidate.get("size", -1)) == visual_size:
-            previous_visual = candidate
+    upload_id = uploaded_file_identity(visual_file)
+    previous_visual = next((item for item in st.session_state.timeline_visual if item.get("upload_id") == upload_id), {})
     visual_id = str(previous_visual.get("visual_id") or uuid.uuid4().hex)
     with st.expander(f"V{visual_idx+2} · {visual_file.name}", expanded=(visual_idx==0)):
         track_cols=st.columns(3)
