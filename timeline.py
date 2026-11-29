@@ -1176,9 +1176,9 @@ def build_luma_waveform_preview(image_bytes: bytes, width: int = 640, height: in
     image[:] = (13, 16, 20)
     glow = (normalized * 220).astype(np.uint8)
     active = density > 0
-    image[active, 0] = glow[active] // 5
-    image[active, 1] = np.minimum(255, 70 + glow[active])
-    image[active, 2] = np.minimum(255, 90 + glow[active])
+    image[:, :, 0][active] = glow[active] // 5
+    image[:, :, 1][active] = np.minimum(255, 70 + glow[active])
+    image[:, :, 2][active] = np.minimum(255, 90 + glow[active])
     output = Image.fromarray(image, mode="RGB")
     draw = ImageDraw.Draw(output)
     for level in (0, 64, 128, 192, 255):
