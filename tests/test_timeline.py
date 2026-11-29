@@ -1162,3 +1162,23 @@ def test_audio_bus_stereo_width_filter_rejects_invalid_settings():
             pass
         else:
             raise AssertionError("Invalid audio bus stereo width must be rejected")
+
+
+
+def test_audio_bus_balance_filter_builds_left_center_right():
+    from timeline import build_audio_bus_balance_filter
+    assert build_audio_bus_balance_filter(True, -1.0) == "stereotools=balance=-1.000000"
+    assert build_audio_bus_balance_filter(True, 0.0) == "stereotools=balance=0.000000"
+    assert build_audio_bus_balance_filter(True, 1.0) == "stereotools=balance=1.000000"
+    assert build_audio_bus_balance_filter(False, 0.5) is None
+
+
+def test_audio_bus_balance_filter_rejects_invalid_values():
+    from timeline import build_audio_bus_balance_filter
+    for value in (-1.1, 1.1, float("nan"), float("inf")):
+        try:
+            build_audio_bus_balance_filter(True, value)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid audio bus balance must be rejected")
