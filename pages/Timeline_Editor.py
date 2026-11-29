@@ -511,12 +511,12 @@ if st.session_state.timeline_audio:
                 from timeline import parse_loudnorm_stats
                 stats = parse_loudnorm_stats(measured.stderr)
                 st.session_state["loudnorm_last_result"] = {
-                    "name": selected_audio["name"], **stats
+                    "name": selected_audio["name"], "index": loudnorm_idx, **stats
                 }
         except Exception as exc:
             st.error(tr("اندازه‌گیری صدا ناموفق بود: ", "Loudness analysis failed: ") + str(exc))
     loudnorm_result = st.session_state.get("loudnorm_last_result")
-    if loudnorm_result:
+    if loudnorm_result and loudnorm_result.get("index") == loudnorm_idx:
         st.caption(tr("آخرین اندازه‌گیری: ", "Last measurement: ") + str(loudnorm_result["name"]))
         loud_cols = st.columns(3)
         loud_cols[0].metric("Integrated loudness", f'{loudnorm_result["integrated_lufs"]:.1f} LUFS')
