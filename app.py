@@ -144,17 +144,17 @@ else:
    note=st.text_area(T("notes"),value=obj["notes"].get(key,""),key=f"note_{obj['id']}_{key}",height=150)
    col1,col2=st.columns([1,2])
    with col1:
-    if st.button(T("save"),key=f"save_{key}"):
+    if st.button(T("save"),key=f"save_{obj['id']}_{key}"):
      obj["notes"][key]=note
      if save_project(obj): st.success(T("saved"))
    with col2:
     if not unlocked: st.warning(T("locked"))
     elif obj["approved"].get(key,False):
-     if st.button(T("revoke"),key=f"unapprove_{key}"):
+     if st.button(T("revoke"),key=f"unapprove_{obj['id']}_{key}"):
       # Revoking this approval also invalidates downstream approvals.
       revoke_stage(obj,key)
       if save_project(obj): st.rerun()
-    elif st.button(T("approve"),key=f"approve_{key}"):
+    elif st.button(T("approve"),key=f"approve_{obj['id']}_{key}"):
      try:
       obj["notes"][key]=note;approve_stage(obj,key)
       if save_project(obj): st.rerun()
