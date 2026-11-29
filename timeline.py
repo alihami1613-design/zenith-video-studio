@@ -1317,6 +1317,23 @@ def build_video_color_filter(
     )
 
 
+
+VIDEO_COLOR_PRESETS = {
+    "Neutral": {"brightness": 0.0, "contrast": 1.0, "saturation": 1.0, "gamma": 1.0},
+    "High Contrast": {"brightness": 0.0, "contrast": 1.18, "saturation": 1.0, "gamma": 0.96},
+    "Soft": {"brightness": 0.04, "contrast": 0.90, "saturation": 0.92, "gamma": 1.08},
+    "Vivid": {"brightness": 0.0, "contrast": 1.08, "saturation": 1.35, "gamma": 1.0},
+    "Desaturated": {"brightness": 0.0, "contrast": 1.02, "saturation": 0.55, "gamma": 1.0},
+    "Black & White": {"brightness": 0.0, "contrast": 1.08, "saturation": 0.0, "gamma": 1.0},
+}
+
+
+def get_video_color_preset(name: str) -> dict:
+    """Return a fresh copy of a supported basic video color preset."""
+    if not isinstance(name, str) or name not in VIDEO_COLOR_PRESETS:
+        raise ValueError("Unknown video color preset")
+    return dict(VIDEO_COLOR_PRESETS[name])
+
 def build_clip_video_filter(
     base_filter: str,
     global_adjustment: str | None = None,
