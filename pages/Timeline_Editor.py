@@ -988,8 +988,11 @@ if ordered:
         cached_peaks = st.session_state.timeline_waveform_cache.get(cache_key, [])
         source_peak = max(cached_peaks, default=0.0)
         estimated_peak = min(1.0, source_peak * float(item.get("gain", 0.35)))
-        if item.get("enabled", True) and (not solo_peak_mode or item.get("solo", False)):
-            mix_peak_contributors.append({"peak": source_peak, "gain": float(item.get("gain", 0.35))})
+        mix_peak_contributors.append({
+            "peak": source_peak, "gain": float(item.get("gain", 0.35)),
+            "bus": item.get("bus", "music"), "enabled": item.get("enabled", True),
+            "solo": item.get("solo", False),
+        })
         peak_db = 20 * __import__("math").log10(max(estimated_peak, 1e-6))
         meter_width = round(estimated_peak * 100, 1)
         meter_color = "#d65b50" if estimated_peak >= 0.95 else ("#d5ad53" if estimated_peak >= 0.70 else "#55a783")
@@ -1000,21 +1003,32 @@ if ordered:
             unsafe_allow_html=True,
         )
     if mix_peak_contributors:
-        from timeline import estimate_audio_mix_peak
-        mix_estimate = estimate_audio_mix_peak(mix_peak_contributors)
-        mix_db = mix_estimate["dbfs"]
-        mix_status = mix_estimate["risk"]
-        status_color = {"low": "#55a783", "watch": "#d5ad53", "high": "#d65b50"}[mix_status]
-        status_label = {
+        from timeline import estimate_audio_bus_peaks
+        bus_estimates = estimate_audio_bus_peaks(mix_peak_contributors, bus_settings)
+        bus_risk_colors = {"low": "#55a783", "watch": "#d5ad53", "high": "#d65b50"}
+        bus_risk_names = {
             "low": tr("ریسک پایین", "LOW RISK"),
-            "watch": tr("احتیاط: احتمال پیک بالا", "CAUTION: HIGH PEAK POSSIBLE"),
-            "high": tr("هشدار: احتمال کلیپ‌شدن", "WARNING: CLIPPING POSSIBLE"),
-        }[mix_status]
+            "watch": tr("احتیاط", "CAUTION"),
+            "high": tr("ریسک پیک بالا", "HIGH PEAK RISK"),
+        }
+        st.markdown("#### " + tr("نمایشگر پیک گروه‌های صدا", "Audio Bus Peak Estimates"))
+        bus_titles = {"music": bus_labels["music"], "sfx": bus_labels["sfx"],
+                      "ambience": bus_labels["ambience"], "dialogue": bus_labels["dialogue"]}
+        bus_cols = st.columns(4)
+        for bus_no, bus_name in enumerate(("music", "sfx", "ambience", "dialogue")):
+            estimate = bus_estimates["buses"][bus_name]
+            with bus_cols[bus_no]:
+                color = bus_risk_colors[estimate["risk"]]
+                st.metric(bus_titles[bus_name], f'{estimate["dbfs"]:.1f} dBFS',
+                          delta=f'{estimate["contributors"]} {tr("ترک", "tracks")}')
+                st.caption(bus_risk_names[estimate["risk"]])
+        combined = bus_estimates["combined"]
+        combined_color = bus_risk_colors[combined["risk"]]
         st.markdown(
-            f'<div style="margin:8px 0;padding:10px 12px;background:#17191b;border:1px solid {status_color};border-radius:7px">'
-            f'<b style="color:{status_color}">{status_label}</b>'
-            f'<span style="float:right;color:#ddd">{mix_db:.1f} dBFS · {mix_estimate["contributors"]} {tr("ترک فعال","active tracks")}</span>'
-            f'<div style="color:#999;font-size:11px;margin-top:5px">{tr("برآورد محافظه‌کارانه از جمع پیک ترک‌های فعال؛ اندازه‌گیری واقعی هم‌زمانی موج‌ها نیست.", "Conservative sum of active-track peaks; not a measurement of waveform alignment or the final rendered mix.")}</div></div>',
+            f'<div style="margin:8px 0;padding:10px 12px;background:#17191b;border:1px solid {combined_color};border-radius:7px">'
+            f'<b style="color:{combined_color}">{tr("برآورد مجموع باس‌ها", "COMBINED BUS PEAK ESTIMATE")}</b>'
+            f'<span style="float:right;color:#ddd">{combined["dbfs"]:.1f} dBFS · {combined["contributors"]} {tr("ترک فعال","active tracks")}</span>'
+            f'<div style="color:#999;font-size:11px;margin-top:5px">{tr("برآورد محافظه‌کارانه با درنظرگرفتن Gain، Mute و Solo گروه‌ها و ترک‌ها؛ این نمایشگر زنده نیست و جای اندازه‌گیری خروجی رندرشده را نمی‌گیرد.", "Conservative estimate accounting for bus/track Gain, Mute and Solo. This is not a live meter and does not replace measurement of the rendered output.")}</div></div>',
             unsafe_allow_html=True,
         )
     drag_event = timeline_drag(drag_clips, drag_scale, key="timeline_multitrack_drag")
