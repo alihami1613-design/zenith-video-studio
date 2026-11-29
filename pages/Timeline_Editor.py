@@ -5,7 +5,7 @@ import subprocess
 import json
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history, set_bounded_cache_item, prune_cache_items, prune_track_widget_state, prune_clip_widget_state
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, ffmpeg_has_video_stream, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history, set_bounded_cache_item, prune_cache_items, prune_track_widget_state, prune_clip_widget_state
 from streamlit_sortables import sort_items
 from timeline_drag_component import timeline_drag
 from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_fileobj, should_inline_preview, MAX_INLINE_VIDEO_PREVIEW_BYTES, MAX_INLINE_AUDIO_PREVIEW_BYTES, uploaded_file_identity
@@ -199,7 +199,14 @@ if st.button(tr("افزودن رسانه", "Add media")):
                 probe_path = Path(probe_dir) / f"probe{probe_suffix}"
                 save_bounded_fileobj(f, probe_path, MAX_TIMELINE_MEDIA_BYTES)
                 probe = subprocess.run([ffmpeg, "-i", str(probe_path)], capture_output=True, text=True, timeout=45)
-                source_duration = parse_ffmpeg_duration(probe.stderr or probe.stdout or "")
+                probe_diagnostic = (probe.stderr or "") + "\n" + (probe.stdout or "")
+                if not ffmpeg_has_video_stream(probe_diagnostic):
+                    st.error(tr(
+                        f"فایل {f.name} ترک ویدئویی قابل‌شناسایی ندارد و به تایم‌لاین اضافه نشد.",
+                        f"{f.name} has no detectable video stream and was not added to the timeline."
+                    ))
+                    continue
+                source_duration = parse_ffmpeg_duration(probe_diagnostic)
         except DownloadTooLargeError:
             st.error(tr(f"فایل {f.name} از سقف مجاز بزرگ‌تر است و اضافه نشد.",
                         f"{f.name} exceeds the allowed size and was not added."))
