@@ -4,6 +4,35 @@ from __future__ import annotations
 import math
 
 
+def parse_ffmpeg_duration(stderr: str) -> float | None:
+    """Extract the container duration reported by ffmpeg, or return None."""
+    import re
+
+    match = re.search(r"Duration:\\s*(\\d{2}):(\\d{2}):(\\d{2}(?:\\.\\d+)?)", stderr or "")
+    if not match:
+        return None
+    hours, minutes, seconds = (float(part) for part in match.groups())
+    duration = hours * 3600 + minutes * 60 + seconds
+    return duration if math.isfinite(duration) and duration > 0 else None
+
+
+def validate_trim_range(trim_in: float, trim_out: float, source_duration: float | None = None) -> dict:
+    """Validate source-relative trim points and return a normalized duration."""
+    trim_in, trim_out = float(trim_in), float(trim_out)
+    if not all(math.isfinite(value) for value in (trim_in, trim_out)):
+        raise ValueError("Trim points must be finite numbers.")
+    if trim_in < 0 or trim_out <= trim_in:
+        raise ValueError("Trim out must be greater than trim in, and trim in cannot be negative.")
+    if source_duration is not None:
+        source_duration = float(source_duration)
+        if not math.isfinite(source_duration) or source_duration <= 0:
+            raise ValueError("Source duration must be a finite positive number.")
+        if trim_out > source_duration + 0.001:
+            raise ValueError("Trim out exceeds the source media duration.")
+    return {"trim_in": trim_in, "trim_out": trim_out, "duration": trim_out - trim_in}
+
+
+
 def build_timeline_plan(clips: list[dict]) -> list[dict]:
     """Return clip/gap segments in timeline order; reject overlaps and invalid trims."""
     ordered = sorted(
