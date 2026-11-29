@@ -72,7 +72,7 @@ def save_streaming_response(response, destination, max_bytes, chunk_size=1024 * 
         raise
 
 
-def validate_output_file(path, ffmpeg=None, timeout=300):
+def validate_output_file(path, ffmpeg=None, timeout=900):
     """Reject missing, empty, or undecodable render artifacts before preview/download."""
     output = Path(path)
     if not output.is_file():
