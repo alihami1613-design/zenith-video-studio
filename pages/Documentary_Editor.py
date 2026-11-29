@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import imageio_ffmpeg
-from download_utils import DownloadTooLargeError, save_streaming_response, save_bounded_fileobj, safe_file_suffix, validate_output_file, should_inline_preview, MAX_INLINE_VIDEO_PREVIEW_BYTES
+from download_utils import DownloadTooLargeError, save_streaming_response, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_audio_input, should_inline_preview, MAX_INLINE_VIDEO_PREVIEW_BYTES
 
 
 import requests
@@ -446,12 +446,14 @@ if create:
                 narration_suffix = safe_file_suffix(narration.name, {".mp3", ".wav", ".m4a", ".aac", ".ogg"}, ".mp3")
                 p = work / ("narration" + narration_suffix)
                 save_bounded_fileobj(narration, p, MAX_DOC_MEDIA_BYTES)
+                validate_audio_input(ffmpeg, p)
                 command += ["-i", str(p)]
                 audio_inputs.append("narration")
             if music:
                 music_suffix = safe_file_suffix(music.name, {".mp3", ".wav", ".m4a", ".aac", ".ogg"}, ".mp3")
                 p = work / ("music" + music_suffix)
                 save_bounded_fileobj(music, p, MAX_DOC_MEDIA_BYTES)
+                validate_audio_input(ffmpeg, p)
                 command += ["-stream_loop", "-1", "-i", str(p)]
                 audio_inputs.append("music")
 
