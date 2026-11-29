@@ -836,3 +836,28 @@ def test_build_two_pass_loudnorm_filter_rejects_invalid_targets_and_stats():
             pass
         else:
             raise AssertionError("Invalid loudnorm configuration was accepted")
+
+
+
+def test_build_compressor_filter_converts_db_controls_and_supports_disabled():
+    from timeline import build_compressor_filter
+
+    assert build_compressor_filter(enabled=False) is None
+    result = build_compressor_filter(True, -20, 4, 10, 300, 6, 3)
+    assert result.startswith("acompressor=threshold=0.10000000:ratio=4.0000")
+    assert ":attack=10.000:release=300.000:" in result
+    assert ":makeup=1.99526231:knee=3.0000:" in result
+
+
+def test_build_compressor_filter_rejects_invalid_values():
+    from timeline import build_compressor_filter
+
+    for kwargs in ({"threshold_db": 1}, {"ratio": 0.5}, {"attack_ms": 0},
+                   {"release_ms": 2001}, {"makeup_db": 25}, {"knee": 9},
+                   {"ratio": float("nan")}):
+        try:
+            build_compressor_filter(**kwargs)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Invalid compressor setting was accepted: {kwargs}")
