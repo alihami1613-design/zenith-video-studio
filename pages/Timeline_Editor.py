@@ -333,6 +333,23 @@ with right_panel:
             value=bool(active.get("flip_vertical", False)),
             key=f"clip_flip_v_{active_id}",
         )
+        active["reframe_zoom"] = st.slider(
+            tr("بزرگ‌نمایی", "Zoom"), 1.0, 2.5,
+            float(active.get("reframe_zoom", 1.0)), 0.05,
+            key=f"clip_reframe_zoom_{active_id}"
+        )
+        pan_cols = st.columns(2)
+        active["reframe_pan_x"] = pan_cols[0].slider(
+            tr("جابجایی افقی", "Horizontal pan"), -1.0, 1.0,
+            float(active.get("reframe_pan_x", 0.0)), 0.05,
+            key=f"clip_reframe_pan_x_{active_id}"
+        )
+        active["reframe_pan_y"] = pan_cols[1].slider(
+            tr("جابجایی عمودی", "Vertical pan"), -1.0, 1.0,
+            float(active.get("reframe_pan_y", 0.0)), 0.05,
+            key=f"clip_reframe_pan_y_{active_id}"
+        )
+
 
 
 
@@ -1101,7 +1118,9 @@ if st.button(tr("پیش‌نمایش اصلاح رنگ روی فریم فعلی"
                      if item.get("clip_id") == preview_scope.get("clip_id")),
                     None,
                 )
-                preview_filters = [video_color_filter] if video_color_filter else []
+                preview_filters = [base_video_filter]
+                if video_color_filter:
+                    preview_filters.append(video_color_filter)
                 if preview_clip is not None:
                     from timeline import build_video_transform_filter, build_video_color_filter, build_video_color_balance_filter
                     preview_transform = build_video_transform_filter(
@@ -1111,6 +1130,15 @@ if st.button(tr("پیش‌نمایش اصلاح رنگ روی فریم فعلی"
                     )
                     if preview_transform:
                         preview_filters.insert(0, preview_transform)
+                    from timeline import build_video_reframe_filter
+                    preview_reframe = build_video_reframe_filter(
+                        float(preview_clip.get("reframe_zoom", 1.0)),
+                        float(preview_clip.get("reframe_pan_x", 0.0)),
+                        float(preview_clip.get("reframe_pan_y", 0.0)),
+                    )
+                    if preview_reframe:
+                        base_index = 1 if preview_transform else 0
+                        preview_filters.insert(base_index + 1, preview_reframe)
                     preview_clip_eq = build_video_color_filter(
                         float(preview_clip.get("color_brightness", 0.0)),
                         float(preview_clip.get("color_contrast", 1.0)),
@@ -1191,10 +1219,18 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         bool(c.get("flip_horizontal", False)),
                         bool(c.get("flip_vertical", False)),
                     )
+                    from timeline import build_video_reframe_filter
+                    clip_reframe_filter = build_video_reframe_filter(
+                        float(c.get("reframe_zoom", 1.0)),
+                        float(c.get("reframe_pan_x", 0.0)),
+                        float(c.get("reframe_pan_y", 0.0)),
+                    )
                     clip_base_filter = (
                         clip_transform_filter + "," + base_video_filter
                         if clip_transform_filter else base_video_filter
                     )
+                    if clip_reframe_filter:
+                        clip_base_filter += "," + clip_reframe_filter
                     clip_export_filter = build_clip_video_filter(
                         clip_base_filter, video_color_filter, clip_color_filter
                     )
