@@ -2273,3 +2273,41 @@ def test_three_scene_video_and_audio_crossfades_mux_in_sync_with_ffmpeg(tmp_path
         capture_output=True, timeout=30,
     )
     assert probe.returncode == 0
+
+
+
+def test_audio_bus_space_width_balance_chain_executes_in_ffmpeg(tmp_path):
+    """Run the audio-bus spatial chain on stereo test audio and inspect rendered PCM."""
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import (
+        build_audio_bus_balance_filter,
+        build_audio_bus_space_filter,
+        build_audio_bus_stereo_width_filter,
+    )
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    filters = [
+        build_audio_bus_space_filter(True, delay_ms=75, decay=0.2, wet=0.15),
+        build_audio_bus_stereo_width_filter(True, width=1.15),
+        build_audio_bus_balance_filter(True, balance=-0.1),
+    ]
+    graph = ",".join(item for item in filters if item)
+    output = tmp_path / "audio bus processed stereo.wav"
+    result = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error",
+         "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=2",
+         "-af", "pan=stereo|c0=c0|c1=c0," + graph,
+         "-c:a", "pcm_s16le", "-y", str(output)],
+        capture_output=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 100000
+    pcm = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(output),
+         "-f", "s16le", "-ac", "2", "-ar", "12000", "-"],
+        capture_output=True, timeout=30,
+    )
+    assert pcm.returncode == 0, pcm.stderr.decode("utf-8", "replace")
+    assert len(pcm.stdout) > 40000
