@@ -1785,3 +1785,11 @@ def test_srt_conversion_rejects_bad_time_or_overrun():
         pass
     else:
         raise AssertionError("Subtitle exceeding duration should be rejected")
+
+
+def test_srt_offset_shifts_cues_and_clamps_to_zero():
+    srt = "1\n00:00:01,000 --> 00:00:02,000\nHello"
+    shifted = srt_to_ass_content(srt, duration=5, offset=1.5)
+    assert "Dialogue: 0,0:00:02.50,0:00:03.50" in shifted
+    early = srt_to_ass_content(srt, duration=5, offset=-1.5)
+    assert "Dialogue: 0,0:00:00.00,0:00:00.50" in early
