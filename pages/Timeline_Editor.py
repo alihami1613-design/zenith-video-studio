@@ -763,6 +763,18 @@ if ordered:
                 "gain": float(item.get("gain", 0.35)), "fade_in": float(item.get("fade_in", 0.0)),
                 "fade_out": float(item.get("fade_out", 0.0)),
                  "volume_points": list(item.get("volume_points", []))})
+        cached_peaks = st.session_state.timeline_waveform_cache.get(cache_key, [])
+        source_peak = max(cached_peaks, default=0.0)
+        estimated_peak = min(1.0, source_peak * float(item.get("gain", 0.35)))
+        peak_db = 20 * __import__("math").log10(max(estimated_peak, 1e-6))
+        meter_width = round(estimated_peak * 100, 1)
+        meter_color = "#d65b50" if estimated_peak >= 0.95 else ("#d5ad53" if estimated_peak >= 0.70 else "#55a783")
+        st.markdown(
+            f'<div style="margin:3px 0 9px 116px;padding:5px 8px;background:#17191b;border:1px solid #303236;border-radius:5px">'
+            f'<div style="display:flex;justify-content:space-between;color:#aaa;font:10px sans-serif"><span>PEAK ESTIMATE · {__import__("html").escape(str(item.get("name","Audio")))}</span><b>{peak_db:.1f} dBFS</b></div>'
+            f'<div style="height:7px;background:#292c2f;border-radius:5px;margin-top:5px;overflow:hidden"><div style="height:100%;width:{meter_width}%;background:{meter_color};border-radius:5px"></div></div></div>',
+            unsafe_allow_html=True,
+        )
     drag_event = timeline_drag(drag_clips, drag_scale, key="timeline_multitrack_drag")
     if isinstance(drag_event, dict) and drag_event.get("event_id") != st.session_state.get("timeline_last_drag_event"):
         st.session_state["timeline_last_drag_event"] = drag_event.get("event_id")
