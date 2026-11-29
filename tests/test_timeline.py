@@ -1357,3 +1357,42 @@ def test_video_frame_scopes_rejects_empty_and_invalid_images():
             pass
         else:
             raise AssertionError("Invalid image data must be rejected")
+
+
+
+def test_exposure_false_color_preview_maps_shadows_midtones_and_zebra_highlights():
+    import io
+    import numpy as np
+    from PIL import Image
+    from timeline import build_exposure_false_color_preview
+
+    pixels = np.zeros((2, 8, 3), dtype=np.uint8)
+    pixels[:, 0] = (0, 0, 0)
+    pixels[:, 1] = (128, 128, 128)
+    pixels[:, 2:] = (255, 255, 255)
+    buffer = io.BytesIO()
+    Image.fromarray(pixels, "RGB").save(buffer, format="PNG")
+
+    result = build_exposure_false_color_preview(buffer.getvalue(), 24, 235)
+    with Image.open(io.BytesIO(result)) as preview:
+        rgb = np.asarray(preview.convert("RGB"))
+    assert tuple(rgb[0, 0]) == (35, 95, 235)
+    assert tuple(rgb[0, 1]) == (40, 190, 130)
+    assert tuple(rgb[0, 2]) == (255, 255, 255)
+    assert tuple(rgb[0, 6]) == (235, 65, 55)
+
+
+def test_exposure_false_color_preview_rejects_invalid_thresholds_and_images():
+    from timeline import build_exposure_false_color_preview
+
+    for payload, shadow, highlight in (
+        (b"", 24, 235), (b"bad image", 24, 235),
+        (b"x", 235, 24), (b"x", -1, 235), (b"x", 24, 256),
+        (b"x", 24.5, 235),
+    ):
+        try:
+            build_exposure_false_color_preview(payload, shadow, highlight)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid false-color inputs must be rejected")
