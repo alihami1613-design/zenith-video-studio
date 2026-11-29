@@ -1650,3 +1650,16 @@ def test_video_transform_filter_rotation_and_flips():
             build_video_transform_filter(rotation)
     with pytest.raises(ValueError):
         build_video_transform_filter(0, 1, False)
+
+
+def test_video_reframe_filter_zoom_and_pan():
+    import pytest
+    from timeline import build_video_reframe_filter
+
+    assert build_video_reframe_filter() is None
+    crop = build_video_reframe_filter(1.5, 0.5, -0.5)
+    assert crop.startswith("scale=trunc(iw*1.50000/2)*2:trunc(ih*1.50000/2)*2,crop=1280:720:")
+    assert "0.5+0.50000*0.5" in crop
+    for args in ((0.9, 0, 0), (2.6, 0, 0), (1.2, 1.1, 0), (1.2, 0, -1.1), (1.2, 0, 0, 0, 720)):
+        with pytest.raises(ValueError):
+            build_video_reframe_filter(*args)
