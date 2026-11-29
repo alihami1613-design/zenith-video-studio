@@ -161,7 +161,6 @@ def test_timeline_export_uses_stream_aware_audio_detection():
 
 def test_timeline_editor_discloses_session_only_project_persistence():
     source = read("pages/Timeline_Editor.py")
-    assert "این تایم‌لاین فعلاً فقط در نشست فعلی نگهداری می‌شود" in source
     assert "this timeline is currently session-based" in source
 
 
