@@ -2043,3 +2043,21 @@ def test_voice_ducking_and_deesser_execute_in_ffmpeg(tmp_path):
     )
     assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
     assert output.exists() and output.stat().st_size > 10000
+
+def test_ffmpeg_rendered_stereo_pcm_is_analyzed_for_phase_risk():
+    import subprocess
+    import imageio_ffmpeg
+    from timeline import analyze_stereo_phase_pcm
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    result = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+         "aevalsrc=0.1*sin(2*PI*440*t)|-0.1*sin(2*PI*440*t):s=12000:d=0.5",
+         "-ac", "2", "-ar", "12000", "-f", "s16le", "-"],
+        capture_output=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    analysis = analyze_stereo_phase_pcm(result.stdout, 12000)
+    assert analysis["correlation"] < -0.999
+    assert analysis["mono_loss_db"] < -100
+    assert analysis["risk"] == "high"
