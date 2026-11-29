@@ -1,7 +1,7 @@
 name: ZENITH Studio checks
 on:
   push:
-    branches: [main, zenith-studio-upgrade-2026]
+    branches: [main, zenith-studio-upgrade-2026, ai-timeline-assistant-foundation]
   pull_request:
     branches: [main]
 permissions:
