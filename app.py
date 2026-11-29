@@ -3,6 +3,8 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from project_storage import load_projects as load_project_files, save_project as save_project_file, project_path as get_project_path
+
 import streamlit as st
 from workflow import approve_stage, revoke_stage, stage_is_unlocked, completion_count
 
@@ -60,17 +62,9 @@ def T(key): return LANGS[st.session_state.ui_lang][key]
 def slugify(s):
  s=re.sub(r"[^\w\-]+","-",s.strip(),flags=re.UNICODE).strip("-")
  return s[:48] or "project"
-def project_path(pid): return DATA_DIR/f"{pid}.json"
-def load_projects():
- items=[]
- for p in sorted(DATA_DIR.glob("*.json"),key=lambda x:x.stat().st_mtime,reverse=True):
-  try: items.append(json.loads(p.read_text(encoding="utf-8")))
-  except (OSError,json.JSONDecodeError): pass
- return items
-def save_project(obj):
- tmp=project_path(obj["id"]).with_suffix(".tmp")
- tmp.write_text(json.dumps(obj,ensure_ascii=False,indent=2),encoding="utf-8")
- tmp.replace(project_path(obj["id"]))
+def project_path(pid): return get_project_path(DATA_DIR, pid)
+def load_projects(): return load_project_files(DATA_DIR)
+def save_project(obj): return save_project_file(DATA_DIR, obj)
 STAGES=[("idea","Idea"),("research","Research"),("script","Script"),("storyboard","Storyboard"),("assets","Assets"),("edit","Edit"),("export","Export")]
 
 rtl=st.session_state.ui_lang=="fa"
