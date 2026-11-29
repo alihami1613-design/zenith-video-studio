@@ -846,6 +846,7 @@ st.session_state.timeline_visual = [dict(item) for item in visual_tracks]
 if [{k:v for k,v in x.items() if k != "source"} for x in st.session_state.timeline_visual] != [{k:v for k,v in x.items() if k != "source"} for x in visual_state_before["visual"]]:
     record_timeline_snapshot(visual_state_before)
 st.caption(tr("چند لوگو، تصویر یا ویدئو را هم‌زمان در لایه‌های جدا اضافه کن؛ هر لایه تنظیمات مستقل دارد و می‌توانی آن‌ها را در بازه‌های زمانی متفاوت نمایش بدهی. فایل‌های اصلی تغییر نمی‌کنند.", "Add multiple logos, images or videos on separate layers. Every layer has independent settings and can appear during its own time range. Original files remain unchanged."))
+analyze_rendered_mix = st.checkbox(tr("پس از رندر، تحلیل صدای میکس نهایی را اجرا کن", "Analyze the final rendered audio mix after export"), value=True, key="analyze_rendered_mix_after_export")
 if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئوی ترکیبی", "Render combined video")):
     try:
         import imageio_ffmpeg
@@ -1141,6 +1142,60 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 final=protected
             data=final.read_bytes(); status.success(tr("رندر آماده شد.", "Render complete."))
             st.video(data); st.download_button(tr("دانلود ویدئوی نهایی", "Download final video"),data=data,file_name="ZENITH_combined.mp4",mime="video/mp4")
+            if analyze_rendered_mix:
+                try:
+                    status.write(tr("در حال تحلیل صدای خروجی نهایی (حداکثر پنج دقیقه اول)...", "Analyzing final rendered audio (up to the first five minutes)..."))
+                    phase_decode = subprocess.run(
+                        [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(final),
+                         "-t", "300", "-vn", "-ac", "2", "-ar", "12000",
+                         "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1"],
+                        capture_output=True, timeout=180,
+                    )
+                    if phase_decode.returncode or not phase_decode.stdout:
+                        detail = (phase_decode.stderr or b"No audio stream was found in the rendered output.").decode("utf-8", errors="replace")[-900:]
+                        raise RuntimeError(detail)
+                    from timeline import analyze_stereo_phase_pcm, analyze_stereo_phase_history_pcm, parse_loudnorm_stats
+                    final_phase = analyze_stereo_phase_pcm(phase_decode.stdout, 12000)
+                    final_history = analyze_stereo_phase_history_pcm(phase_decode.stdout, 12000, 1.0)
+                    loudness_run = subprocess.run(
+                        [ffmpeg, "-hide_banner", "-i", str(final), "-t", "300", "-vn",
+                         "-af", "loudnorm=I=-14:TP=-1.0:LRA=11:print_format=json",
+                         "-f", "null", "-"],
+                        capture_output=True, text=True, timeout=180,
+                    )
+                    if loudness_run.returncode:
+                        raise RuntimeError((loudness_run.stderr or "Final mix loudness measurement failed.")[-900:])
+                    final_loudness = parse_loudnorm_stats(loudness_run.stderr)
+                    st.session_state["rendered_mix_analysis"] = {
+                        "phase": final_phase, "history": final_history,
+                        "loudness": final_loudness, "duration": final_phase["duration_seconds"],
+                    }
+                    st.markdown("#### " + tr("گزارش صوتی میکس نهایی", "Final Render Audio Report"))
+                    st.caption(tr("این نتایج از فایل ویدئویی رندرشده و پس از اعمال پردازش‌ها، باس‌ها و محدودکننده گرفته شده‌اند.", "These measurements come from the rendered video after its track processing, buses and output limiter."))
+                    report_cols = st.columns(4)
+                    corr = final_phase["correlation"]
+                    report_cols[0].metric(tr("همبستگی استریو", "Stereo correlation"), "N/A" if corr is None else f"{corr:+.2f}")
+                    report_cols[1].metric("Integrated loudness", f'{final_loudness["integrated_lufs"]:.1f} LUFS')
+                    report_cols[2].metric("True Peak", f'{final_loudness["true_peak_dbtp"]:.1f} dBTP')
+                    report_cols[3].metric(tr("افت در مونو", "Mono fold-down loss"), f'{final_phase["mono_loss_db"]:.1f} dB')
+                    if final_phase["risk"] == "high":
+                        st.error(tr("هشدار فاز: در میکس نهایی احتمال حذف یا افت شدید صدا هنگام تبدیل به مونو وجود دارد.", "Phase warning: the final mix may suffer strong cancellation or severe level loss when folded down to mono."))
+                    elif final_phase["risk"] == "watch":
+                        st.warning(tr("احتیاط فاز: بخشی از میکس نهایی نیازمند بررسی شنیداری است.", "Phase caution: part of the final mix should be checked by listening."))
+                    elif final_phase["risk"] == "silent":
+                        st.info(tr("صدای خروجی در بازه بررسی‌شده تقریباً بی‌صداست.", "The rendered audio is nearly silent in the analyzed section."))
+                    else:
+                        st.success(tr("بررسی فاز میکس نهایی: ریسک پایین.", "Final mix phase check: low risk."))
+                    import pandas as pd
+                    history_frame = pd.DataFrame([
+                        {"Time (s)": round(item["mid_seconds"], 2), "L/R correlation": item["correlation"]}
+                        for item in final_history
+                    ]).set_index("Time (s)")
+                    st.line_chart(history_frame, y="L/R correlation", y_min=-1.0, y_max=1.0)
+                    st.caption(tr("تحلیل فقط پنج دقیقه اول فایل رندرشده را پوشش می‌دهد. برای فایل‌های طولانی‌تر، این گزارش نماینده کل مدت ویدئو نیست.", "Analysis covers only the first five minutes of the rendered file. For longer videos, this report does not represent the entire duration."))
+                    status.success(tr("گزارش صوتی میکس نهایی آماده شد.", "Final mix audio report is ready."))
+                except Exception as analysis_error:
+                    st.warning(tr("ویدئو با موفقیت رندر شد، اما تحلیل صوتی کامل نشد: ", "The video rendered successfully, but audio analysis did not complete: ") + str(analysis_error))
     except Exception as e: st.error(f"خطا در رندر: {e}")
 elif st.session_state.timeline_video and len(st.session_state.timeline_video)<2:
     st.info(tr("برای رندر ترکیبی، حداقل دو کلیپ وارد کنید.", "Add at least two clips to render a combined video."))
