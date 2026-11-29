@@ -87,7 +87,7 @@ def test_audio_track_validation_accepts_independent_timing_and_fades():
     ], 12)
     assert result == [{
         "gain": 0.6, "start": 3, "end": 9, "fade_in": 1,
-        "fade_out": 2, "index": 2
+        "fade_out": 2, "pan": 0.0, "index": 2
     }]
 
 
