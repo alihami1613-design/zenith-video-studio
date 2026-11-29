@@ -1075,3 +1075,50 @@ def test_audio_bus_settings_reject_invalid_gain_or_bus():
         pass
     else:
         raise AssertionError("Unknown bus must be rejected")
+
+
+
+def test_audio_bus_peak_estimates_respect_bus_gain_mute_and_solo():
+    from timeline import estimate_audio_bus_peaks
+    tracks = [
+        {"bus": "music", "peak": 0.5, "gain": 1.0, "enabled": True},
+        {"bus": "sfx", "peak": 0.4, "gain": 1.0, "enabled": True},
+        {"bus": "ambience", "peak": 0.8, "gain": 1.0, "enabled": True},
+    ]
+    settings = {
+        "music": {"gain": 1.5, "enabled": True},
+        "sfx": {"gain": 1.0, "enabled": True, "solo": True},
+        "ambience": {"gain": 1.0, "enabled": False},
+    }
+    result = estimate_audio_bus_peaks(tracks, settings)
+    assert result["buses"]["music"]["contributors"] == 0
+    assert result["buses"]["sfx"]["linear_peak"] == 0.4
+    assert result["buses"]["ambience"]["contributors"] == 0
+    assert result["combined"]["contributors"] == 1
+
+
+def test_audio_bus_peak_estimates_respect_track_solo_and_track_bus_gain():
+    from timeline import estimate_audio_bus_peaks
+    tracks = [
+        {"bus": "music", "peak": 0.5, "gain": 0.5, "solo": True},
+        {"bus": "sfx", "peak": 0.8, "gain": 1.0, "solo": False},
+    ]
+    result = estimate_audio_bus_peaks(tracks, {"music": {"gain": 2.0}})
+    assert result["combined"]["linear_peak"] == 0.5
+    assert result["buses"]["music"]["contributors"] == 1
+    assert result["buses"]["sfx"]["contributors"] == 0
+
+
+def test_audio_bus_peak_estimator_rejects_invalid_values():
+    from timeline import estimate_audio_bus_peaks
+    for tracks, settings in (
+        ([{"bus": "music", "peak": float("nan")}], {}),
+        ([{"bus": "unknown", "peak": 0.5}], {}),
+        ([{"bus": "music", "peak": 0.5}], {"music": {"gain": 2.1}}),
+    ):
+        try:
+            estimate_audio_bus_peaks(tracks, settings)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid bus peak inputs must be rejected")
