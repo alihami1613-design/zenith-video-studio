@@ -2537,7 +2537,7 @@ def test_portrait_and_square_visual_overlays_render_at_canvas_relative_width(tmp
         )
         assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
         probe = subprocess.run(
-            [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(output),
+            [ffmpeg, "-hide_banner", "-loglevel", "info", "-i", str(output),
              "-f", "null", "-"],
             capture_output=True, text=True, timeout=30,
         )
