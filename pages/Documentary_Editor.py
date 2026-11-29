@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import imageio_ffmpeg
-from download_utils import DownloadTooLargeError, save_streaming_response
+from download_utils import DownloadTooLargeError, save_streaming_response, save_bounded_fileobj, safe_file_suffix, validate_output_file
 
 
 import requests
@@ -22,6 +22,9 @@ locale = setup_language()
 apply_theme(direction="rtl" if locale == "fa" else "ltr")
 st.title("🎬 ZENITH DOCUMENTARY EDITOR")
 st.caption(tr("ZENITH BEYOND | استودیوی تولید مستند", "ZENITH BEYOND | Documentary Production Studio"))
+
+MAX_DOC_MEDIA_BYTES = 200 * 1024 * 1024
+MAX_DOC_TOTAL_UPLOAD_BYTES = 800 * 1024 * 1024
 
 st.markdown("""
 <style>
@@ -307,6 +310,16 @@ if create:
         st.error(tr("برای ساخت مستند، بین ۱ تا ۱۲ کلیپ واقعی انتخاب کن.", "Select between 1 and 12 real clips for the documentary."))
         st.stop()
 
+    uploaded_assets = list(videos or []) + [asset for asset in (narration, music) if asset is not None]
+    oversized = [asset.name for asset in uploaded_assets if asset.size > MAX_DOC_MEDIA_BYTES]
+    total_upload_bytes = sum(asset.size for asset in uploaded_assets)
+    if oversized:
+        st.error(tr("هر فایل ورودی باید حداکثر ۲۰۰ مگابایت باشد: ", "Each input file must be 200 MiB or smaller: ") + ", ".join(oversized))
+        st.stop()
+    if total_upload_bytes > MAX_DOC_TOTAL_UPLOAD_BYTES:
+        st.error(tr("حجم کل فایل‌های انتخاب‌شده نباید از ۸۰۰ مگابایت بیشتر شود.", "Combined uploaded media must not exceed 800 MiB."))
+        st.stop()
+
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     progress = st.progress(0)
     status = st.empty()
@@ -380,8 +393,9 @@ if create:
                 segment_duration = (60.0 + (len(videos) - 1) * 0.25) / len(videos)
                 for i, uploaded in enumerate(videos):
                     status.write(f"آماده‌سازی فوتیج واقعی {i + 1} از {len(videos)}")
-                    input_path = work / f"uploaded_{i:02d}_{Path(uploaded.name).name}"
-                    input_path.write_bytes(uploaded.getbuffer())
+                    video_suffix = safe_file_suffix(uploaded.name, {".mp4", ".mov", ".mkv", ".avi", ".webm"}, ".mp4")
+                    input_path = work / f"uploaded_{i:02d}{video_suffix}"
+                    save_bounded_fileobj(uploaded, input_path, MAX_DOC_MEDIA_BYTES)
                     clip_path = work / f"scene_{i:02d}.mp4"
                     subprocess.run(
                         [ffmpeg, "-y", "-stream_loop", "-1", "-i", str(input_path),
@@ -421,13 +435,15 @@ if create:
             command = [ffmpeg, "-y", "-i", str(silent_video)]
             audio_inputs = []
             if narration:
-                p = work / ("narration." + narration.name.rsplit(".", 1)[-1])
-                p.write_bytes(narration.getbuffer())
+                narration_suffix = safe_file_suffix(narration.name, {".mp3", ".wav", ".m4a", ".aac", ".ogg"}, ".mp3")
+                p = work / ("narration" + narration_suffix)
+                save_bounded_fileobj(narration, p, MAX_DOC_MEDIA_BYTES)
                 command += ["-i", str(p)]
                 audio_inputs.append("narration")
             if music:
-                p = work / ("music." + music.name.rsplit(".", 1)[-1])
-                p.write_bytes(music.getbuffer())
+                music_suffix = safe_file_suffix(music.name, {".mp3", ".wav", ".m4a", ".aac", ".ogg"}, ".mp3")
+                p = work / ("music" + music_suffix)
+                save_bounded_fileobj(music, p, MAX_DOC_MEDIA_BYTES)
                 command += ["-stream_loop", "-1", "-i", str(p)]
                 audio_inputs.append("music")
 
@@ -454,16 +470,18 @@ if create:
             ]
             status.write("در حال رندر خروجی نهایی Full HD...")
             subprocess.run(command, check=True, capture_output=True, text=True, timeout=1200)
+            validate_output_file(final_video)
             progress.progress(100)
             status.success(tr("ویدئوی ۶۰ ثانیه‌ای آماده شد.", "Your 60-second video is ready."))
             st.video(str(final_video))
-            st.download_button(
-                tr("⬇️ دریافت ویدئوی نهایی", "⬇️ Download final video"),
-                data=final_video.read_bytes(),
-                file_name="ZENITH_HUMAN_AND_AI_VERTICAL_60S.mp4",
-                mime="video/mp4",
-                use_container_width=True,
-            )
+            with final_video.open("rb") as download_file:
+                st.download_button(
+                    tr("⬇️ دریافت ویدئوی نهایی", "⬇️ Download final video"),
+                    data=download_file,
+                    file_name="ZENITH_HUMAN_AND_AI_VERTICAL_60S.mp4",
+                    mime="video/mp4",
+                    use_container_width=True,
+                )
             st.caption(tr("فوتیج‌های واقعی از Pexels یا کلیپ‌های واردشده استفاده شده‌اند؛ هیچ تصویر کارتونی تولید نشده است.", "Real footage from Pexels or your uploaded clips was used. No cartoon images were generated."))
 
     except subprocess.TimeoutExpired:
