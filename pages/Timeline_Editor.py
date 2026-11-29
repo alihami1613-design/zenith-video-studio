@@ -2194,6 +2194,40 @@ if ordered:
     st.caption(tr("نمایش بصری زمان‌بندی لایه‌های ویدئو، تصویر و صدا؛ تنظیمات هر ترک در پنل‌های بالاتر قابل تغییر است.", "Visual overview of video, image and audio track timing. Each track can be adjusted in the panels above."))
 else:
     st.info(tr("ویدئو اضافه کنید تا تایم‌لاین نمایش داده شود.", "Add videos to display the timeline."))
+# AI assistant foundation — prepares context, but does not call a model or incur API costs.
+st.divider()
+st.subheader(tr("🤖 دستیار هوشمند تدوین — نسخه آماده‌سازی", "🤖 AI Editing Assistant — preparation build"))
+st.caption(tr("این نسخه درخواست تدوین و خلاصه رسانه‌ها را آماده می‌کند؛ هنوز به مدل هوش مصنوعی متصل نیست و هیچ هزینه API ندارد.",
+              "This build prepares an editing brief and media summary. It is not connected to an AI model and makes no API calls."))
+ai_brief = st.text_area(
+    tr("چه تدوینی می‌خواهید؟", "What edit would you like?"),
+    placeholder=tr("مثلاً: یک ویدئوی ۳۰ ثانیه‌ای تبلیغاتی با شروع سریع و موسیقی ملایم پیشنهاد بده.",
+                   "Example: Suggest a 30-second promo with a quick opening and gentle music."),
+    key="tl_ai_brief",
+    height=110,
+)
+if st.button(tr("آماده‌سازی درخواست تدوین", "Prepare editing brief"), key="tl_ai_prepare"):
+    ai_context = {
+        "request": ai_brief.strip(),
+        "video_clips": [{"name": str(c.get("name", "Clip")), "duration": round(float(c.get("duration", 0) or 0), 3),
+                         "trim_in": round(float(c.get("trim_in", 0) or 0), 3),
+                         "trim_out": round(float(c.get("trim_out", 0) or 0), 3),
+                         "start": round(float(c.get("start", 0) or 0), 3)}
+                        for c in st.session_state.timeline_video],
+        "audio_tracks": [{"name": str(a.get("name", "Audio")), "start": round(float(a.get("start", 0) or 0), 3),
+                          "end": round(float(a.get("end", 0) or 0), 3)}
+                         for a in st.session_state.timeline_audio],
+        "visual_tracks": [{"name": str(v.get("name", "Visual")), "start": round(float(v.get("start", 0) or 0), 3),
+                           "end": round(float(v.get("end", 0) or 0), 3)}
+                          for v in st.session_state.timeline_visual],
+    }
+    st.session_state["tl_ai_prepared_context"] = ai_context
+if st.session_state.get("tl_ai_prepared_context"):
+    st.markdown("**" + tr("خلاصه آماده‌شده برای دستیار:", "Prepared assistant context:") + "**")
+    st.json(st.session_state["tl_ai_prepared_context"])
+    st.info(tr("مرحله بعد: اتصال انتخابی به مدل AI، با کلید API و تأیید پیش از فعال‌سازی.",
+                "Next: optional model connection, requiring an API key and approval before activation."))
+
 st.caption(tr("امکانات موجود: افزودن چند ویدئو و صدا، میکس هم‌زمان چند لایه صوتی با زمان‌بندی و Fade مستقل، پیش‌نمایش، برش، جابه‌جایی کلیپ، نمای گرافیکی و خروجی MP4. فاصله‌های خالی به‌صورت سیاه رندر می‌شوند و هم‌پوشانی کلیپ‌ها پیش از رندر اعتبارسنجی می‌شود. چند لایه مستقل تصویر/ویدئو با تنظیم اندازه، جایگاه، شفافیت و زمان نمایش و انتقال Crossfade در دسترس است؛ امکانات بیشتر در توسعه بعدی اضافه می‌شوند.", "Available: multiple video/audio imports, simultaneous multitrack audio mixing with independent timing, volume and fades, preview, trimming, clip reordering, visual timeline and MP4 export. Gaps render as black video and overlaps are validated before rendering. Multiple independent image/video layers with size, position, opacity and timing controls, plus crossfade transitions, are available. More advanced tools are planned for later development."))
 
 
