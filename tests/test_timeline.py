@@ -1901,3 +1901,31 @@ def test_xfade_transition_executes_with_ffmpeg(tmp_path):
     )
     assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
     assert output.exists() and output.stat().st_size > 0
+
+
+
+def test_animated_title_overlay_executes_with_ffmpeg(tmp_path):
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from PIL import Image
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    title_png = tmp_path / "title card.png"
+    Image.new("RGBA", (160, 60), (255, 255, 255, 220)).save(title_png)
+    output = tmp_path / "title overlay integration.mp4"
+    graph = (
+        "[1:v]format=rgba,setpts=PTS-STARTPTS,"
+        "fade=t=in:st=0:d=0.3:alpha=1[tit];"
+        "[0:v][tit]overlay=x='if(lt(t,0.3),320*(1-min(max(t/0.3,0),1)),0)':"
+        "y=90:enable='between(t,0,1)':eof_action=repeat[v]"
+    )
+    result = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+         "-i", "color=c=black:s=320x240:d=1.2:r=30", "-loop", "1", "-i", str(title_png),
+         "-filter_complex", graph, "-map", "[v]", "-t", "1.2", "-c:v", "libx264",
+         "-pix_fmt", "yuv420p", "-y", str(output)],
+        capture_output=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 0
