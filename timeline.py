@@ -61,6 +61,37 @@ def adjust_clip_edit(clip: dict, field: str, frame_delta: int, fps: float = 30.0
     updated.update({"trim_in": trim_in, "trim_out": trim_out, "start": start, "duration": trim_out - trim_in})
     return updated
 
+
+def trim_timeline_clip(clips: list[dict], clip_id: str, edge: str, delta: float, fps: float = 30.0) -> list[dict]:
+    """Trim one clip edge by a frame-snapped delta without mutating source clips."""
+    delta, fps = float(delta), float(fps)
+    if not math.isfinite(delta) or not math.isfinite(fps) or fps <= 0:
+        raise ValueError("Trim delta and frame rate must be finite; frame rate must be positive.")
+    if edge not in {"left", "right"}:
+        raise ValueError("Trim edge must be left or right.")
+    matches = [i for i, item in enumerate(clips) if str(item.get("clip_id", "")) == str(clip_id)]
+    if len(matches) != 1:
+        raise ValueError("The selected clip ID is missing or ambiguous.")
+    updated = [dict(item) for item in clips]
+    item = updated[matches[0]]
+    trim_in, trim_out = float(item.get("trim_in", 0.0)), float(item.get("trim_out", item.get("duration", 0.0)))
+    start = float(item.get("start", 0.0))
+    step = round(delta * fps) / fps
+    if edge == "left":
+        step = min(max(step, -trim_in), trim_out - trim_in - 1.0 / fps)
+        item["trim_in"] = round((trim_in + step) * fps) / fps
+        item["start"] = round((start + step) * fps) / fps
+    else:
+        upper = item.get("source_duration")
+        upper = float(upper) if upper is not None else trim_out
+        step = min(max(step, trim_in + 1.0 / fps - trim_out), upper - trim_out)
+        item["trim_out"] = round((trim_out + step) * fps) / fps
+    item["duration"] = item["trim_out"] - item["trim_in"]
+    if item["duration"] < 1.0 / fps - 1e-9:
+        raise ValueError("A clip must retain at least one frame.")
+    build_timeline_plan(updated)
+    return updated
+
 def build_timeline_plan(clips: list[dict]) -> list[dict]:
     """Return clip/gap segments in timeline order; reject overlaps and invalid trims."""
     ordered = sorted(
