@@ -177,4 +177,5 @@ def split_clip_at_playhead(clip: dict, playhead: float) -> tuple[dict, dict]:
     right.update({"trim_in": source_split, "start": playhead, "duration": end - playhead, "segment_label": "B"})
     import uuid
     right["id"] = uuid.uuid4().hex
+    right["clip_id"] = right["id"]
     return left, right
