@@ -569,6 +569,18 @@ for bus_no, bus_name in enumerate(("music", "sfx", "ambience", "dialogue")):
         bus_solo = st.checkbox("Solo", value=st.session_state.get(f"audio_bus_{bus_name}_solo", False), key=f"audio_bus_{bus_name}_solo")
         bus_gain = st.slider(tr("Gain گروه", "Bus Gain"), 0.0, 2.0, float(st.session_state.get(f"audio_bus_{bus_name}_gain", 1.0)), 0.05, key=f"audio_bus_{bus_name}_gain")
         bus_settings[bus_name] = {"enabled": bus_enabled, "solo": bus_solo, "gain": bus_gain}
+    with st.expander(tr(f"پردازش مستقل: {bus_labels[bus_name]}", f"Independent processing: {bus_labels[bus_name]}"), expanded=False):
+        bus_comp = st.checkbox(tr("کمپرسور گروه", "Bus compressor"), value=False, key=f"audio_bus_{bus_name}_comp")
+        bus_comp_cols = st.columns(2)
+        bus_threshold = bus_comp_cols[0].slider(tr("آستانه (dB)", "Threshold (dB)"), -60.0, 0.0, -18.0, 1.0, key=f"audio_bus_{bus_name}_threshold", disabled=not bus_comp)
+        bus_ratio = bus_comp_cols[1].slider(tr("نسبت", "Ratio"), 1.0, 20.0, 3.0, 0.5, key=f"audio_bus_{bus_name}_ratio", disabled=not bus_comp)
+        bus_eq = st.checkbox(tr("اکولایزر سه‌باند گروه", "Three-band bus EQ"), value=False, key=f"audio_bus_{bus_name}_eq")
+        bus_eq_cols = st.columns(3)
+        bus_low = bus_eq_cols[0].slider(tr("Low dB", "Low dB"), -18.0, 18.0, 0.0, 0.5, key=f"audio_bus_{bus_name}_low", disabled=not bus_eq)
+        bus_mid = bus_eq_cols[1].slider(tr("Mid dB", "Mid dB"), -18.0, 18.0, 0.0, 0.5, key=f"audio_bus_{bus_name}_mid", disabled=not bus_eq)
+        bus_high = bus_eq_cols[2].slider(tr("High dB", "High dB"), -18.0, 18.0, 0.0, 0.5, key=f"audio_bus_{bus_name}_high", disabled=not bus_eq)
+        bus_settings[bus_name].update({"compressor_enabled": bus_comp, "compressor_threshold": bus_threshold,
+            "compressor_ratio": bus_ratio, "eq_enabled": bus_eq, "eq_low": bus_low, "eq_mid": bus_mid, "eq_high": bus_high})
 
 audio_tracks=[]
 for audio_idx, audio_item in enumerate(st.session_state.timeline_audio):
@@ -860,7 +872,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     chain=(f"[{input_no}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,"
                            f"pan=stereo|c0={left_gain:.6f}*c0|c1={right_gain:.6f}*c1,"
                            f"asetpts=PTS-STARTPTS,atrim=duration={track_duration:.3f},"
-                           f"volume='{track['gain'] * track['bus_gain']:.6f}*({track['volume_expression']})':eval=frame,")
+                           f"volume='{track['gain']:.6f}*({track['volume_expression']})':eval=frame,")
                     if fade_parts:
                         chain += ",".join(fade_parts)+","
                     chain += f"adelay={int(round(track['start']*1000))}:all=1,apad,atrim=duration={timeline_duration:.3f}[{label}]"
@@ -880,11 +892,42 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         if track_duck_filter:
                             filter_parts.append(f"[{source_label}][{sidechain_label}]{track_duck_filter}[{ducked_label}]")
                             mix_labels[track_no+1]=ducked_label
-                mix_inputs="".join(f"[{label}]" for label in mix_labels)
                 from timeline import build_compressor_filter, build_limiter_filter
                 compressor_filter=build_compressor_filter(compressor_enabled,compressor_threshold,compressor_ratio,compressor_attack,compressor_release,compressor_makeup,compressor_knee)
                 limiter_filter=build_limiter_filter(limiter_enabled,limiter_ceiling)
-                mix_filter=f"{mix_inputs}amix=inputs={len(mix_labels)}:duration=longest:dropout_transition=0:normalize=0"
+                bus_track_labels = {name: [] for name in ("music", "sfx", "ambience", "dialogue")}
+                for track_no, track in enumerate(validated_tracks):
+                    bus_track_labels[str(track.get("bus", "music"))].append(mix_labels[track_no + 1])
+                final_mix_labels = [mix_labels[0]]
+                for bus_name, labels in bus_track_labels.items():
+                    if not labels:
+                        continue
+                    bus_mix_label = f"bus_{bus_name}_sum"
+                    bus_output_label = f"bus_{bus_name}_processed"
+                    bus_inputs = "".join(f"[{label}]" for label in labels)
+                    bus_chain = f"{bus_inputs}amix=inputs={len(labels)}:duration=longest:dropout_transition=0:normalize=0"
+                    bus_cfg = bus_settings.get(bus_name, {})
+                    bus_gain_value = float(bus_cfg.get("gain", 1.0))
+                    bus_chain += f",volume={bus_gain_value:.6f}"
+                    bus_comp_filter = build_compressor_filter(
+                        bool(bus_cfg.get("compressor_enabled", False)),
+                        float(bus_cfg.get("compressor_threshold", -18.0)),
+                        float(bus_cfg.get("compressor_ratio", 3.0)),
+                    )
+                    bus_eq_filter = build_parametric_eq_filter(
+                        bool(bus_cfg.get("eq_enabled", False)),
+                        120.0, float(bus_cfg.get("eq_low", 0.0)), 1.0,
+                        1000.0, float(bus_cfg.get("eq_mid", 0.0)), 1.0,
+                        8000.0, float(bus_cfg.get("eq_high", 0.0)), 1.0,
+                    )
+                    if bus_comp_filter:
+                        bus_chain += "," + bus_comp_filter
+                    if bus_eq_filter:
+                        bus_chain += "," + bus_eq_filter
+                    filter_parts.append(bus_chain + f"[{bus_output_label}]")
+                    final_mix_labels.append(bus_output_label)
+                mix_inputs = "".join(f"[{label}]" for label in final_mix_labels)
+                mix_filter=f"{mix_inputs}amix=inputs={len(final_mix_labels)}:duration=longest:dropout_transition=0:normalize=0"
                 if compressor_filter:
                     mix_filter += "," + compressor_filter
                 if limiter_filter:
