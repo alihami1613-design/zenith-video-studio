@@ -195,3 +195,14 @@ def test_documentary_editor_widgets_have_stable_keys():
         "documentary_render_60s",
     ):
         assert f'key="{key}"' in source
+
+
+def test_advertising_editor_controls_have_stable_keys():
+    source = read("pages/Advertising_Studio.py")
+    for key in (
+        "ad_duration", "ad_orientation", "ad_color_style", "ad_export_quality",
+        "ad_edit_preset", "ad_transition", "ad_vfx_strength", "ad_motion_graphics",
+        "ad_mg_title", "ad_mg_subtitle", "ad_mg_cta", "ad_mg_style", "ad_fx_mode",
+        "ad_glow_amount", "ad_grain_amount", "ad_use_flash", "ad_music_level", "ad_voice_level",
+    ):
+        assert f'key="{key}"' in source
