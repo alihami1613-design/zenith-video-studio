@@ -1188,6 +1188,49 @@ def build_luma_waveform_preview(image_bytes: bytes, width: int = 640, height: in
     output.save(buffer, format="PNG")
     return buffer.getvalue()
 
+def build_vectorscope_preview(image_bytes: bytes, size: int = 320) -> bytes:
+    """Render a compact Cb/Cr chroma vectorscope from one encoded RGB frame."""
+    import io
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    if not isinstance(size, int) or not 128 <= size <= 1024:
+        raise ValueError("Vectorscope size must be an integer from 128 to 1024")
+    if not isinstance(image_bytes, (bytes, bytearray)) or not image_bytes:
+        raise ValueError("A non-empty encoded image is required")
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as source:
+            rgb = np.asarray(source.convert("RGB"), dtype=np.float32)
+    except Exception as exc:
+        raise ValueError("Could not decode the video frame image") from exc
+
+    red, green, blue = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+    cb = 128.0 - 0.168736 * red - 0.331264 * green + 0.5 * blue
+    cr = 128.0 + 0.5 * red - 0.418688 * green - 0.081312 * blue
+    x = np.clip(((cb - 128.0) / 128.0 * (size * 0.43) + size / 2).astype(np.int32), 0, size - 1)
+    y = np.clip(((128.0 - cr) / 128.0 * (size * 0.43) + size / 2).astype(np.int32), 0, size - 1)
+    density = np.zeros((size, size), dtype=np.float32)
+    np.add.at(density, (y.ravel(), x.ravel()), 1.0)
+    peak = float(density.max())
+    normalized = np.log1p(density) / np.log1p(peak) if peak > 0 else density
+    pixels = np.zeros((size, size, 3), dtype=np.uint8)
+    pixels[:] = (12, 15, 19)
+    active = density > 0
+    intensity = (normalized * 230).astype(np.uint8)
+    pixels[active, 0] = intensity[active] // 2
+    pixels[active, 1] = np.minimum(255, 55 + intensity[active])
+    pixels[active, 2] = np.minimum(255, 35 + intensity[active] // 3)
+    output = Image.fromarray(pixels, mode="RGB")
+    draw = ImageDraw.Draw(output)
+    center = size / 2
+    radius = size * 0.43
+    draw.ellipse((center-radius, center-radius, center+radius, center+radius), outline=(65, 72, 78), width=1)
+    draw.line((center, center-radius, center, center+radius), fill=(55, 62, 68), width=1)
+    draw.line((center-radius, center, center+radius, center), fill=(55, 62, 68), width=1)
+    buffer = io.BytesIO()
+    output.save(buffer, format="PNG")
+    return buffer.getvalue()
+
 def analyze_video_frame_scopes(image_bytes: bytes) -> dict:
     """Return RGB/luma histograms and clipping statistics for one decoded frame."""
     import io
