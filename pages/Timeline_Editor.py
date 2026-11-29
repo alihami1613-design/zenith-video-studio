@@ -5,7 +5,7 @@ import subprocess
 import json
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history, set_bounded_cache_item, prune_cache_items
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history, set_bounded_cache_item, prune_cache_items, prune_track_widget_state
 from streamlit_sortables import sort_items
 from timeline_drag_component import timeline_drag
 from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_fileobj, should_inline_preview, MAX_INLINE_VIDEO_PREVIEW_BYTES, MAX_INLINE_AUDIO_PREVIEW_BYTES
@@ -2132,3 +2132,12 @@ if ordered:
 else:
     st.info(tr("ویدئو اضافه کنید تا تایم‌لاین نمایش داده شود.", "Add videos to display the timeline."))
 st.caption(tr("امکانات موجود: افزودن چند ویدئو و صدا، میکس هم‌زمان چند لایه صوتی با زمان‌بندی و Fade مستقل، پیش‌نمایش، برش، جابه‌جایی کلیپ، نمای گرافیکی و خروجی MP4. فاصله‌های خالی به‌صورت سیاه رندر می‌شوند و هم‌پوشانی کلیپ‌ها پیش از رندر اعتبارسنجی می‌شود. چند لایه مستقل تصویر/ویدئو با تنظیم اندازه، جایگاه، شفافیت و زمان نمایش و انتقال Crossfade در دسترس است؛ امکانات بیشتر در توسعه بعدی اضافه می‌شوند.", "Available: multiple video/audio imports, simultaneous multitrack audio mixing with independent timing, volume and fades, preview, trimming, clip reordering, visual timeline and MP4 export. Gaps render as black video and overlaps are validated before rendering. Multiple independent image/video layers with size, position, opacity and timing controls, plus crossfade transitions, are available. More advanced tools are planned for later development."))
+
+
+# Release per-track widget state after an audio or visual asset is removed.
+# Keep this at the end of the page so active widgets have already been rendered.
+prune_track_widget_state(
+    st.session_state,
+    [item["asset_id"] for item in st.session_state.timeline_audio],
+    [item["visual_id"] for item in st.session_state.timeline_visual],
+)
