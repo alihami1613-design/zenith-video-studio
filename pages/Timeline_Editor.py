@@ -4,7 +4,7 @@ from studio_i18n import setup_language, tr
 import subprocess
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters
 
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
 locale = setup_language()
@@ -379,13 +379,9 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     x,y=overlay_xy[visual["position"]]
                     is_video=Path(visual["name"]).suffix.lower() in {".mp4",".mov",".mkv",".webm"}
                     visual_input=(["-stream_loop","-1","-i",str(visual_path)] if is_video else ["-loop","1","-framerate","30","-i",str(visual_path)])
-                    alpha_filters=[]
-                    if visual_fade > 0:
-                        alpha_filters += [
-                            f"fade=t=in:st={visual_start:.3f}:d={visual_fade:.3f}:alpha=1",
-                            f"fade=t=out:st={max(visual_start,visual_end-visual_fade):.3f}:d={visual_fade:.3f}:alpha=1",
-                        ]
-                    visual_chain=(f"[1:v]setpts=PTS-STARTPTS+{visual_start:.6f}/TB,scale={visual_width}:-1,format=rgba,"
+                    timing_filters=build_visual_timing_filters(visual_start,visual_end,visual_fade)
+                    alpha_filters=timing_filters["alpha_filters"]
+                    visual_chain=(f"[1:v]{timing_filters['setpts']},scale={visual_width}:-1,format=rgba,"
                                   + (",".join(alpha_filters)+"," if alpha_filters else "")
                                   + f"colorchannelmixer=aa={int(visual['opacity'])/100:.3f}[ov];"
                                   + f"[0:v][ov]overlay=x={x}:y={y}:eof_action=repeat:shortest=0:"
