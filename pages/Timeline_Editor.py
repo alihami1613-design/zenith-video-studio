@@ -2,6 +2,7 @@ import streamlit as st
 from studio_theme import apply_theme
 from studio_i18n import setup_language, tr
 import subprocess
+import json
 import tempfile
 from pathlib import Path
 from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
@@ -482,6 +483,51 @@ if any(track.get("solo") for track in audio_tracks):
     audio_tracks = [track for track in audio_tracks if track.get("solo")]
 if [{k:v for k,v in x.items() if k != "source"} for x in st.session_state.timeline_audio] != [{k:v for k,v in x.items() if k != "source"} for x in audio_state_before["audio"]]:
     record_timeline_snapshot(audio_state_before)
+
+st.subheader(tr("تحلیل حرفه‌ای بلندی صدا (LUFS)", "Professional loudness analysis (LUFS)"))
+if st.session_state.timeline_audio:
+    loudnorm_idx = st.selectbox(
+        tr("فایل صوتی برای اندازه‌گیری", "Audio file to measure"),
+        range(len(st.session_state.timeline_audio)),
+        format_func=lambda n: st.session_state.timeline_audio[n]["name"],
+        key="loudnorm_source_select",
+    )
+    if st.button(tr("اندازه‌گیری LUFS و True Peak", "Measure LUFS and True Peak"), key="run_loudnorm_analysis"):
+        try:
+            import imageio_ffmpeg
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            selected_audio = st.session_state.timeline_audio[loudnorm_idx]
+            with tempfile.TemporaryDirectory() as loudnorm_td:
+                source_path = Path(loudnorm_td) / ("source" + (Path(selected_audio["name"]).suffix or ".audio"))
+                source_path.write_bytes(selected_audio["source"].getvalue())
+                command = [
+                    ffmpeg, "-hide_banner", "-nostats", "-i", str(source_path),
+                    "-af", "loudnorm=I=-14:TP=-1.0:LRA=11:print_format=json",
+                    "-f", "null", "-",
+                ]
+                measured = subprocess.run(command, capture_output=True, text=True, timeout=300)
+                if measured.returncode:
+                    raise RuntimeError((measured.stderr or "FFmpeg loudness analysis failed")[-1200:])
+                from timeline import parse_loudnorm_stats
+                stats = parse_loudnorm_stats(measured.stderr)
+                st.session_state["loudnorm_last_result"] = {
+                    "name": selected_audio["name"], **stats
+                }
+        except Exception as exc:
+            st.error(tr("اندازه‌گیری صدا ناموفق بود: ", "Loudness analysis failed: ") + str(exc))
+    loudnorm_result = st.session_state.get("loudnorm_last_result")
+    if loudnorm_result:
+        st.caption(tr("آخرین اندازه‌گیری: ", "Last measurement: ") + str(loudnorm_result["name"]))
+        loud_cols = st.columns(3)
+        loud_cols[0].metric("Integrated loudness", f'{loudnorm_result["integrated_lufs"]:.1f} LUFS')
+        loud_cols[1].metric("True peak", f'{loudnorm_result["true_peak_dbtp"]:.1f} dBTP')
+        loud_cols[2].metric("Loudness range", f'{loudnorm_result["loudness_range_lu"]:.1f} LU')
+        st.caption(tr(
+            "این اندازه‌گیری مربوط به فایل صوتی انتخاب‌شده به‌تنهایی است، نه میکس نهایی همه ترک‌ها. هنوز هیچ نرمال‌سازی یا تغییری روی فایل اعمال نشده است. هدف مرجع این تحلیل: ‎-14 LUFS و ‎-1 dBTP.",
+            "This measures the selected audio file alone, not the combined timeline mix. No normalization or source modification is applied. Analysis reference target: -14 LUFS and -1 dBTP."
+        ))
+else:
+    st.info(tr("برای تحلیل LUFS ابتدا یک فایل صوتی وارد کنید.", "Import an audio file to run LUFS analysis."))
 
 st.subheader(tr("۶ — ترکیب کلیپ‌ها", "6 — Combine clips"))
 st.caption(tr("خروجی 720p و 30fps است. فاصله‌های خالی به‌صورت تصویر سیاه و سکوت وارد خروجی می‌شوند؛ هم‌پوشانی کلیپ‌ها برای جلوگیری از خروجی اشتباه متوقف می‌شود.", "Output is 720p at 30 fps. Empty gaps render as black video with silence. Overlapping clips are blocked to prevent an incorrect export."))
