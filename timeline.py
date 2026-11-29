@@ -8,7 +8,7 @@ def parse_ffmpeg_duration(stderr: str) -> float | None:
     """Extract the container duration reported by ffmpeg, or return None."""
     import re
 
-    match = re.search(r"Duration:\\s*(\\d{2}):(\\d{2}):(\\d{2}(?:\\.\\d+)?)", stderr or "")
+    match = re.search(r"Duration:\s*(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)", stderr or "")
     if not match:
         return None
     hours, minutes, seconds = (float(part) for part in match.groups())
