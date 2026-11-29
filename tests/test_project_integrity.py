@@ -160,3 +160,12 @@ def test_timeline_import_deduplicates_by_upload_identity_not_filename():
     assert "uploaded_file_identity(f) not in existing_audio_uploads" in source
     assert '"clip_id": uuid.uuid4().hex, "upload_id": uploaded_file_identity(f)' in source
     assert '"asset_id": uuid.uuid4().hex, "upload_id": uploaded_file_identity(f)' in source
+
+
+
+def test_timeline_visual_layers_match_previous_settings_by_upload_identity():
+    source = read("pages/Timeline_Editor.py")
+    assert 'visual_item.setdefault("upload_id", uploaded_file_identity(source)' in source
+    assert 'upload_id = uploaded_file_identity(visual_file)' in source
+    assert 'item.get("upload_id") == upload_id' in source
+    assert 'candidate.get("name") == visual_file.name' not in source
