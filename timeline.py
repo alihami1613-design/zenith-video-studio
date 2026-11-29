@@ -1679,7 +1679,7 @@ def srt_to_ass_content(srt_text: str, font_size: int = 36, position: str = "bott
         if end<=0: continue
         start=max(0.0,start)
         if duration is not None and end>float(duration)+0.01: raise ValueError("Subtitle cue exceeds timeline.")
-        text="\\N".join(lines[2:]).replace("{","\\{").replace("}","\\}")
+        text="\\N".join(lines[2:]).replace("\\","\\\\").replace("{","\\{").replace("}","\\}")
         cues.append((start,end,text))
     if not cues: raise ValueError("No valid subtitle cues found.")
     align={"bottom":2,"center":5,"top":8}[position]
