@@ -924,3 +924,32 @@ def test_parametric_eq_rejects_invalid_frequency_gain_and_q():
             pass
         else:
             raise AssertionError(f"Invalid parametric EQ setting was accepted: {kwargs}")
+
+
+
+def test_voice_cleanup_filter_builds_highpass_and_optional_denoising():
+    from timeline import build_voice_cleanup_filter
+
+    assert build_voice_cleanup_filter(enabled=False) is None
+    assert build_voice_cleanup_filter(True, 90, 0) == "highpass=f=90.00:p=2"
+    assert build_voice_cleanup_filter(True, 80, 12) == (
+        "highpass=f=80.00:p=2,afftdn=nr=12.00:nf=-50:tn=1"
+    )
+
+
+def test_voice_cleanup_filter_rejects_invalid_settings():
+    from timeline import build_voice_cleanup_filter
+
+    invalid = (
+        {"rumble_cutoff_hz": 39}, {"rumble_cutoff_hz": 181},
+        {"rumble_cutoff_hz": float("nan")},
+        {"noise_reduction_db": -0.1}, {"noise_reduction_db": 30.1},
+        {"noise_reduction_db": float("inf")},
+    )
+    for kwargs in invalid:
+        try:
+            build_voice_cleanup_filter(**kwargs)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Invalid voice cleanup setting was accepted: {kwargs}")
