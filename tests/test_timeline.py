@@ -3140,6 +3140,40 @@ def test_prune_clip_widget_state_removes_only_deleted_clip_keys():
     }
 
 
+def test_prune_clip_widget_state_handles_all_compact_clip_controls():
+    from timeline import prune_clip_widget_state
+
+    removed_id = "d" * 32
+    active_id = "e" * 32
+    state = {
+        f"up{removed_id}": True,
+        f"down{removed_id}": True,
+        f"split{removed_id}": True,
+        f"vstart{removed_id}": 1.0,
+        f"nudge_start_1_{removed_id}": True,
+        f"ripple_delete{removed_id}": True,
+        f"duplicate_{removed_id}": True,
+        f"snap_start_{removed_id}": True,
+        f"clip_rotation_{removed_id}": 90,
+        f"up{active_id}": True,
+        f"clip_rotation_{active_id}": 0,
+        f"upload_{removed_id}": "preserve",
+        "upload_music_asset": "preserve",
+        "update_status": "preserve",
+    }
+
+    removed = prune_clip_widget_state(state, {active_id})
+
+    assert removed == 9
+    assert state == {
+        f"up{active_id}": True,
+        f"clip_rotation_{active_id}": 0,
+        f"upload_{removed_id}": "preserve",
+        "upload_music_asset": "preserve",
+        "update_status": "preserve",
+    }
+
+
 def test_prune_clip_widget_state_handles_empty_timeline():
     from timeline import prune_clip_widget_state
 
