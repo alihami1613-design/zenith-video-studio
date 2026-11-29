@@ -97,6 +97,26 @@ def probe_media_duration(ffmpeg, path, timeout=90):
     return duration
 
 
+def validate_audio_input(ffmpeg, path, timeout=60):
+    """Reject uploaded audio files that do not expose a readable audio stream."""
+    import re
+
+    result = subprocess.run(
+        [str(ffmpeg), "-hide_banner", "-i", str(path)],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+    diagnostic = (result.stderr or "") + "\n" + (result.stdout or "")
+    has_audio = any(
+        "Stream #" in line and re.search(r"\\bAudio:", line, re.IGNORECASE)
+        for line in diagnostic.splitlines()
+    )
+    if not has_audio:
+        raise ValueError(f"Uploaded file has no detectable audio stream: {Path(path).name}")
+    return True
+
+
 def validate_output_file(path, ffmpeg=None, timeout=900):
     """Reject missing, empty, or undecodable render artifacts before preview/download."""
     output = Path(path)
