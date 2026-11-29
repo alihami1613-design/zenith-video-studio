@@ -2380,3 +2380,40 @@ def test_encoded_and_decoded_stereo_mix_retains_phase_risk_analysis(tmp_path):
     assert analysis["sample_frames"] > 8000
     assert analysis["risk"] == "high"
     assert analysis["correlation"] < -0.9
+
+
+
+def test_final_audio_mix_loudness_and_true_peak_are_measured_after_encoding(tmp_path):
+    """Measure integrated loudness and true peak from decoded AAC in a rendered MP4."""
+    import json
+    import re
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    output = tmp_path / "final mix loudness.mp4"
+    source = "sine=frequency=997:sample_rate=48000:duration=3"
+    rendered = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+         "color=c=black:s=320x240:r=25:d=3",
+         "-f", "lavfi", "-i", source,
+         "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+         "-c:a", "aac", "-b:a", "192k", "-y", str(output)],
+        capture_output=True, timeout=60,
+    )
+    assert rendered.returncode == 0, rendered.stderr.decode("utf-8", "replace")
+    measured = subprocess.run(
+        [ffmpeg, "-hide_banner", "-nostats", "-i", str(output),
+         "-map", "0:a:0", "-af", "loudnorm=I=-14:TP=-1:LRA=11:print_format=json",
+         "-f", "null", "-"],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert measured.returncode == 0, measured.stderr
+    matches = re.findall(r"\{\s*\"input_i\".*?\}", measured.stderr, flags=re.DOTALL)
+    assert matches, measured.stderr
+    stats = json.loads(matches[-1])
+    integrated = float(stats["input_i"])
+    true_peak = float(stats["input_tp"])
+    assert -40.0 < integrated < -5.0
+    assert -20.0 < true_peak < 0.0
