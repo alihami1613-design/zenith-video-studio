@@ -155,6 +155,23 @@ def validate_visual_tracks(tracks: list[dict], timeline_duration: float) -> list
 
 
 
+
+def build_visual_timing_filters(start: float, end: float, fade: float) -> dict:
+    """Build timeline-aligned PTS and alpha fades for a visual overlay."""
+    start, end, fade = float(start), float(end), float(fade)
+    if not all(math.isfinite(value) for value in (start, end, fade)):
+        raise ValueError("Visual timing values must be finite numbers.")
+    if start < 0 or end <= start or fade < 0:
+        raise ValueError("Visual timing range and fade must be non-negative and ordered.")
+    fade = min(fade, (end - start) / 2)
+    filters = []
+    if fade > 0:
+        filters = [
+            f"fade=t=in:st={start:.3f}:d={fade:.3f}:alpha=1",
+            f"fade=t=out:st={max(start, end - fade):.3f}:d={fade:.3f}:alpha=1",
+        ]
+    return {"setpts": f"PTS-STARTPTS+{start:.6f}/TB", "alpha_filters": filters}
+
 def split_clip_at_playhead(clip: dict, playhead: float) -> tuple[dict, dict]:
     """Split one timeline clip at an absolute playhead time without changing its source."""
     start = float(clip.get("start", 0.0))
