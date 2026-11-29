@@ -154,3 +154,14 @@ def should_inline_preview(file_size, max_bytes):
     except (TypeError, ValueError, OverflowError):
         return False
     return 0 <= size <= limit and limit > 0
+
+
+def uploaded_file_identity(upload):
+    """Return a stable identity for one Streamlit upload, not merely its filename."""
+    file_id = getattr(upload, "file_id", None)
+    if file_id:
+        return "upload:" + str(file_id)
+    name = str(getattr(upload, "name", "") or "")
+    size = getattr(upload, "size", None)
+    modified = getattr(upload, "last_modified", None)
+    return f"metadata:{name}:{size}:{modified}"
