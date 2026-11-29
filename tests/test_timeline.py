@@ -2113,3 +2113,31 @@ def test_all_supported_scene_transitions_execute_in_ffmpeg():
             f"Transition {transition} failed: "
             + result.stderr.decode("utf-8", "replace")
         )
+
+def test_three_scene_sequential_crossfades_render_with_ffmpeg(tmp_path):
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import build_transition_plan, build_xfade_transition_filter
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    plan = build_transition_plan([1.5, 1.5, 1.5], 0.2)
+    assert plan["offsets"] == [1.3, 2.6]
+    assert plan["total_duration"] == pytest.approx(4.1)
+
+    graph = (
+        f"[0:v][1:v]{build_xfade_transition_filter('fade', plan['duration'], plan['offsets'][0])}[v1];"
+        f"[v1][2:v]{build_xfade_transition_filter('wipeleft', plan['duration'], plan['offsets'][1])}[v]"
+    )
+    output = tmp_path / "three scene crossfades.mp4"
+    result = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error",
+         "-f", "lavfi", "-i", "color=c=red:s=160x120:r=25:d=1.5",
+         "-f", "lavfi", "-i", "color=c=green:s=160x120:r=25:d=1.5",
+         "-f", "lavfi", "-i", "color=c=blue:s=160x120:r=25:d=1.5",
+         "-filter_complex", graph, "-map", "[v]", "-t", "4.1",
+         "-pix_fmt", "yuv420p", "-c:v", "libx264", "-y", str(output)],
+        capture_output=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 0
