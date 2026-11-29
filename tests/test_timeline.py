@@ -1429,3 +1429,34 @@ def test_luma_waveform_preview_rejects_invalid_input():
             pass
         else:
             raise AssertionError("Invalid waveform inputs must be rejected")
+
+def test_vectorscope_preview_renders_requested_dimensions():
+    import io
+    import numpy as np
+    from PIL import Image
+    from timeline import build_vectorscope_preview
+
+    pixels = np.zeros((12, 12, 3), dtype=np.uint8)
+    pixels[:4] = (255, 0, 0)
+    pixels[4:8] = (0, 255, 0)
+    pixels[8:] = (0, 0, 255)
+    buffer = io.BytesIO()
+    Image.fromarray(pixels, "RGB").save(buffer, format="PNG")
+
+    result = build_vectorscope_preview(buffer.getvalue(), 256)
+    with Image.open(io.BytesIO(result)) as scope:
+        assert scope.size == (256, 256)
+        data = np.asarray(scope.convert("RGB"))
+    assert np.count_nonzero(data[:, :, 1] > 55) > 0
+
+
+def test_vectorscope_preview_rejects_invalid_input():
+    from timeline import build_vectorscope_preview
+
+    for payload, size in ((b"", 320), (b"bad image", 320), (b"x", 64), (b"x", 1025), (b"x", 320.5)):
+        try:
+            build_vectorscope_preview(payload, size)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid vectorscope inputs must be rejected")
