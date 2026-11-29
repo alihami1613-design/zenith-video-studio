@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 import imageio_ffmpeg
+from download_utils import DownloadTooLargeError, save_streaming_response, save_bounded_fileobj, safe_file_suffix, validate_output_file
 import streamlit as st
 from studio_theme import apply_theme
 from studio_i18n import setup_language, tr
@@ -23,6 +24,9 @@ html, body, [class*="css"] { direction: ${DIRECTION}; text-align: ${ALIGN}; }
 st.title("🎬 ADVERTISING STUDIO")
 st.caption(tr("استودیوی ساخت تیزر تبلیغاتی | Luxury • Cinematic • High Energy", "Commercial video studio | Luxury • Cinematic • High Energy"))
 st.info(tr("این بخش مستقل است؛ فایل‌ها و پروژه‌های LUNAVERA و ZENITH را تغییر نمی‌دهد.", "This workspace is independent and does not modify LUNAVERA or ZENITH projects."))
+
+MAX_AD_MEDIA_BYTES = 200 * 1024 * 1024
+MAX_AD_TOTAL_BYTES = 800 * 1024 * 1024
 
 
 st.markdown("### " + tr("۱. ویدئوهای تبلیغاتی", "1. Advertising videos"))
@@ -203,6 +207,15 @@ if st.button(tr("✨ ساخت تیزر تبلیغاتی", "✨ Render advertisin
     if assets_count > 12:
         st.error("برای پایداری رندر، مجموع عکس‌ها و کلیپ‌ها حداکثر ۱۲ فایل باشد.")
         st.stop()
+    uploaded_assets = list(videos or []) + list(photos or []) + [asset for asset in (music, narration) if asset is not None]
+    oversized = [asset.name for asset in uploaded_assets if asset.size > MAX_AD_MEDIA_BYTES]
+    total_upload_bytes = sum(asset.size for asset in uploaded_assets)
+    if oversized:
+        st.error(tr("هر فایل ورودی باید حداکثر ۲۰۰ مگابایت باشد: ", "Each input file must be 200 MiB or smaller: ") + ", ".join(oversized))
+        st.stop()
+    if total_upload_bytes > MAX_AD_TOTAL_BYTES:
+        st.error(tr("حجم کل فایل‌های انتخاب‌شده نباید از ۸۰۰ مگابایت بیشتر شود.", "Combined uploaded media must not exceed 800 MiB."))
+        st.stop()
 
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     progress = st.progress(0)
@@ -214,8 +227,9 @@ if st.button(tr("✨ ساخت تیزر تبلیغاتی", "✨ Render advertisin
             music_path = work / "default_or_uploaded_music.ogg"
             music_ready = False
             if music:
-                music_path = work / ("uploaded_music" + (Path(music.name).suffix or ".mp3"))
-                music_path.write_bytes(music.getbuffer())
+                music_suffix = safe_file_suffix(music.name, {".mp3", ".wav", ".m4a", ".aac", ".ogg"}, ".mp3")
+                music_path = work / ("uploaded_music" + music_suffix)
+                save_bounded_fileobj(music, music_path, MAX_AD_MEDIA_BYTES)
                 music_ready = True
             else:
                 status.write("تلاش برای دریافت موسیقی پیش‌فرض ...")
@@ -223,16 +237,22 @@ if st.button(tr("✨ ساخت تیزر تبلیغاتی", "✨ Render advertisin
                 # instead of failing the entire advertisement.
                 audio_url = "https://upload.wikimedia.org/wikipedia/commons/5/5f/Soft_Corporate_by_MusicLFiles.ogg"
                 try:
-                    audio_response = requests.get(
+                    with requests.get(
                         audio_url,
                         headers={"User-Agent": "ZENITH-Advertising-Studio/1.0 (video editor)"},
-                        timeout=45,
-                    )
-                    audio_response.raise_for_status()
-                    content_type = audio_response.headers.get("Content-Type", "").lower()
-                    if len(audio_response.content) < 100000 or not (content_type.startswith("audio/") or "application/ogg" in content_type):
+                        stream=True,
+                        timeout=(30, 120),
+                    ) as audio_response:
+                        audio_response.raise_for_status()
+                        content_type = audio_response.headers.get("Content-Type", "").lower()
+                        if not (content_type.startswith("audio/") or "application/ogg" in content_type):
+                            raise RuntimeError("فایل موسیقی پیش‌فرض معتبر دریافت نشد.")
+                        downloaded_audio_bytes = save_streaming_response(
+                            audio_response, music_path, 100 * 1024 * 1024
+                        )
+                    if downloaded_audio_bytes < 100000:
+                        music_path.unlink(missing_ok=True)
                         raise RuntimeError("فایل موسیقی پیش‌فرض معتبر دریافت نشد.")
-                    music_path.write_bytes(audio_response.content)
                     music_ready = True
                 except (requests.RequestException, RuntimeError) as audio_error:
                     st.warning("موسیقی پیش‌فرض در دسترس نیست (احتمالاً محدودیت موقت سرور). رندر ادامه پیدا می‌کند؛ برای داشتن صدا، فایل موسیقی خودت را بارگذاری کن. جزئیات: " + str(audio_error)[:240])
@@ -259,10 +279,12 @@ if st.button(tr("✨ ساخت تیزر تبلیغاتی", "✨ Render advertisin
             for i, (uploaded, asset_type) in enumerate(assets):
                 kind_label = "عکس" if asset_type == "photo" else "کلیپ"
                 status.write(f"بررسی و آماده‌سازی {kind_label} {i+1} از {len(assets)} ...")
-                suffix = Path(uploaded.name).suffix.lower() or (".jpg" if asset_type == "photo" else ".mp4")
+                allowed_suffixes = {".jpg", ".jpeg", ".png", ".webp"} if asset_type == "photo" else {".mp4", ".mov", ".mkv", ".avi", ".webm"}
+                default_suffix = ".jpg" if asset_type == "photo" else ".mp4"
+                suffix = safe_file_suffix(uploaded.name, allowed_suffixes, default_suffix)
                 src = work / f"input_{i}{suffix}"
                 dst = work / f"clip_{i:02d}.mp4"
-                src.write_bytes(uploaded.getbuffer())
+                save_bounded_fileobj(uploaded, src, MAX_AD_MEDIA_BYTES)
 
                 vf = f"scale={output_w}:{output_h}:force_original_aspect_ratio=increase,crop={output_w}:{output_h},setsar=1,fps=24,eq=contrast=1.06:saturation=1.10:brightness=0.005"
                 strength = vfx_strength / 100.0
@@ -374,8 +396,9 @@ if st.button(tr("✨ ساخت تیزر تبلیغاتی", "✨ Render advertisin
             final = work / "ADVERTISING_SHOWREEL.mp4"
             cmd = [ffmpeg, "-y", "-i", str(joined)]
             if narration:
-                vp = work / ("voice" + (Path(narration.name).suffix or ".mp3"))
-                vp.write_bytes(narration.getbuffer())
+                voice_suffix = safe_file_suffix(narration.name, {".mp3", ".wav", ".m4a", ".aac", ".ogg"}, ".mp3")
+                vp = work / ("voice" + voice_suffix)
+                save_bounded_fileobj(narration, vp, MAX_AD_MEDIA_BYTES)
                 cmd += ["-i", str(vp)]
             music_input_index = None
             if music_ready:
@@ -478,13 +501,14 @@ if st.button(tr("✨ ساخت تیزر تبلیغاتی", "✨ Render advertisin
 
             status.write("رندر نهایی تیزر در حال انجام است ...")
             run_ffmpeg(cmd, timeout=1200)
-            data = final.read_bytes()
+            output_size = validate_output_file(final)
             progress.progress(100)
-            status.success(f"تیزر آماده شد. حجم فایل: {len(data)/(1024*1024):.1f} مگابایت")
-            st.video(data)
-            st.download_button("⬇️ دریافت تیزر تبلیغاتی", data=data,
-                               file_name="ADVERTISING_SHOWREEL.mp4", mime="video/mp4",
-                               use_container_width=True)
+            status.success(f"تیزر آماده شد. حجم فایل: {output_size/(1024*1024):.1f} مگابایت")
+            st.video(str(final))
+            with final.open("rb") as download_file:
+                st.download_button("⬇️ دریافت تیزر تبلیغاتی", data=download_file,
+                                   file_name="ADVERTISING_SHOWREEL.mp4", mime="video/mp4",
+                                   use_container_width=True)
     except subprocess.TimeoutExpired:
         st.error("زمان رندر تمام شد. تعداد یا مدت کلیپ‌ها را کمتر کن.")
     except Exception as e:
