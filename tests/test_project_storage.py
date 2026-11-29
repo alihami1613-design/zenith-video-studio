@@ -83,3 +83,20 @@ def test_load_projects_preserves_valid_workflow_fields(tmp_path):
     assert loaded[0]["notes"] == {"idea": "note"}
     assert loaded[0]["approved"] == {"idea": True}
     assert loaded[0]["stage_status"] == {"idea": "Approved"}
+
+
+def test_load_projects_rejects_skipped_approval_stages(tmp_path):
+    project = {
+        "id": "skipped-approval",
+        "approved": {"idea": True, "research": False, "script": True, "export": True},
+        "stage_status": {"idea": "Approved", "research": "Needs review", "script": "Approved", "export": "Approved"},
+    }
+    (tmp_path / "skipped-approval.json").write_text(json.dumps(project), encoding="utf-8")
+    loaded = load_projects(tmp_path)
+    approvals = loaded[0]["approved"]
+    assert approvals["idea"] is True
+    assert approvals["research"] is False
+    assert approvals["script"] is False
+    assert approvals["export"] is False
+    assert loaded[0]["stage_status"]["script"] == "Needs review"
+    assert loaded[0]["stage_status"]["export"] == "Needs review"
