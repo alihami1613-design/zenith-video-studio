@@ -1587,6 +1587,6 @@ def build_video_fade_filter(duration, fade_in=0.0, fade_out=0.0):
     duration,fade_in,fade_out=map(float,vals)
     if duration<=0 or fade_in<0 or fade_out<0 or fade_in>duration or fade_out>duration or fade_in+fade_out>duration: raise ValueError("Fade durations must fit within the clip duration.")
     filters=[]
-    if fade_in>0: filters.append(f"fade=t=in:st=0:d={fade_in:.5f}:alpha=0")
+    if fade_in>0: filters.append(f"fade=t=in:st=0:d={fade_in:.5f}")
     if fade_out>0: filters.append(f"fade=t=out:st={duration-fade_out:.5f}:d={fade_out:.5f}:alpha=0")
     return ",".join(filters)
