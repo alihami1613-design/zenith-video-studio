@@ -386,3 +386,35 @@ def snap_clip_start(
             continue
         return updated[index]
     return dict(clips[index], start=proposed_start)
+
+
+
+def snapshot_timeline(clips: list[dict]) -> list[dict]:
+    """Copy clip edit records while preserving references to uploaded media objects."""
+    return [dict(clip) for clip in clips]
+
+
+def push_timeline_history(undo_stack: list, redo_stack: list, clips: list[dict], limit: int = 50) -> None:
+    """Save the current timeline before an edit and invalidate the redo branch."""
+    if isinstance(limit, bool) or int(limit) < 1:
+        raise ValueError("History limit must be a positive integer.")
+    undo_stack.append(snapshot_timeline(clips))
+    if len(undo_stack) > int(limit):
+        del undo_stack[:len(undo_stack) - int(limit)]
+    redo_stack.clear()
+
+
+def undo_timeline_history(undo_stack: list, redo_stack: list, clips: list[dict]) -> list[dict]:
+    """Restore the previous timeline state and preserve the current state for redo."""
+    if not undo_stack:
+        return snapshot_timeline(clips)
+    redo_stack.append(snapshot_timeline(clips))
+    return snapshot_timeline(undo_stack.pop())
+
+
+def redo_timeline_history(undo_stack: list, redo_stack: list, clips: list[dict]) -> list[dict]:
+    """Reapply the most recently undone timeline state."""
+    if not redo_stack:
+        return snapshot_timeline(clips)
+    undo_stack.append(snapshot_timeline(clips))
+    return snapshot_timeline(redo_stack.pop())
