@@ -458,6 +458,15 @@ if st.session_state.timeline_video:
 st.subheader(tr("۵ — میکس چندلایه صدا", "5 — Multitrack audio mix"))
 audio_state_before = timeline_edit_state()
 video_gain=st.slider(tr("صدای کلیپ‌های اصلی", "Original clip volume"),0.0,2.0,1.0,.1,key="video_gain")
+gate_enabled=st.checkbox(tr("کاهش نویز بین گفتار (Noise Gate) روی صدای اصلی", "Noise gate on original clip audio"),value=False,key="mix_noise_gate_enabled")
+gate_cols=st.columns(3)
+gate_threshold=gate_cols[0].slider(tr("آستانه گیت (dB)", "Gate threshold (dB)"),-80.0,-1.0,-42.0,1.0,key="mix_gate_threshold",disabled=not gate_enabled)
+gate_ratio=gate_cols[1].slider(tr("نسبت گیت", "Gate ratio"),1.0,20.0,4.0,0.5,key="mix_gate_ratio",disabled=not gate_enabled)
+gate_attack=gate_cols[2].slider(tr("حمله گیت (ms)", "Gate attack (ms)"),0.1,200.0,10.0,0.1,key="mix_gate_attack",disabled=not gate_enabled)
+gate_cols2=st.columns(2)
+gate_release=gate_cols2[0].slider(tr("رهاسازی گیت (ms)", "Gate release (ms)"),1.0,2000.0,250.0,1.0,key="mix_gate_release",disabled=not gate_enabled)
+gate_range=gate_cols2[1].slider(tr("کاهش سطح نویز (dB)", "Noise reduction range (dB)"),-80.0,0.0,-36.0,1.0,key="mix_gate_range",disabled=not gate_enabled)
+st.caption(tr("گیت فقط روی صدای اصلی ویدئو اعمال می‌شود تا موسیقی و افکت‌های صوتیِ ترک‌های جداگانه قطع نشوند. آستانه را کمی بالاتر از سطح نویز محیط تنظیم کن.", "The gate affects only the original video audio, preserving separate music and effects tracks. Set the threshold just above the background-noise floor."))
 compressor_enabled=st.checkbox(tr("فعال‌سازی کمپرسور خروجی", "Enable output compressor"),value=False,key="mix_compressor_enabled")
 comp_cols=st.columns(3)
 compressor_threshold=comp_cols[0].slider(tr("آستانه (dB)", "Threshold (dB)"),-60.0,0.0,-18.0,1.0,key="mix_comp_threshold",disabled=not compressor_enabled)
@@ -720,7 +729,12 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 from timeline import validate_audio_tracks
                 validated_tracks=validate_audio_tracks(audio_tracks,timeline_duration)
                 audio_inputs=[]
-                filter_parts=[f"[0:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,volume={video_gain}[base]"]
+                from timeline import build_noise_gate_filter
+                gate_filter=build_noise_gate_filter(gate_enabled,gate_threshold,gate_ratio,gate_attack,gate_release,gate_range)
+                base_chain=f"aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,volume={video_gain}"
+                if gate_filter:
+                    base_chain += "," + gate_filter
+                filter_parts=[f"[0:a]{base_chain}[base]"]
                 mix_labels=["base"]
                 for track_no, track in enumerate(validated_tracks):
                     audio_item=st.session_state.timeline_audio[track["index"]]
@@ -770,11 +784,12 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     detail=(rr.stderr or "unknown")[-1600:]
                     raise RuntimeError(f"{tr('ترکیب چندلایه صدا ناموفق شد', 'Multitrack audio mix failed')}: {detail}")
                 final=mixed
-            elif compressor_enabled or limiter_enabled:
-                from timeline import build_compressor_filter, build_limiter_filter
+            elif gate_enabled or compressor_enabled or limiter_enabled:
+                from timeline import build_compressor_filter, build_limiter_filter, build_noise_gate_filter
+                gate_filter=build_noise_gate_filter(gate_enabled,gate_threshold,gate_ratio,gate_attack,gate_release,gate_range)
                 compressor_filter=build_compressor_filter(compressor_enabled,compressor_threshold,compressor_ratio,compressor_attack,compressor_release,compressor_makeup,compressor_knee)
                 limiter_filter=build_limiter_filter(limiter_enabled,limiter_ceiling)
-                audio_filters=[item for item in (compressor_filter,limiter_filter) if item]
+                audio_filters=[item for item in (gate_filter,compressor_filter,limiter_filter) if item]
                 output_audio_filter=",".join(audio_filters)
                 protected=td/"ZENITH_audio_processed_output.mp4"
                 rr=subprocess.run(
