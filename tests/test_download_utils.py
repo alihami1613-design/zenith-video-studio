@@ -1,7 +1,13 @@
+import io
+
+import pytest
+
 from download_utils import (
     MAX_INLINE_AUDIO_PREVIEW_BYTES,
     MAX_INLINE_VIDEO_PREVIEW_BYTES,
     should_inline_preview,
+    save_bounded_fileobj,
+    DownloadTooLargeError,
     uploaded_file_identity,
 )
 
@@ -43,3 +49,30 @@ def test_uploaded_file_identity_has_metadata_fallback():
     different = FakeUpload("voice.wav", 2048, last_modified="2026-11-30")
     assert uploaded_file_identity(first) == uploaded_file_identity(same)
     assert uploaded_file_identity(first) != uploaded_file_identity(different)
+
+
+def test_save_bounded_fileobj_streams_upload_and_restores_position(tmp_path):
+    source = io.BytesIO(b"0123456789")
+    source.seek(3)
+    destination = tmp_path / "asset.bin"
+    written = save_bounded_fileobj(source, destination, max_bytes=10, chunk_size=2)
+    assert written == 10
+    assert destination.read_bytes() == b"0123456789"
+    assert source.tell() == 3
+
+
+def test_save_bounded_fileobj_removes_partial_output_when_too_large(tmp_path):
+    source = io.BytesIO(b"0123456789")
+    source.seek(4)
+    destination = tmp_path / "oversized.bin"
+    with pytest.raises(DownloadTooLargeError):
+        save_bounded_fileobj(source, destination, max_bytes=5, chunk_size=2)
+    assert not destination.exists()
+    assert source.tell() == 4
+
+
+def test_save_bounded_fileobj_rejects_empty_upload_and_cleans_output(tmp_path):
+    destination = tmp_path / "empty.bin"
+    with pytest.raises(ValueError, match="empty"):
+        save_bounded_fileobj(io.BytesIO(b""), destination, max_bytes=5)
+    assert not destination.exists()
