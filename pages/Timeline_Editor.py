@@ -165,19 +165,24 @@ if st.session_state.timeline_video:
         key="quick_clip_select",
     )
     quick_clip = st.session_state.timeline_video[quick_idx]
-    quick_cols = st.columns([1.2, 1, 1, 1])
-    quick_cols[0].metric(tr("شروع فعلی", "Current start"), f'{float(quick_clip.get("start", 0)):.2f}s')
-    if quick_cols[1].button("−0.5s", key="quick_move_left", help=tr("انتقال کلیپ نیم ثانیه به عقب", "Move clip 0.5 seconds earlier")):
-        quick_clip["start"] = max(0.0, float(quick_clip.get("start", 0)) - 0.5)
+    current_start = float(quick_clip.get("start", 0))
+    quick_cols = st.columns([1.2, 1, 1, 1, 1])
+    quick_cols[0].metric(tr("شروع فعلی", "Current start"), f'{current_start:.2f}s')
+    if quick_cols[1].button("−1f", key="quick_move_frame_left", help=tr("یک فریم به عقب", "Move one frame earlier")):
+        quick_clip["start"] = max(0.0, current_start - 1/30)
         st.rerun()
-    if quick_cols[2].button("+0.5s", key="quick_move_right", help=tr("انتقال کلیپ نیم ثانیه به جلو", "Move clip 0.5 seconds later")):
-        quick_clip["start"] = float(quick_clip.get("start", 0)) + 0.5
+    if quick_cols[2].button("+1f", key="quick_move_frame_right", help=tr("یک فریم به جلو", "Move one frame later")):
+        quick_clip["start"] = current_start + 1/30
         st.rerun()
-    if quick_cols[3].button(tr("انتخاب در مانیتور", "Load in monitor"), key="quick_load_monitor"):
+    if quick_cols[3].button(tr("قرارگیری روی نشانگر", "Move to playhead"), key="quick_move_to_playhead",
+                            help=tr("ابتدای کلیپ را دقیقاً روی نشانگر پخش قرار بده", "Align the clip start exactly with the playhead")):
+        quick_clip["start"] = float(st.session_state.get("timeline_playhead", 0.0))
+        st.rerun()
+    if quick_cols[4].button(tr("انتخاب در مانیتور", "Load in monitor"), key="quick_load_monitor"):
         st.session_state["monitor_clip"] = quick_idx
-        st.session_state["timeline_playhead"] = float(quick_clip.get("start", 0))
+        st.session_state["timeline_playhead"] = current_start
         st.rerun()
-    st.caption(tr("برای تنظیم دقیق‌تر، مقدار شروع را در کنترل‌های همان کلیپ پایین تغییر بده. جابه‌جایی سریع می‌تواند فاصله خالی ایجاد کند؛ هم‌پوشانی هنگام خروجی بررسی می‌شود.", "For precise placement, edit the clip's start time in its controls below. Quick moves may create gaps; overlaps are validated before export."))
+    st.caption(tr("با −1f و +1f کلیپ را فریم‌به‌فریم جابه‌جا کن یا ابتدای آن را روی نشانگر پخش قرار بده. فاصله خالی مجاز است؛ هم‌پوشانی هنگام خروجی بررسی می‌شود.", "Use −1f / +1f for frame-accurate nudging, or align the clip start to the playhead. Gaps are allowed; overlaps are validated before export."))
 for i, clip in enumerate(st.session_state.timeline_video):
     with st.expander(f"V1 · {clip['name']}" + (f" · {clip['segment_label']}" if clip.get("segment_label") else ""), expanded=False):
         col1,col2,col3 = st.columns(3)
