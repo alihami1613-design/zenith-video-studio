@@ -1620,10 +1620,11 @@ def test_video_color_filters_execute_in_ffmpeg(tmp_path):
     )
     cube_path.write_text("LUT_3D_SIZE 2\n" + cube_rows, encoding="utf-8")
     filters = [
+        build_video_transform_filter(90, True, False),
+        "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2",
+        build_video_reframe_filter(0.8, 0.2, -0.2),
         build_video_color_filter(0.05, 1.1, 1.2, 0.95),
         build_video_color_balance_filter(25, -10),
-        build_video_transform_filter(90, True, False),
-        build_video_reframe_filter(0.8, 0.2, -0.2),
         build_lut3d_filter(str(cube_path)),
     ]
     filter_chain = ",".join(item for item in filters if item)
