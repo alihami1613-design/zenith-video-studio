@@ -708,3 +708,26 @@ def test_build_volume_expression_empty_single_and_invalid_points():
             pass
         else:
             raise AssertionError("Invalid audio envelope must be rejected")
+
+
+def test_validate_audio_tracks_pan_defaults_to_center_and_accepts_edges():
+    from timeline import validate_audio_tracks
+
+    centered = validate_audio_tracks([{"index": 0, "gain": 1.0}], 10.0)
+    assert centered[0]["pan"] == 0.0
+    left = validate_audio_tracks([{"index": 0, "pan": -1.0}], 10.0)
+    right = validate_audio_tracks([{"index": 0, "pan": 1.0}], 10.0)
+    assert left[0]["pan"] == -1.0
+    assert right[0]["pan"] == 1.0
+
+
+def test_validate_audio_tracks_rejects_invalid_pan_values():
+    from timeline import validate_audio_tracks
+
+    for pan in (-1.01, 1.01, float("nan"), float("inf")):
+        try:
+            validate_audio_tracks([{"index": 0, "pan": pan}], 10.0)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Invalid pan value was accepted: {pan}")
