@@ -1793,3 +1793,12 @@ def test_srt_offset_shifts_cues_and_clamps_to_zero():
     assert "Dialogue: 0,0:00:02.50,0:00:03.50" in shifted
     early = srt_to_ass_content(srt, duration=5, offset=-1.5)
     assert "Dialogue: 0,0:00:00.00,0:00:00.50" in early
+
+
+def test_srt_ass_resolution_is_customizable_and_validated():
+    import pytest
+    from timeline import srt_to_ass_content
+    srt = "1\n00:00:00,000 --> 00:00:01,000\nResolution"
+    ass = srt_to_ass_content(srt, duration=2, play_res_x=720, play_res_y=1280)
+    assert "PlayResX: 720" in ass and "PlayResY: 1280" in ass
+    with pytest.raises(ValueError): srt_to_ass_content(srt, duration=2, play_res_x=9000, play_res_y=1280)
