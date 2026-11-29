@@ -755,7 +755,7 @@ if st.session_state.timeline_video:
                 result=subprocess.run(cmd,capture_output=True,text=True,timeout=240)
                 if result.returncode or not out.exists(): st.error(tr("برش ناموفق بود؛ احتمالاً کدک یا فرمت پشتیبانی نشده.", "Trim failed. The codec or format may be unsupported."))
                 else:
-                    validate_output_file(out)
+                    validate_output_file(out, ffmpeg=ffmpeg)
                     st.video(str(out))
                     with out.open("rb") as download_file:
                         st.download_button(tr("دانلود کلیپ برش‌خورده", "Download trimmed clip"),data=download_file,file_name=Path(clip["name"]).stem+"_trim.mp4",mime="video/mp4")
@@ -1803,7 +1803,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     detail=(rr.stderr or "unknown")[-1600:]
                     raise RuntimeError(f"{tr('محافظت از پیک خروجی ناموفق شد','Output peak protection failed')}: {detail}")
                 final=protected
-            validate_output_file(final)
+            validate_output_file(final, ffmpeg=ffmpeg)
             status.success(tr("رندر آماده شد.", "Render complete."))
             st.video(str(final))
             with final.open("rb") as download_file:
