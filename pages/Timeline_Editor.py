@@ -1114,6 +1114,7 @@ title_end = title_cols[1].number_input(tr("پایان عنوان (ثانیه)", 
 title_size = title_cols[2].slider(tr("اندازه فونت", "Font size"), 8, 200, 48, key="tl_title_size")
 title_opacity = title_cols[3].slider(tr("شفافیت عنوان (%)", "Title opacity (%)"), 0, 100, 100, key="tl_title_opacity")
 title_position = st.selectbox(tr("جایگاه عنوان", "Title position"), ["center", "top", "bottom"], format_func=lambda v: {"center":tr("وسط","Center"),"top":tr("بالا","Top"),"bottom":tr("پایین","Bottom")}[v], key="tl_title_position")
+title_align = st.selectbox(tr("تراز متن", "Text alignment"), ["center", "left", "right"], format_func=lambda v: {"center":tr("وسط","Center"),"left":tr("چپ","Left"),"right":tr("راست","Right")}[v], key="tl_title_align")
 title_plate = st.checkbox(tr("پس‌زمینه نیمه‌شفاف زیر عنوان", "Add translucent title background"), value=False, key="tl_title_plate")
 title_plate_opacity = st.slider(tr("شفافیت پس‌زمینه (%)", "Background opacity (%)"), 10, 90, 45, key="tl_title_plate_opacity") if title_plate else 0
 title_enabled = st.checkbox(tr("افزودن این عنوان به خروجی", "Include this title in render"), value=False, key="tl_title_enabled")
@@ -1469,7 +1470,10 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     plate_bottom=min(output_height,y0+total_h+pad)
                     draw.rounded_rectangle((plate_left,plate_top,plate_right,plate_bottom),radius=max(8,int(title_cfg["font_size"]*0.25)),fill=(12,14,18,int(title_plate_opacity*2.55)))
                 for line,w,h,b in zip(lines,widths,heights,boxes):
-                    x0=(output_width-w)//2
+                    text_left=(output_width-max(widths))//2
+                    if title_align=="left": x0=text_left
+                    elif title_align=="right": x0=text_left+max(widths)-w
+                    else: x0=(output_width-w)//2
                     draw.text((x0,y0-b[1]),line,font=title_font,fill=(255,255,255,int(title_cfg["opacity"]*2.55)),stroke_width=2,stroke_fill=(0,0,0,int(title_cfg["opacity"]*1.7)))
                     y0+=h+12
                 title_png=td/"title_overlay.png"; title_img.save(title_png)
