@@ -226,6 +226,7 @@ with right_panel:
     st.markdown('<div class="zenith-panel"><div class="zenith-panel-title">⚙ INSPECTOR / تنظیمات</div>', unsafe_allow_html=True)
     if st.session_state.timeline_video:
         active = st.session_state.timeline_video[st.session_state.get("monitor_clip", 0)]
+        active_id = str(active.get("clip_id", st.session_state.get("monitor_clip", 0)))
         st.markdown(f'<div class="zenith-media-item">ACTIVE · {__import__("html").escape(str(active["name"]))}</div>', unsafe_allow_html=True)
         st.metric(tr("مدت کلیپ","Clip duration"), f'{float(active.get("duration", 0)):.1f} s')
         st.metric(tr("شروع تایم‌لاین","Timeline start"), f'{float(active.get("start", 0)):.1f} s')
@@ -275,7 +276,6 @@ with right_panel:
             st.rerun()
 
         active_grade_cols = st.columns(2)
-        active_id = str(active.get("clip_id", st.session_state.get("monitor_clip", 0)))
         active["color_brightness"] = active_grade_cols[0].slider(
             tr("روشنایی", "Brightness"), -0.20, 0.20,
             float(active.get("color_brightness", 0.0)), 0.01,
