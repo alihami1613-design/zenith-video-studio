@@ -590,11 +590,18 @@ for bus_no, bus_name in enumerate(("music", "sfx", "ambience", "dialogue")):
         bus_balance_enabled = st.checkbox(tr("تعادل چپ و راست", "Stereo balance"), value=False, key=f"audio_bus_{bus_name}_balance")
         bus_balance = st.slider(tr("تعادل L / R", "Left / Right balance"), -1.0, 1.0, 0.0, 0.05, key=f"audio_bus_{bus_name}_balance_value", disabled=not bus_balance_enabled)
         st.caption(tr("۱- = چپ کامل، صفر = مرکز، ۱+ = راست کامل.", "-1 = full left, 0 = center, +1 = full right."))
+        st.markdown("**" + tr("قطبیت و سازگاری مونو", "Polarity & mono compatibility") + "**")
+        invert_left = st.checkbox(tr("معکوس‌کردن قطبیت کانال چپ", "Invert left-channel polarity"), value=False, key=f"audio_bus_{bus_name}_invert_left")
+        invert_right = st.checkbox(tr("معکوس‌کردن قطبیت کانال راست", "Invert right-channel polarity"), value=False, key=f"audio_bus_{bus_name}_invert_right")
+        mono_compatibility = st.checkbox(tr("خروجی سازگار با مونو (دوکاناله)", "Mono-compatible fold-down (dual mono)"), value=False, key=f"audio_bus_{bus_name}_mono_compatibility")
+        st.caption(tr("تبدیل مونو، میدان استریو را حذف می‌کند و میانگین L/R را در هر دو کانال قرار می‌دهد. قطبیت را فقط برای رفع مشکل فاز و پس از شنیدن تست کن.", "Mono fold-down removes stereo width and places the L/R average in both channels. Change polarity only to troubleshoot phase issues and audition the result."))
         bus_settings[bus_name].update({"compressor_enabled": bus_comp, "compressor_threshold": bus_threshold,
             "compressor_ratio": bus_ratio, "eq_enabled": bus_eq, "eq_low": bus_low, "eq_mid": bus_mid, "eq_high": bus_high,
             "space_enabled": bus_space, "space_delay_ms": space_delay, "space_decay": space_decay, "space_wet": space_wet,
             "stereo_width_enabled": bus_stereo_width, "stereo_width": stereo_width,
-            "balance_enabled": bus_balance_enabled, "balance": bus_balance})
+            "balance_enabled": bus_balance_enabled, "balance": bus_balance,
+            "invert_left": invert_left, "invert_right": invert_right,
+            "mono_compatibility": mono_compatibility})
 
 audio_tracks=[]
 for audio_idx, audio_item in enumerate(st.session_state.timeline_audio):
@@ -906,7 +913,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         if track_duck_filter:
                             filter_parts.append(f"[{source_label}][{sidechain_label}]{track_duck_filter}[{ducked_label}]")
                             mix_labels[track_no+1]=ducked_label
-                from timeline import build_compressor_filter, build_limiter_filter, build_audio_bus_space_filter, build_audio_bus_stereo_width_filter, build_audio_bus_balance_filter
+                from timeline import build_compressor_filter, build_limiter_filter, build_audio_bus_space_filter, build_audio_bus_stereo_width_filter, build_audio_bus_balance_filter, build_audio_bus_polarity_filter, build_audio_bus_mono_compatibility_filter
                 compressor_filter=build_compressor_filter(compressor_enabled,compressor_threshold,compressor_ratio,compressor_attack,compressor_release,compressor_makeup,compressor_knee)
                 limiter_filter=build_limiter_filter(limiter_enabled,limiter_ceiling)
                 bus_track_labels = {name: [] for name in ("music", "sfx", "ambience", "dialogue")}
@@ -958,6 +965,16 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     )
                     if bus_balance_filter:
                         bus_chain += "," + bus_balance_filter
+                    bus_polarity_filter = build_audio_bus_polarity_filter(
+                        True, bool(bus_cfg.get("invert_left", False)), bool(bus_cfg.get("invert_right", False))
+                    )
+                    if bus_polarity_filter:
+                        bus_chain += "," + bus_polarity_filter
+                    bus_mono_filter = build_audio_bus_mono_compatibility_filter(
+                        bool(bus_cfg.get("mono_compatibility", False))
+                    )
+                    if bus_mono_filter:
+                        bus_chain += "," + bus_mono_filter
                     filter_parts.append(bus_chain + f"[{bus_output_label}]")
                     final_mix_labels.append(bus_output_label)
                 mix_inputs = "".join(f"[{label}]" for label in final_mix_labels)
