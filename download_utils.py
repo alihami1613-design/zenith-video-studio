@@ -95,7 +95,7 @@ def validate_output_file(path, ffmpeg=None, timeout=900):
     return size
 
 
-def validate_image_file(path, max_pixels=40_000_000):
+def validate_image_file(path, max_pixels=20_000_000):
     """Validate an uploaded image header without fully decoding large pixel buffers."""
     from PIL import Image, UnidentifiedImageError
 
@@ -111,3 +111,30 @@ def validate_image_file(path, max_pixels=40_000_000):
     except (UnidentifiedImageError, OSError) as error:
         raise ValueError("Uploaded image is invalid or cannot be safely inspected.") from error
     return width, height
+
+
+def validate_image_fileobj(source, max_pixels=20_000_000):
+    """Validate an uploaded image stream while preserving its current position."""
+    from PIL import Image, UnidentifiedImageError
+
+    try:
+        original_position = source.tell()
+    except (AttributeError, OSError):
+        original_position = 0
+    try:
+        source.seek(0)
+        with Image.open(source) as image:
+            width, height = image.size
+            if width <= 0 or height <= 0 or width * height > int(max_pixels):
+                raise ValueError(
+                    f"Image dimensions {width}x{height} exceed the {int(max_pixels):,}-pixel safety limit."
+                )
+            image.verify()
+        return width, height
+    except (UnidentifiedImageError, OSError) as error:
+        raise ValueError("Uploaded image is invalid or cannot be safely inspected.") from error
+    finally:
+        try:
+            source.seek(original_position)
+        except (AttributeError, OSError):
+            pass
