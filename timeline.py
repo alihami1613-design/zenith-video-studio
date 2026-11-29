@@ -1101,3 +1101,46 @@ def analyze_stereo_phase_history_pcm(pcm_bytes: bytes, sample_rate: float = 1200
         raise ValueError("The PCM input is too short for the selected history window.")
     return history
 
+
+
+def analyze_video_frame_scopes(image_bytes: bytes) -> dict:
+    """Return RGB/luma histograms and clipping statistics for one decoded frame."""
+    import io
+    import numpy as np
+    from PIL import Image
+
+    if not isinstance(image_bytes, (bytes, bytearray)) or not image_bytes:
+        raise ValueError("A non-empty encoded image is required")
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as source:
+            rgb = np.asarray(source.convert("RGB"), dtype=np.uint8)
+    except Exception as exc:
+        raise ValueError("Could not decode the video frame image") from exc
+    if rgb.ndim != 3 or rgb.shape[2] != 3 or rgb.size == 0:
+        raise ValueError("Decoded frame must be a non-empty RGB image")
+
+    channels = {
+        "red": np.bincount(rgb[:, :, 0].ravel(), minlength=256),
+        "green": np.bincount(rgb[:, :, 1].ravel(), minlength=256),
+        "blue": np.bincount(rgb[:, :, 2].ravel(), minlength=256),
+    }
+    luma = np.clip(
+        0.2126 * rgb[:, :, 0].astype(np.float32)
+        + 0.7152 * rgb[:, :, 1].astype(np.float32)
+        + 0.0722 * rgb[:, :, 2].astype(np.float32),
+        0, 255,
+    ).astype(np.uint8)
+    total = int(luma.size)
+    luma_hist = np.bincount(luma.ravel(), minlength=256)
+    return {
+        "width": int(rgb.shape[1]),
+        "height": int(rgb.shape[0]),
+        "pixels": total,
+        "rgb_histogram": {key: values.astype(int).tolist() for key, values in channels.items()},
+        "luma_histogram": luma_hist.astype(int).tolist(),
+        "mean_rgb": [round(float(rgb[:, :, channel].mean()), 2) for channel in range(3)],
+        "mean_luma": round(float(luma.mean()), 2),
+        "p95_luma": round(float(np.percentile(luma, 95)), 2),
+        "shadow_clip_percent": round(float(np.count_nonzero(luma <= 2) * 100 / total), 3),
+        "highlight_clip_percent": round(float(np.count_nonzero(np.any(rgb >= 254, axis=2)) * 100 / total), 3),
+    }
