@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:#101114;color:#eee;font:12px Arial,sans-serif}
+#wrap{padding:10px 12px 12px;background:linear-gradient(145deg,#191a1d,#101114);border:1px solid #55462f;border-radius:9px}
+#hint{color:#c9b47d;font-size:11px;margin:0 0 9px}#ruler{height:22px;position:relative;margin-left:4px;border-bottom:1px solid #4a453a;color:#aaa;font:10px monospace}
+.tick{position:absolute;bottom:4px;transform:translateX(-50%);white-space:nowrap}
+#track{height:58px;position:relative;margin-top:8px;border:1px solid #34363b;border-radius:6px;overflow:hidden;background:repeating-linear-gradient(90deg,#1c1e22 0,#1c1e22 calc(10% - 1px),#303237 10%)}
+.clip{position:absolute;top:7px;height:42px;min-width:28px;border-radius:5px;border:1px solid #94b5d3;background:linear-gradient(110deg,#315f87,#477fae);color:#fff;display:flex;align-items:center;justify-content:center;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:grab;user-select:none;touch-action:none;font-size:11px;box-shadow:0 2px 6px #0008}
+.clip.dragging{cursor:grabbing;border-color:#f0d48b;box-shadow:0 0 0 2px #f0d48b66,0 5px 12px #0009;z-index:10}#status{min-height:16px;margin-top:7px;color:#999;font-size:10px}
+</style></head><body><div id="wrap"><div id="hint">✦ DRAG CLIPS LEFT OR RIGHT TO SET THEIR TIMELINE POSITION · 30 FPS SNAP</div><div id="ruler"></div><div id="track"></div><div id="status">Drag a clip to a free timeline position.</div></div>
+<script>(function(){
+ const track=document.getElementById("track"),ruler=document.getElementById("ruler"),status=document.getElementById("status");let active=null;
+ function send(type,value){window.parent.postMessage({isStreamlitMessage:true,type:type,...value},"*")}function setHeight(){send("streamlit:setFrameHeight",{height:150})}
+ function render(next){const args=next||{},clips=Array.isArray(args.clips)?args.clips:[],duration=Math.max(1,Number(args.duration)||10);ruler.replaceChildren();track.replaceChildren();
+ for(let i=0;i<=10;i++){const tick=document.createElement("span");tick.className="tick";tick.style.left=(i*10)+"%";tick.textContent=(duration*i/10).toFixed(1)+"s";ruler.appendChild(tick)}
+ clips.forEach(c=>{const start=Math.max(0,Number(c.start)||0),len=Math.max(.05,Number(c.duration)||.05),el=document.createElement("div");el.className="clip";el.dataset.id=String(c.id);el.style.left=(start/duration*100)+"%";el.style.width=Math.max(1.2,len/duration*100)+"%";el.textContent=String(c.name||"Clip");el.title=String(c.name||"Clip")+" · "+start.toFixed(2)+"s";
+ el.addEventListener("pointerdown",ev=>{if(ev.button!==0)return;ev.preventDefault();const rect=track.getBoundingClientRect();active={el,id:String(c.id),x:ev.clientX,origin:start,scale:duration,width:rect.width,moved:false};el.classList.add("dragging");el.setPointerCapture(ev.pointerId)});
+ el.addEventListener("pointermove",ev=>{if(!active||active.el!==el)return;const dx=ev.clientX-active.x;if(Math.abs(dx)>2)active.moved=true;if(active.moved){const value=Math.round(Math.max(0,active.origin+dx/Math.max(1,active.width)*active.scale)*30)/30;el.style.left=(value/active.scale*100)+"%";status.textContent="New start: "+value.toFixed(2)+"s"}});
+ const finish=ev=>{if(!active||active.el!==el)return;const a=active;active=null;el.classList.remove("dragging");if(a.moved){const dx=ev.clientX-a.x,start=Math.round(Math.max(0,a.origin+dx/Math.max(1,a.width)*a.scale)*30)/30;send("streamlit:setComponentValue",{dataType:"json",value:{id:a.id,start:start,event_id:String(Date.now())+"-"+Math.random().toString(36).slice(2)}});status.textContent="Position submitted: "+start.toFixed(2)+"s · checking overlaps…"}};
+ el.addEventListener("pointerup",finish);el.addEventListener("pointercancel",finish);track.appendChild(el)});setHeight()}
+ window.addEventListener("message",event=>{const msg=event.data||{};if(msg.type==="streamlit:render")render(msg.args||{})});send("streamlit:componentReady",{apiVersion:1});setHeight();
+})();</script></body></html>
