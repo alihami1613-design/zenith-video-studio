@@ -1818,3 +1818,12 @@ def test_srt_bold_style_option():
     srt = "1\n00:00:00,000 --> 00:00:01,000\nBold"
     assert ",1,0,0,0,100,100" in srt_to_ass_content(srt,duration=2,bold=True)
     assert ",0,0,0,0,100,100" in srt_to_ass_content(srt,duration=2,bold=False)
+
+
+def test_srt_outline_shadow_controls():
+    import pytest
+    from timeline import srt_to_ass_content
+    srt = "1\n00:00:00,000 --> 00:00:01,000\nOutline"
+    ass=srt_to_ass_content(srt,duration=2,outline_width=5,shadow=3)
+    assert ",1,5,3,2,60,60,45" in ass
+    with pytest.raises(ValueError): srt_to_ass_content(srt,duration=2,outline_width=11)
