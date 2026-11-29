@@ -257,6 +257,8 @@ else:
                     st.download_button(tr("⬇️ دریافت ویدئوی کامل LUNAVERA", "⬇️ Download complete LUNAVERA video"), data=video_file,
                                        file_name="LUNAVERA_Deep_Sleep_15_Minutes.mp4",
                                        mime="video/mp4", use_container_width=True, on_click="ignore")
+        except subprocess.TimeoutExpired:
+            st.error(tr("زمان مجاز ساخت ویدئو تمام شد؛ فایل موسیقی یا حجم پردازش را کاهش بده و دوباره تلاش کن. فایل‌های موقت پاک می‌شوند.", "Video generation timed out; reduce the music file size or processing workload and try again. Temporary files are cleaned up."))
         except subprocess.CalledProcessError as e:
             st.error(tr("رندر در سرور متوقف شد؛ جزئیات فنی:", "Server rendering stopped; technical details:"))
             st.code((e.stderr or str(e))[-3000:])
