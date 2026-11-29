@@ -4,7 +4,7 @@ from studio_i18n import setup_language, tr
 import subprocess
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, parse_ffmpeg_duration, validate_trim_range, ripple_delete_timeline_clip, snap_clip_start
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, parse_ffmpeg_duration, validate_trim_range, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip
 
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
 locale = setup_language()
@@ -57,6 +57,8 @@ h1 { letter-spacing:.2px; }
 st.title(tr("میز تدوین حرفه‌ای", "Professional Editing Workspace"))
 st.caption(tr("چیدمان الهام‌گرفته از Premiere Pro با فضای اصلاح رنگ به سبک DaVinci؛ سبک، مستقل و سازگار با سیستم‌های معمولی.", "Premiere-inspired editing layout with DaVinci-style finishing space — lightweight and independent."))
 st.info(tr("این محیط مستقل است و به پروژه‌های Documentary Editor و Auto Studio دست نمی‌زند.", "This workspace is independent and does not modify Documentary Editor or Auto Studio."))
+if st.session_state.get("timeline_notice"):
+    st.success(st.session_state.pop("timeline_notice"))
 
 if "timeline_video" not in st.session_state:
     st.session_state.timeline_video = []
@@ -110,6 +112,13 @@ if st.button(tr("افزودن رسانه", "Add media")):
         if f.name not in [x["name"] for x in st.session_state.timeline_audio]:
             st.session_state.timeline_audio.append({"name":f.name,"size":f.size,"source":f})
     st.success(tr("رسانه اضافه شد.", "Media added."))
+
+# Apply deferred selection before the monitor and quick-clip widgets are created.
+pending_selection = st.session_state.pop("pending_timeline_selection", None)
+if pending_selection is not None and st.session_state.timeline_video:
+    selected_index = min(max(0, int(pending_selection)), len(st.session_state.timeline_video) - 1)
+    st.session_state["monitor_clip"] = selected_index
+    st.session_state["quick_clip_select"] = selected_index
 
 # Interactive transport: playhead navigation and precise timeline scrubbing.
 timeline_total=max((float(item.get("start",0))+float(item.get("duration",0)) for item in st.session_state.timeline_video),default=0.0)
@@ -209,7 +218,7 @@ if st.session_state.timeline_video:
         st.rerun()
     st.caption(tr("برای جابه‌جایی سریع از نیم‌ثانیه و برای تنظیم دقیق از یک فریم استفاده کن؛ می‌توانی ابتدای کلیپ را روی نشانگر پخش هم قرار بدهی. فاصله خالی مجاز است و هم‌پوشانی هنگام خروجی بررسی می‌شود.", "Use half-second steps for quick positioning and one-frame steps for precision, or align the clip start to the playhead. Gaps are allowed; overlaps are validated before export."))
 for i, clip in enumerate(st.session_state.timeline_video):
-    with st.expander(f"V1 · {clip['name']}" + (f" · {clip['segment_label']}" if clip.get("segment_label") else ""), expanded=False):
+    with st.expander(f"V1 · {clip['name']}" + (f" · {clip['segment_label']}" if clip.get("segment_label") else "") + (f" · {clip['copy_label']}" if clip.get("copy_label") else ""), expanded=False):
         source_duration = clip.get("source_duration")
         trim_in_key, trim_out_key = f"tin{clip['clip_id']}", f"tout{clip['clip_id']}"
         st.session_state.setdefault(trim_in_key, float(clip.get("trim_in", 0)))
@@ -283,6 +292,19 @@ for i, clip in enumerate(st.session_state.timeline_video):
             move_clip(i,-1); st.rerun()
         if right.button(tr("⬇️ جابه‌جایی به پایین", "⬇️ Move down"), key=f"down{clip['clip_id']}"):
             move_clip(i,1); st.rerun()
+        if st.button(
+            tr("⧉ کپی‌کردن کلیپ در انتهای تایم‌لاین", "⧉ Duplicate clip at timeline end"),
+            key=f"duplicate_{clip['clip_id']}",
+            help=tr("یک نسخه مستقل با همان فایل و تنظیمات برش در انتهای تایم‌لاین می‌سازد.",
+                    "Create a separate clip instance using the same media and trim at the end of the timeline."),
+        ):
+            try:
+                st.session_state.timeline_video = duplicate_timeline_clip(st.session_state.timeline_video, i)
+                st.session_state["pending_timeline_selection"] = len(st.session_state.timeline_video) - 1
+                st.session_state["timeline_notice"] = tr("کلیپ کپی شد و در انتهای تایم‌لاین قرار گرفت.", "Clip duplicated at the end of the timeline.")
+                st.rerun()
+            except (ValueError, IndexError) as exc:
+                st.error(tr("کپی کلیپ انجام نشد: ", "Clip duplication failed: ") + str(exc))
         delete_cols = st.columns(2)
         if delete_cols[0].button(tr("حذف معمولی", "Delete"), key=f"delete{clip['clip_id']}"):
             st.session_state.timeline_video.pop(i)
