@@ -785,6 +785,7 @@ def test_parse_loudnorm_stats_reads_ffmpeg_measurements():
         "true_peak_dbtp": -1.2,
         "loudness_range_lu": 4.3,
         "threshold_lufs": -28.1,
+        "target_offset_lu": 0.2,
     }
 
 
