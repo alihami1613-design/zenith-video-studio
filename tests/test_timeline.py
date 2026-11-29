@@ -1320,3 +1320,40 @@ def test_stereo_phase_history_handles_silent_windows_and_invalid_inputs():
             pass
         else:
             raise AssertionError("Invalid phase history inputs must be rejected")
+
+
+
+def test_video_frame_scopes_reports_rgb_luma_histograms_and_clipping():
+    import io
+    import numpy as np
+    from PIL import Image
+    from timeline import analyze_video_frame_scopes
+
+    pixels = np.array([
+        [[255, 0, 0], [0, 255, 0]],
+        [[0, 0, 255], [0, 0, 0]],
+    ], dtype=np.uint8)
+    buffer = io.BytesIO()
+    Image.fromarray(pixels, "RGB").save(buffer, format="PNG")
+    result = analyze_video_frame_scopes(buffer.getvalue())
+
+    assert (result["width"], result["height"], result["pixels"]) == (2, 2, 4)
+    assert result["rgb_histogram"]["red"][255] == 1
+    assert result["rgb_histogram"]["green"][255] == 1
+    assert result["rgb_histogram"]["blue"][255] == 1
+    assert sum(result["luma_histogram"]) == 4
+    assert result["highlight_clip_percent"] == 75.0
+    assert result["shadow_clip_percent"] == 25.0
+    assert len(result["rgb_histogram"]["red"]) == 256
+
+
+def test_video_frame_scopes_rejects_empty_and_invalid_images():
+    from timeline import analyze_video_frame_scopes
+
+    for payload in (b"", b"not an image", None):
+        try:
+            analyze_video_frame_scopes(payload)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid image data must be rejected")
