@@ -28,7 +28,7 @@ SCENES = [
      ["forest", "fog", "mist"], ["driving", "motorway", "road", "car", "vehicle", "traffic", "dashcam", "gully", "highway"]),
 ]
 
-music = st.file_uploader(tr("فایل موسیقی یک‌ساعته LUNAVERA را بارگذاری کن", "Upload your one-hour LUNAVERA music track"), type=["mp3", "wav", "m4a", "aac", "ogg"])
+music = st.file_uploader(tr("فایل موسیقی یک‌ساعته LUNAVERA را بارگذاری کن", "Upload your one-hour LUNAVERA music track"), type=["mp3", "wav", "m4a", "aac", "ogg"], key="lunavera_music_upload")
 st.caption(tr("فایل MP3 یک‌ساعته‌ای را که در Audacity ساختی انتخاب کن.", "Select the one-hour MP3 you created in Audacity."))
 
 def commons_search(query):
