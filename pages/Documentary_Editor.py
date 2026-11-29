@@ -38,13 +38,14 @@ mode = st.radio(
     tr("منبع تصاویر", "Footage source"),
     ["دریافت خودکار فوتیج واقعی از Pexels", "استفاده از کلیپ‌های ویدئویی خودم"],
     horizontal=True,
+    key="documentary_footage_mode",
     format_func=lambda value: ({"دریافت خودکار فوتیج واقعی از Pexels": "Fetch real footage from Pexels", "استفاده از کلیپ‌های ویدئویی خودم": "Use my own video clips"}.get(value, value) if locale == "en" else value),
 )
 videos = []
 pexels_key = ""
 if mode == "دریافت خودکار فوتیج واقعی از Pexels":
     st.info(tr("استودیو برای ۱۲ سکانس HUMAN & AI فوتیج‌های واقعی عمودی را جست‌وجو و دریافت می‌کند. هیچ تصویر کارتونی تولید نمی‌شود.", "The studio searches for and downloads real vertical footage for 12 HUMAN & AI scenes. No cartoon images are generated."))
-    pexels_key = st.text_input(tr("کلید API رایگان Pexels", "Free Pexels API key"), type="password", help=tr("کلید را از صفحه رایگان Pexels API دریافت کن. کلید فقط برای درخواست‌های همین نشست استفاده می‌شود.", "Get a free key from the Pexels API page. The key is used only for requests in this session."))
+    pexels_key = st.text_input(tr("کلید API رایگان Pexels", "Free Pexels API key"), type="password", key="documentary_pexels_api_key", help=tr("کلید را از صفحه رایگان Pexels API دریافت کن. کلید فقط برای درخواست‌های همین نشست استفاده می‌شود.", "Get a free key from the Pexels API page. The key is used only for requests in this session."))
     st.caption(tr("دریافت کلید رایگان: https://www.pexels.com/api/", "Get a free API key: https://www.pexels.com/api/"))
 else:
     videos = st.file_uploader(
@@ -69,14 +70,14 @@ music = st.file_uploader(
 )
 c1, c2 = st.columns(2)
 with c1:
-    narration_volume = st.slider(tr("بلندی صدای گوینده", "Voice-over volume"), 0, 150, 100, 5)
+    narration_volume = st.slider(tr("بلندی صدای گوینده", "Voice-over volume"), 0, 150, 100, 5, key="documentary_narration_volume")
 with c2:
-    music_volume = st.slider(tr("بلندی موسیقی", "Music volume"), 0, 50, 18, 1)
+    music_volume = st.slider(tr("بلندی موسیقی", "Music volume"), 0, 50, 18, 1, key="documentary_music_volume")
 
 st.markdown("---")
 st.markdown("### " + tr("03 — خروجی", "03 — Export"))
 st.write("MP4 • " + tr("عمودی", "Vertical") + " 9:16 • Full HD 1080×1920 • 30 FPS • H.264")
-create = st.button(tr("🎬 ساخت ویدئوی ۶۰ ثانیه‌ای", "🎬 Create 60-second video"), type="primary", use_container_width=True)
+create = st.button(tr("🎬 ساخت ویدئوی ۶۰ ثانیه‌ای", "🎬 Create 60-second video"), type="primary", use_container_width=True, key="documentary_render_60s")
 
 SCENES = [
     ("human face portrait cinematic", tr("چهره انسان — آغاز روایت", "Human face — opening")),
