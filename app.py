@@ -21,7 +21,7 @@ LANGS = {
   "long":"مستند بلند","short":"ویدئوی کوتاه","brand":"کانال / برند",
   "other":"سایر","output_lang":"زبان خروجی","topic":"موضوع یا ایده اولیه",
   "create_btn":"ایجاد پروژه","missing":"عنوان و موضوع پروژه را وارد کن.",
-  "created":"پروژه ساخته شد.","project":"پروژه","content":"نوع محتوا",
+  "created":"پروژه ساخته شد.","save_error":"ذخیره پروژه انجام نشد؛ متن را کوتاه‌تر کن یا فضای ذخیره‌سازی را بررسی کن.","project":"پروژه","content":"نوع محتوا",
   "channel":"برند","language":"زبان","workflow":"گردش کار تولید",
   "topic_header":"موضوع پروژه","approval_notice":"هر مرحله باید به‌صورت دستی بررسی و تأیید شود. مراحل بعدی تا تأیید مراحل قبلی قفل هستند.",
   "status":"وضعیت","pending":"در انتظار بررسی","approved":"تأیید شد",
@@ -42,7 +42,7 @@ LANGS = {
   "long":"Long documentary","short":"Short video","brand":"Channel / brand",
   "other":"Other","output_lang":"Output language","topic":"Topic or initial idea",
   "create_btn":"Create project","missing":"Please enter a title and topic.",
-  "created":"Project created.","project":"Project","content":"Content type",
+  "created":"Project created.","save_error":"Project could not be saved; shorten the text or check available storage.","project":"Project","content":"Content type",
   "channel":"Brand","language":"Language","workflow":"Production workflow",
   "topic_header":"Project topic","approval_notice":"Each stage requires your manual review and approval. Later stages stay locked until previous stages are approved.",
   "status":"Status","pending":"Pending review","approved":"Approved",
@@ -64,7 +64,13 @@ def slugify(s):
  return s[:48] or "project"
 def project_path(pid): return get_project_path(DATA_DIR, pid)
 def load_projects(): return load_project_files(DATA_DIR)
-def save_project(obj): return save_project_file(DATA_DIR, obj)
+def save_project(obj):
+ try:
+  save_project_file(DATA_DIR, obj)
+  return True
+ except (OSError, ValueError) as error:
+  st.error(T("save_error") + f" ({error})")
+  return False
 STAGES=[("idea","Idea"),("research","Research"),("script","Script"),("storyboard","Storyboard"),("assets","Assets"),("edit","Edit"),("export","Export")]
 
 rtl=st.session_state.ui_lang=="fa"
@@ -115,7 +121,7 @@ if selected==T("new"):
    while project_path(pid).exists():
     pid=f"{base_pid}-{suffix}"; suffix+=1
    obj={"id":pid,"title":title.strip(),"content_type":content_type,"brand":brand,"language":language,"topic":topic.strip(),"created_at":datetime.now().isoformat(timespec="seconds"),"approval_mode":True,"stage_status":{k:T("pending") for k,_ in STAGES},"notes":{k:"" for k,_ in STAGES},"approved":{k:False for k,_ in STAGES}}
-   save_project(obj); st.success(T("created")); st.rerun()
+   if save_project(obj): st.success(T("created")); st.rerun()
 else:
  obj=next(p for p in projects if p["id"]==selected)
  # ensure legacy project structures remain compatible
@@ -137,17 +143,19 @@ else:
    col1,col2=st.columns([1,2])
    with col1:
     if st.button(T("save"),key=f"save_{key}"):
-     obj["notes"][key]=note;save_project(obj);st.success(T("saved"))
+     obj["notes"][key]=note
+     if save_project(obj): st.success(T("saved"))
    with col2:
     if not unlocked: st.warning(T("locked"))
     elif obj["approved"].get(key,False):
      if st.button(T("revoke"),key=f"unapprove_{key}"):
       # Revoking this approval also invalidates downstream approvals.
       revoke_stage(obj,key)
-      save_project(obj);st.rerun()
+      if save_project(obj): st.rerun()
     elif st.button(T("approve"),key=f"approve_{key}"):
      try:
-      obj["notes"][key]=note;approve_stage(obj,key);save_project(obj);st.rerun()
+      obj["notes"][key]=note;approve_stage(obj,key)
+      if save_project(obj): st.rerun()
      except ValueError:
       st.warning(T("locked"))
  done=completion_count(obj)
