@@ -159,6 +159,12 @@ def test_timeline_export_uses_stream_aware_audio_detection():
     assert 'has_audio="Audio:" in (probe.stderr or "")' not in source
 
 
+def test_timeline_editor_discloses_session_only_project_persistence():
+    source = read("pages/Timeline_Editor.py")
+    assert "این تایم‌لاین فعلاً فقط در نشست فعلی نگهداری می‌شود" in source
+    assert "this timeline is currently session-based" in source
+
+
 def test_timeline_video_probe_errors_reject_import_but_unknown_duration_keeps_placeholder():
     source = read("pages/Timeline_Editor.py")
     assert "except Exception as exc:" in source
