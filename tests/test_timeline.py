@@ -525,10 +525,11 @@ def test_timeline_history_clears_redo_after_new_edit_and_enforces_limit():
     push_timeline_history(undo, redo, clips, limit=2)
     assert len(undo) == 2
     restored = undo_timeline_history(undo, redo, clips)
-    assert restored[0]["start"] == 1
+    assert restored[0]["start"] == 2  # Oldest snapshot was trimmed at the two-entry limit.
+    restored[0]["start"] = 9  # A fresh edit after undo creates a new history branch.
     push_timeline_history(undo, redo, restored, limit=2)
     assert redo == []
-    assert redo_timeline_history(undo, redo, restored)[0]["start"] == 1
+    assert redo_timeline_history(undo, redo, restored)[0]["start"] == 9
 
 
 def test_timeline_history_empty_operations_are_safe():
