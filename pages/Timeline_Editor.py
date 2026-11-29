@@ -4,8 +4,9 @@ from studio_i18n import setup_language, tr
 import subprocess
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, parse_ffmpeg_duration, validate_trim_range, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, parse_ffmpeg_duration, validate_trim_range, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
 from streamlit_sortables import sort_items
+from timeline_drag_component import timeline_drag
 
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
 locale = setup_language()
@@ -705,6 +706,33 @@ if ordered:
     total=max((float(c.get("start",0))+float(c.get("duration",0)) for c in ordered),default=0)
     total=max(total,0.1)
     st.metric(tr("مدت تخمینی پروژه", "Estimated project duration"),f"{total:.1f} s")
+     drag_scale = max(total + 5.0, 10.0)
+     drag_clips = [
+         {"id": str(item["clip_id"]), "name": str(item.get("name", "Clip")),
+          "start": float(item.get("start", 0.0)), "duration": float(item.get("duration", 0.0))}
+         for item in ordered
+     ]
+     drag_event = timeline_drag(drag_clips, drag_scale, key="timeline_free_position_drag")
+     if isinstance(drag_event, dict) and drag_event.get("event_id") != st.session_state.get("timeline_last_drag_event"):
+         st.session_state["timeline_last_drag_event"] = drag_event.get("event_id")
+         try:
+             checkpoint_timeline()
+             st.session_state.timeline_video = move_timeline_clip_to_start(
+                 st.session_state.timeline_video, drag_event.get("id"), drag_event.get("start")
+             )
+             moved_id = str(drag_event.get("id"))
+             st.session_state["monitor_clip"] = next(
+                 (i for i, item in enumerate(st.session_state.timeline_video) if str(item.get("clip_id")) == moved_id), 0
+             )
+             st.session_state["timeline_notice"] = tr(
+                 "موقعیت کلیپ جابه‌جا شد؛ برای بازگردانی از Undo استفاده کن.",
+                 "Clip position updated. Use Undo to revert."
+             )
+             st.rerun()
+         except (ValueError, TypeError) as exc:
+             st.warning(tr("این موقعیت قابل قبول نیست؛ احتمال هم‌پوشانی کلیپ‌ها وجود دارد: ",
+                           "That position is not valid; clips may overlap: ") + str(exc))
+
     st.markdown('<div class="zenith-timeline">',unsafe_allow_html=True)
     ticks=''.join(f'<span>{total*p/4:.1f}s</span>' for p in range(5))
     st.markdown(f'<div class="zenith-ruler">{ticks}</div>',unsafe_allow_html=True)
