@@ -309,6 +309,24 @@ def build_voice_cleanup_filter(enabled: bool = True, rumble_cutoff_hz: float = 8
         filters.append(f"afftdn=nr={reduction:.2f}:nf=-50:tn=1")
     return ",".join(filters)
 
+
+def build_deesser_filter(enabled: bool = True, frequency_hz: float = 6000.0,
+                         intensity: float = 0.5, max_attenuation_db: float = 12.0) -> str | None:
+    """Build a validated FFmpeg de-esser focused on sibilance in speech."""
+    frequency = float(frequency_hz)
+    amount = float(intensity)
+    attenuation = float(max_attenuation_db)
+    if not math.isfinite(frequency) or not 2000.0 <= frequency <= 12000.0:
+        raise ValueError("De-esser frequency must be between 2000 and 12000 Hz.")
+    if not math.isfinite(amount) or not 0.0 <= amount <= 1.0:
+        raise ValueError("De-esser intensity must be between 0 and 1.")
+    if not math.isfinite(attenuation) or not 1.0 <= attenuation <= 24.0:
+        raise ValueError("De-esser maximum attenuation must be between 1 and 24 dB.")
+    if not enabled or amount == 0.0:
+        return None
+    return (f"deesser=i={frequency:.1f}:m={amount:.3f}:f={attenuation:.2f}:"
+            "s=o")
+
 def build_compressor_filter(enabled: bool = True, threshold_db: float = -18.0,
                             ratio: float = 3.0, attack_ms: float = 20.0,
                             release_ms: float = 250.0, makeup_db: float = 0.0,
