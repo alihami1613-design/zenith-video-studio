@@ -269,10 +269,14 @@ with right_panel:
                 "color_contrast": preset_values["contrast"],
                 "color_saturation": preset_values["saturation"],
                 "color_gamma": preset_values["gamma"],
+                "color_temperature": 0,
+                "color_tint": 0,
             })
             for field, value in preset_values.items():
                 state_key = f"clip_grade_{field}_{active_id}"
                 st.session_state[state_key] = value
+            st.session_state[f"clip_grade_temperature_{active_id}"] = 0
+            st.session_state[f"clip_grade_tint_{active_id}"] = 0
             st.rerun()
 
         active_grade_cols = st.columns(2)
