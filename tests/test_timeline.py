@@ -244,3 +244,48 @@ def test_visual_timing_filters_clamp_fade_and_reject_invalid_values():
             pass
         else:
             raise AssertionError("Invalid visual timing values must be rejected")
+
+
+def test_reorder_timeline_clip_preserves_gaps_and_swaps_timeline_slots():
+    from timeline import reorder_timeline_clip
+
+    clips = [
+        {"name": "A", "start": 0, "trim_in": 0, "trim_out": 2},
+        {"name": "B", "start": 5, "trim_in": 0, "trim_out": 3},
+        {"name": "C", "start": 12, "trim_in": 0, "trim_out": 2},
+    ]
+    reordered = reorder_timeline_clip(clips, 1, 1)
+    assert [clip["start"] for clip in reordered] == [0, 12, 5]
+    assert [clip["start"] for clip in clips] == [0, 5, 12]
+    assert [(item["kind"], item.get("name"), item["duration"]) for item in build_timeline_plan(reordered)] == [
+        ("clip", "A", 2), ("gap", None, 10), ("clip", "C", 2),
+        ("gap", None, 3), ("clip", "B", 3)
+    ]
+
+
+def test_reorder_timeline_clip_rejects_swap_that_would_overlap():
+    from timeline import reorder_timeline_clip
+
+    clips = [
+        {"name": "long", "start": 0, "trim_in": 0, "trim_out": 8},
+        {"name": "short", "start": 10, "trim_in": 0, "trim_out": 2},
+    ]
+    try:
+        reorder_timeline_clip(clips, 0, 1)
+    except ValueError as exc:
+        assert "overlaps" in str(exc)
+    else:
+        raise AssertionError("Reordering must reject overlaps rather than silently corrupt timing.")
+
+
+def test_reorder_timeline_clip_validates_direction_and_index():
+    from timeline import reorder_timeline_clip
+
+    clips = [{"name": "one", "start": 0, "trim_in": 0, "trim_out": 2}]
+    for index, direction in ((0, 0), (2, 1)):
+        try:
+            reorder_timeline_clip(clips, index, direction)
+        except (ValueError, IndexError):
+            pass
+        else:
+            raise AssertionError("Invalid move parameters must be rejected.")
