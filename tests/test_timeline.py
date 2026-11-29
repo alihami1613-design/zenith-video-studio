@@ -1278,3 +1278,45 @@ def test_stereo_phase_analyzer_handles_silence_and_rejects_bad_pcm():
             pass
         else:
             raise AssertionError("Invalid PCM or sample rate must be rejected")
+
+
+
+def test_stereo_phase_history_tracks_changes_across_windows():
+    import numpy as np
+    from timeline import analyze_stereo_phase_history_pcm
+
+    t = np.arange(24000, dtype=np.float64) / 12000.0
+    tone = (np.sin(2 * np.pi * 440 * t) * 12000).astype("<i2")
+    left = tone.copy()
+    right = tone.copy()
+    right[12000:] *= -1
+    pcm = np.column_stack((left, right)).astype("<i2").tobytes()
+
+    history = analyze_stereo_phase_history_pcm(pcm, 12000, 1.0)
+    assert len(history) == 2
+    assert history[0]["correlation"] > 0.999
+    assert history[0]["risk"] == "low"
+    assert history[1]["correlation"] < -0.999
+    assert history[1]["risk"] == "high"
+    assert history[0]["mid_seconds"] == 0.5
+    assert history[1]["mid_seconds"] == 1.5
+
+
+def test_stereo_phase_history_handles_silent_windows_and_invalid_inputs():
+    import numpy as np
+    from timeline import analyze_stereo_phase_history_pcm
+
+    silence = np.zeros((12000, 2), dtype="<i2")
+    tone = (np.sin(2 * np.pi * 440 * np.arange(12000) / 12000) * 12000).astype("<i2")
+    pcm = np.column_stack((tone, tone)).astype("<i2").tobytes() + silence.tobytes()
+    history = analyze_stereo_phase_history_pcm(pcm, 12000, 1.0)
+    assert history[1]["risk"] == "silent"
+    assert history[1]["correlation"] is None
+    for payload, rate, window in ((b"abc", 12000, 1), (b"", 12000, 1),
+                                   (tone.tobytes(), 0, 1), (tone.tobytes(), 12000, 0.1)):
+        try:
+            analyze_stereo_phase_history_pcm(payload, rate, window)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid phase history inputs must be rejected")
