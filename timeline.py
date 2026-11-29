@@ -1217,9 +1217,9 @@ def build_vectorscope_preview(image_bytes: bytes, size: int = 320) -> bytes:
     pixels[:] = (12, 15, 19)
     active = density > 0
     intensity = (normalized * 230).astype(np.uint8)
-    pixels[active, 0] = intensity[active] // 2
-    pixels[active, 1] = np.minimum(255, 55 + intensity[active])
-    pixels[active, 2] = np.minimum(255, 35 + intensity[active] // 3)
+    pixels[:, :, 0][active] = intensity[active] // 2
+    pixels[:, :, 1][active] = np.minimum(255, 55 + intensity[active])
+    pixels[:, :, 2][active] = np.minimum(255, 35 + intensity[active] // 3)
     output = Image.fromarray(pixels, mode="RGB")
     draw = ImageDraw.Draw(output)
     center = size / 2
