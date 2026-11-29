@@ -115,6 +115,9 @@ transport_cols[4].markdown('<div class="zenith-muted" style="padding-top:10px">3
 playhead=st.slider(tr("موقعیت پخش","Playhead position"),min_value=0.0,max_value=float(timeline_total),value=float(st.session_state.timeline_playhead),step=1/30,key="timeline_playhead",format="%.2f s")
 st.markdown(f'<div class="zenith-muted">{tr("زمان فعلی","Current time")}: <b style="color:#e4c577">{playhead:.2f}s</b> / {timeline_total:.2f}s</div></div>',unsafe_allow_html=True)
 if st.session_state.timeline_video:
+    # Keep the active clip index valid after split/delete operations.
+    active_idx = min(max(0, int(st.session_state.get("monitor_clip", 0))), len(st.session_state.timeline_video)-1)
+    st.session_state["monitor_clip"] = active_idx
     clip_at_playhead=next((i for i,item in enumerate(st.session_state.timeline_video) if float(item.get("start",0)) <= playhead < float(item.get("start",0))+float(item.get("duration",0))),None)
     if clip_at_playhead is not None:
         st.session_state["monitor_clip"]=clip_at_playhead
@@ -166,23 +169,29 @@ if st.session_state.timeline_video:
     )
     quick_clip = st.session_state.timeline_video[quick_idx]
     current_start = float(quick_clip.get("start", 0))
-    quick_cols = st.columns([1.2, 1, 1, 1, 1])
+    quick_cols = st.columns([1.25, 1, 1, 1, 1, 1, 1])
     quick_cols[0].metric(tr("شروع فعلی", "Current start"), f'{current_start:.2f}s')
-    if quick_cols[1].button("−1f", key="quick_move_frame_left", help=tr("یک فریم به عقب", "Move one frame earlier")):
+    if quick_cols[1].button("−0.5s", key="quick_move_half_left", help=tr("نیم ثانیه به عقب", "Move half a second earlier")):
+        quick_clip["start"] = max(0.0, current_start - 0.5)
+        st.rerun()
+    if quick_cols[2].button("+0.5s", key="quick_move_half_right", help=tr("نیم ثانیه به جلو", "Move half a second later")):
+        quick_clip["start"] = current_start + 0.5
+        st.rerun()
+    if quick_cols[3].button("−1f", key="quick_move_frame_left", help=tr("یک فریم به عقب", "Move one frame earlier")):
         quick_clip["start"] = max(0.0, current_start - 1/30)
         st.rerun()
-    if quick_cols[2].button("+1f", key="quick_move_frame_right", help=tr("یک فریم به جلو", "Move one frame later")):
+    if quick_cols[4].button("+1f", key="quick_move_frame_right", help=tr("یک فریم به جلو", "Move one frame later")):
         quick_clip["start"] = current_start + 1/30
         st.rerun()
-    if quick_cols[3].button(tr("قرارگیری روی نشانگر", "Move to playhead"), key="quick_move_to_playhead",
+    if quick_cols[5].button(tr("روی نشانگر", "To playhead"), key="quick_move_to_playhead",
                             help=tr("ابتدای کلیپ را دقیقاً روی نشانگر پخش قرار بده", "Align the clip start exactly with the playhead")):
         quick_clip["start"] = float(st.session_state.get("timeline_playhead", 0.0))
         st.rerun()
-    if quick_cols[4].button(tr("انتخاب در مانیتور", "Load in monitor"), key="quick_load_monitor"):
+    if quick_cols[6].button(tr("مانیتور", "Monitor"), key="quick_load_monitor"):
         st.session_state["monitor_clip"] = quick_idx
         st.session_state["timeline_playhead"] = current_start
         st.rerun()
-    st.caption(tr("با −1f و +1f کلیپ را فریم‌به‌فریم جابه‌جا کن یا ابتدای آن را روی نشانگر پخش قرار بده. فاصله خالی مجاز است؛ هم‌پوشانی هنگام خروجی بررسی می‌شود.", "Use −1f / +1f for frame-accurate nudging, or align the clip start to the playhead. Gaps are allowed; overlaps are validated before export."))
+    st.caption(tr("برای جابه‌جایی سریع از نیم‌ثانیه و برای تنظیم دقیق از یک فریم استفاده کن؛ می‌توانی ابتدای کلیپ را روی نشانگر پخش هم قرار بدهی. فاصله خالی مجاز است و هم‌پوشانی هنگام خروجی بررسی می‌شود.", "Use half-second steps for quick positioning and one-frame steps for precision, or align the clip start to the playhead. Gaps are allowed; overlaps are validated before export."))
 for i, clip in enumerate(st.session_state.timeline_video):
     with st.expander(f"V1 · {clip['name']}" + (f" · {clip['segment_label']}" if clip.get("segment_label") else ""), expanded=False):
         col1,col2,col3 = st.columns(3)
