@@ -8,7 +8,7 @@ from pathlib import Path
 from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
 from streamlit_sortables import sort_items
 from timeline_drag_component import timeline_drag
-from download_utils import DownloadTooLargeError, save_bounded_fileobj
+from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_file_suffix
 
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
 
@@ -418,8 +418,8 @@ if st.session_state.timeline_video:
             import imageio_ffmpeg
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
             with tempfile.TemporaryDirectory() as scope_dir:
-                scope_path = Path(scope_dir) / (Path(scope_clip["name"]).stem + (Path(scope_clip["name"]).suffix or ".mp4"))
-                scope_path.write_bytes(scope_clip["source"].getvalue())
+                scope_path = Path(scope_dir) / ("source" + safe_file_suffix(scope_clip["name"], {".mp4", ".mov", ".mkv", ".avi", ".webm"}, ".mp4"))
+                save_bounded_fileobj(scope_clip["source"], scope_path, MAX_TIMELINE_MEDIA_BYTES)
                 frame_run = subprocess.run(
                     [ffmpeg, "-hide_banner", "-loglevel", "error", "-ss", f"{scope_source_time:.4f}",
                      "-i", str(scope_path), "-frames:v", "1", "-vf", "scale=640:-2",
@@ -730,8 +730,8 @@ if st.session_state.timeline_video:
             import imageio_ffmpeg
             ffmpeg=imageio_ffmpeg.get_ffmpeg_exe()
             with tempfile.TemporaryDirectory() as td:
-                inp=Path(td)/("input"+(Path(clip["name"]).suffix or ".mp4")); out=Path(td)/"trimmed.mp4"
-                inp.write_bytes(clip["source"].getvalue())
+                inp=Path(td)/("input"+safe_file_suffix(clip["name"], {".mp4", ".mov", ".mkv", ".avi", ".webm"}, ".mp4")); out=Path(td)/"trimmed.mp4"
+                save_bounded_fileobj(clip["source"], inp, MAX_TIMELINE_MEDIA_BYTES)
                 cmd=[ffmpeg,"-y","-i",str(inp),"-ss",str(clip["trim_in"]),"-t",str(clip["trim_out"]-clip["trim_in"]),"-c:v","libx264","-preset","ultrafast","-crf","23","-c:a","aac","-movflags","+faststart",str(out)]
                 result=subprocess.run(cmd,capture_output=True,text=True,timeout=240)
                 if result.returncode or not out.exists(): st.error(tr("برش ناموفق بود؛ احتمالاً کدک یا فرمت پشتیبانی نشده.", "Trim failed. The codec or format may be unsupported."))
@@ -930,8 +930,8 @@ if st.session_state.timeline_audio:
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
             selected_audio = st.session_state.timeline_audio[loudnorm_idx]
             with tempfile.TemporaryDirectory() as loudnorm_td:
-                source_path = Path(loudnorm_td) / ("source" + (Path(selected_audio["name"]).suffix or ".audio"))
-                source_path.write_bytes(selected_audio["source"].getvalue())
+                source_path = Path(loudnorm_td) / ("source" + safe_file_suffix(selected_audio["name"], {".mp3", ".wav", ".m4a", ".aac", ".ogg"}, ".mp3"))
+                save_bounded_fileobj(selected_audio["source"], source_path, MAX_TIMELINE_MEDIA_BYTES)
                 command = [
                     ffmpeg, "-hide_banner", "-nostats", "-i", str(source_path),
                     "-af", "loudnorm=I=-14:TP=-1.0:LRA=11:print_format=json",
@@ -983,8 +983,8 @@ if st.session_state.timeline_audio:
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
             selected_audio = st.session_state.timeline_audio[phase_idx]
             with tempfile.TemporaryDirectory() as phase_td:
-                source_path = Path(phase_td) / ("phase_source" + (Path(selected_audio["name"]).suffix or ".audio"))
-                source_path.write_bytes(selected_audio["source"].getvalue())
+                source_path = Path(phase_td) / ("phase_source" + safe_file_suffix(selected_audio["name"], {".mp3", ".wav", ".m4a", ".aac", ".ogg"}, ".mp3"))
+                save_bounded_fileobj(selected_audio["source"], source_path, MAX_TIMELINE_MEDIA_BYTES)
                 command = [
                     ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(source_path),
                     "-t", "300", "-vn", "-ac", "2", "-ar", "12000",
@@ -1325,8 +1325,8 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 else:
                     c=st.session_state.timeline_video[item["clip_index"]]
                     length=float(item["duration"])
-                    src=td/f"src_{i}{Path(c['name']).suffix or '.mp4'}"
-                    src.write_bytes(c["source"].getvalue())
+                    src=td/f"src_{i}{safe_file_suffix(c['name'], {'.mp4', '.mov', '.mkv', '.avi', '.webm'}, '.mp4')}"
+                    save_bounded_fileobj(c["source"], src, MAX_TIMELINE_MEDIA_BYTES)
                     status.write(tr("پردازش کلیپ", "Processing clip") + f" {i+1}/{len(plan)}: {c['name']}")
                     probe=subprocess.run([ffmpeg,"-i",str(src)],capture_output=True,text=True,timeout=60)
                     has_audio="Audio:" in (probe.stderr or "")
@@ -1464,8 +1464,8 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     visual_end=checked["end"]
                     visual_duration=visual_end-visual_start
                     visual_fade=checked["fade"]
-                    visual_path=td/("visual_"+str(visual_no)+(Path(visual["name"]).suffix or ".png"))
-                    visual_path.write_bytes(visual["source"].getvalue())
+                    visual_path=td/("visual_"+str(visual_no)+safe_file_suffix(visual["name"], {".png", ".jpg", ".jpeg", ".webp", ".mp4", ".mov", ".mkv", ".webm"}, ".png"))
+                    save_bounded_fileobj(visual["source"], visual_path, MAX_TIMELINE_MEDIA_BYTES)
                     from timeline import calculate_visual_overlay_width
                     visual_width=calculate_visual_overlay_width(output_width, visual["scale"])
                     x,y=overlay_xy[visual["position"]]
@@ -1620,8 +1620,8 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 mix_labels=["base"]
                 for track_no, track in enumerate(validated_tracks):
                     audio_item=st.session_state.timeline_audio[track["index"]]
-                    audio_path=td/f"audio_track_{track_no}{Path(audio_item['name']).suffix or '.mp3'}"
-                    audio_path.write_bytes(audio_item["source"].getvalue())
+                    audio_path=td/f"audio_track_{track_no}{safe_file_suffix(audio_item['name'], {'.mp3', '.wav', '.m4a', '.aac', '.ogg'}, '.mp3')}"
+                    save_bounded_fileobj(audio_item["source"], audio_path, MAX_TIMELINE_MEDIA_BYTES)
                     input_no=track_no+track_input_offset
                     audio_inputs += ["-i",str(audio_path)]
                     label=f"track{track_no}"
@@ -1855,8 +1855,8 @@ if ordered:
             try:
                 ffmpeg = __import__("imageio_ffmpeg").get_ffmpeg_exe()
                 with tempfile.TemporaryDirectory() as wave_dir:
-                    wave_path = Path(wave_dir) / (Path(item["name"]).stem + (Path(item["name"]).suffix or ".mp3"))
-                    wave_path.write_bytes(item["source"].getvalue())
+                    wave_path = Path(wave_dir) / ("waveform" + safe_file_suffix(item["name"], {".mp3", ".wav", ".m4a", ".aac", ".ogg"}, ".mp3"))
+                    save_bounded_fileobj(item["source"], wave_path, MAX_TIMELINE_MEDIA_BYTES)
                     decoded = subprocess.run([ffmpeg, "-v", "error", "-i", str(wave_path), "-vn", "-ac", "1", "-ar", "1000", "-t", "1800", "-f", "s16le", "pipe:1"], capture_output=True, timeout=45)
                     if decoded.returncode == 0 and decoded.stdout:
                         samples = array.array("h")
