@@ -1642,7 +1642,7 @@ def validate_title_overlay(title: str, start: float, end: float, timeline_durati
             "opacity": opacity, "position": position}
 
 
-def srt_to_ass_content(srt_text: str, font_size: int = 36, position: str = "bottom", duration: float | None = None) -> str:
+def srt_to_ass_content(srt_text: str, font_size: int = 36, position: str = "bottom", duration: float | None = None, offset: float = 0.0) -> str:
     """Convert basic SRT cues into a styled ASS subtitle file, validating cue timing."""
     import re
     font_size = int(font_size)
