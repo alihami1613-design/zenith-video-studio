@@ -1202,6 +1202,8 @@ aspect_label = st.selectbox(
     key="timeline_export_aspect_ratio",
 )
 output_width, output_height = aspect_presets[aspect_label]
+export_quality = st.select_slider(tr("کیفیت خروجی", "Export quality"), options=["Fast","Balanced","High"], value="Balanced", key="tl_export_quality")
+export_crf={"Fast":28,"Balanced":24,"High":18}[export_quality]
 from timeline import build_export_canvas_filter
 base_video_filter = build_export_canvas_filter(output_width, output_height, 30)
 export_video_filter = base_video_filter + ("," + video_color_filter if video_color_filter else "")
@@ -1292,7 +1294,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     gap=str(item["duration"])
                     cmd=[ffmpeg,"-y","-f","lavfi","-i",f"color=c=black:s={output_width}x{output_height}:r=30:d={gap}",
                          "-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=44100",
-                         "-t",gap,"-c:v","libx264","-preset","ultrafast","-crf","24",
+                         "-t",gap,"-c:v","libx264","-preset","ultrafast","-crf",str(export_crf),
                          "-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2",
                          "-shortest","-movflags","+faststart",str(seg)]
                 else:
@@ -1362,7 +1364,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     clip_fade = build_video_fade_filter(length, float(c.get("fade_in_video", 0.0)), float(c.get("fade_out_video", 0.0)))
                     if clip_fade:
                         clip_export_filter += "," + clip_fade
-                    cmd += ["-vf",clip_export_filter,"-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2","-shortest","-movflags","+faststart",str(seg)]
+                    cmd += ["-vf",clip_export_filter,"-c:v","libx264","-preset","ultrafast","-crf",str(export_crf),"-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2","-shortest","-movflags","+faststart",str(seg)]
                 rr=subprocess.run(cmd,capture_output=True,text=True,timeout=300)
                 if rr.returncode or not seg.exists():
                     detail=(rr.stderr or "نامشخص")[-1200:]
@@ -1402,7 +1404,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 rr=subprocess.run(
                     [ffmpeg,"-y",*xfade_inputs,"-filter_complex",";".join(graph_parts),
                      "-map",f"[{last_video}]","-map",f"[{last_audio}]",
-                     "-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p",
+                     "-c:v","libx264","-preset","ultrafast","-crf",str(export_crf),"-pix_fmt","yuv420p",
                      "-c:a","aac","-b:a","128k","-ar","44100","-ac","2",
                      "-movflags","+faststart",str(joined)],
                     capture_output=True,text=True,timeout=600,
@@ -1455,7 +1457,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         [ffmpeg,"-y","-i",str(final),*visual_input,
                          "-filter_complex",visual_chain,"-map","[v]","-map","0:a?",
                          "-t",f"{timeline_duration:.3f}",
-                         "-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p",
+                         "-c:v","libx264","-preset","ultrafast","-crf",str(export_crf),"-pix_fmt","yuv420p",
                          "-c:a","copy","-movflags","+faststart",str(layered)],
                         capture_output=True,text=True,timeout=600,
                     )
@@ -1538,7 +1540,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 if title_exit_animation=="zoom": title_filters[0]+=",scale=w='iw*min(max((t-"+f"{title_cfg['end']:.3f})/{exit_d:.3f}+1,0),1)':h='ih*min(max((t-"+f"{title_cfg['end']:.3f})/{exit_d:.3f}+1,0),1)':eval=frame"
                 title_filters[0]+=f"[tit];[0:v][tit]overlay=x='{x_expr}':y='{y_expr}':enable='between(t,{title_cfg['start']:.3f},{title_cfg['end']:.3f})':eof_action=repeat[v]"
                 title_render=td/"title_render.mp4"
-                rr=subprocess.run([ffmpeg,"-y","-i",str(final),"-loop","1","-i",str(title_png),"-filter_complex",title_filters[0],"-map","[v]","-map","0:a?","-t",f"{timeline_duration:.3f}","-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",str(title_render)],capture_output=True,text=True,timeout=600)
+                rr=subprocess.run([ffmpeg,"-y","-i",str(final),"-loop","1","-i",str(title_png),"-filter_complex",title_filters[0],"-map","[v]","-map","0:a?","-t",f"{timeline_duration:.3f}","-c:v","libx264","-preset","ultrafast","-crf",str(export_crf),"-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",str(title_render)],capture_output=True,text=True,timeout=600)
                 if rr.returncode or not title_render.exists(): raise RuntimeError("Title overlay render failed: "+(rr.stderr or "unknown")[-1500:])
                 final=title_render
             if subtitle_enabled and subtitle_file:
@@ -1549,7 +1551,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 ass_path.write_text(ass_content,encoding="utf-8")
                 ass_escaped=str(ass_path).replace("\\\\","/").replace(":","\\\\:").replace("'","\\\\'")
                 subtitle_render=td/"subtitle_render.mp4"
-                rr=subprocess.run([ffmpeg,"-y","-i",str(final),"-vf",f"subtitles=filename='{ass_escaped}'","-map","0:v","-map","0:a?","-t",f"{timeline_duration:.3f}","-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",str(subtitle_render)],capture_output=True,text=True,timeout=600)
+                rr=subprocess.run([ffmpeg,"-y","-i",str(final),"-vf",f"subtitles=filename='{ass_escaped}'","-map","0:v","-map","0:a?","-t",f"{timeline_duration:.3f}","-c:v","libx264","-preset","ultrafast","-crf",str(export_crf),"-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",str(subtitle_render)],capture_output=True,text=True,timeout=600)
                 if rr.returncode or not subtitle_render.exists(): raise RuntimeError("Subtitle render failed: "+(rr.stderr or "unknown")[-1500:])
                 final=subtitle_render
             if audio_tracks:
