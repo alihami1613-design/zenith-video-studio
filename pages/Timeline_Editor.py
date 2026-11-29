@@ -274,6 +274,18 @@ with right_panel:
             float(active.get("color_gamma", 1.0)), 0.01,
             key=f"clip_grade_gamma_{active_id}"
         )
+        active["color_temperature"] = st.slider(
+            tr("دمای رنگ", "Color temperature"), -100, 100,
+            int(active.get("color_temperature", 0)), 1,
+            key=f"clip_grade_temperature_{active_id}",
+            help=tr("مقادیر مثبت گرم‌تر و منفی سردتر هستند.", "Positive values are warmer; negative values are cooler.")
+        )
+        active["color_tint"] = st.slider(
+            tr("ته‌رنگ سبز/ارغوانی", "Green / magenta tint"), -100, 100,
+            int(active.get("color_tint", 0)), 1,
+            key=f"clip_grade_tint_{active_id}"
+        )
+
 
     else:
         st.markdown('<div class="zenith-muted">'+tr("برای نمایش تنظیمات، رسانه وارد کن.","Import media to inspect clip settings.")+'</div>', unsafe_allow_html=True)
@@ -1087,9 +1099,16 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         float(c.get("color_saturation", 1.0)),
                         float(c.get("color_gamma", 1.0)),
                     )
+                    from timeline import build_video_color_balance_filter
+                    clip_balance_filter = build_video_color_balance_filter(
+                        float(c.get("color_temperature", 0)),
+                        float(c.get("color_tint", 0)),
+                    )
                     clip_export_filter = build_clip_video_filter(
                         base_video_filter, video_color_filter, clip_color_filter
                     )
+                    if clip_balance_filter:
+                        clip_export_filter += "," + clip_balance_filter
                     cmd += ["-vf",clip_export_filter,"-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2","-shortest","-movflags","+faststart",str(seg)]
                 rr=subprocess.run(cmd,capture_output=True,text=True,timeout=300)
                 if rr.returncode or not seg.exists():
