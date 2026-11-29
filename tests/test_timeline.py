@@ -436,10 +436,10 @@ def test_snap_clip_start_does_not_snap_outside_threshold_or_create_overlap():
     unchanged = snap_clip_start(clips, 1, 5.7, threshold=0.1)
     assert unchanged["start"] == 5.7
 
-    # The nearest edge is A's end at 4; snapping there would overlap A,
-    # so the helper must leave the proposed position untouched.
+    # Snapping to timeline zero would overlap A, so the helper must leave
+    # the proposed position untouched.
     no_overlap = snap_clip_start(clips, 1, 0.08, threshold=0.15)
-    assert no_overlap["start"] == 4.08
+    assert no_overlap["start"] == 0.08
 
 
 def test_snap_clip_start_validates_parameters_and_source_timeline():
