@@ -408,6 +408,9 @@ def test_ripple_delete_rejects_invalid_index_and_overlapping_source_timeline():
 def test_snap_clip_start_to_zero_and_other_clip_edges_preserves_duration():
     from timeline import snap_clip_start
 
+    at_zero = snap_clip_start([{"name": "solo", "start": 0.08, "trim_in": 0, "trim_out": 2}], 0, 0.08, 0.15)
+    assert at_zero["start"] == 0.0
+
     clips = [
         {"name": "A", "start": 0.0, "trim_in": 0, "trim_out": 4, "duration": 4},
         {"name": "B", "start": 4.12, "trim_in": 1, "trim_out": 5, "duration": 4},
