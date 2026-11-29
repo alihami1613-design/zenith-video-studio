@@ -152,6 +152,14 @@ def test_lunavera_music_uploader_has_an_explicit_channel_scoped_key():
 
 
 
+def test_timeline_video_probe_errors_reject_import_but_unknown_duration_keeps_placeholder():
+    source = read("pages/Timeline_Editor.py")
+    assert "except Exception as exc:" in source
+    assert "Could not validate video file {f.name}; it was not added: {exc}" in source
+    assert "source_duration = None" not in source
+    assert "initial_duration = source_duration or 5.0" in source
+
+
 def test_timeline_import_deduplicates_by_upload_identity_not_filename():
     source = read("pages/Timeline_Editor.py")
     assert "existing_media_uploads = {" in source
