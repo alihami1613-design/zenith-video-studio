@@ -109,7 +109,7 @@ def validate_audio_input(ffmpeg, path, timeout=60):
     )
     diagnostic = (result.stderr or "") + "\n" + (result.stdout or "")
     has_audio = any(
-        "Stream #" in line and re.search(r"\\bAudio:", line, re.IGNORECASE)
+        "Stream #" in line and re.search(r"\bAudio:", line, re.IGNORECASE)
         for line in diagnostic.splitlines()
     )
     if not has_audio:
