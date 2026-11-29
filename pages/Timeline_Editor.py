@@ -5,7 +5,7 @@ import subprocess
 import json
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, ffmpeg_has_video_stream, ffmpeg_has_audio_stream, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history, set_bounded_cache_item, prune_cache_items, prune_track_widget_state, prune_clip_widget_state
+from timeline import build_timeline_plan, build_transition_plan, calculate_unique_media_bytes, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, ffmpeg_has_video_stream, ffmpeg_has_audio_stream, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history, set_bounded_cache_item, prune_cache_items, prune_track_widget_state, prune_clip_widget_state
 from streamlit_sortables import sort_items
 from timeline_drag_component import timeline_drag
 from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_fileobj, should_inline_preview, MAX_INLINE_VIDEO_PREVIEW_BYTES, MAX_INLINE_AUDIO_PREVIEW_BYTES, uploaded_file_identity
@@ -153,14 +153,17 @@ st.subheader(tr("۱ — وارد کردن رسانه", "1 — Import media"))
 videos = st.file_uploader(tr("ویدئوها (V1)", "Videos (V1)"), type=["mp4","mov","mkv","avi","webm"], accept_multiple_files=True, key="tl_v")
 audios = st.file_uploader(tr("فایل‌های صوتی", "Audio files"), type=["mp3","wav","m4a","aac","ogg"], accept_multiple_files=True, key="tl_a")
 if st.button(tr("افزودن رسانه", "Add media")):
-    existing_video_uploads = {x.get("upload_id") for x in st.session_state.timeline_video}
-    existing_audio_uploads = {x.get("upload_id") for x in st.session_state.timeline_audio}
-    pending_videos = [f for f in (videos or []) if uploaded_file_identity(f) not in existing_video_uploads]
-    pending_audios = [f for f in (audios or []) if uploaded_file_identity(f) not in existing_audio_uploads]
+    existing_media_uploads = {
+        x.get("upload_id")
+        for x in st.session_state.timeline_video + st.session_state.timeline_audio + st.session_state.timeline_visual
+        if x.get("upload_id")
+    }
+    pending_videos = [f for f in (videos or []) if uploaded_file_identity(f) not in existing_media_uploads]
+    pending_audios = [f for f in (audios or []) if uploaded_file_identity(f) not in existing_media_uploads]
     accepted_videos = []
     accepted_audios = []
     rejected = [f for f in pending_videos + pending_audios if int(f.size) > MAX_TIMELINE_MEDIA_BYTES]
-    current_media_bytes = sum(int(item.get("size", 0)) for item in st.session_state.timeline_video + st.session_state.timeline_audio)
+    current_media_bytes = calculate_unique_media_bytes(st.session_state.timeline_video, st.session_state.timeline_audio, st.session_state.timeline_visual)
     remaining_media_bytes = max(0, MAX_TIMELINE_TOTAL_MEDIA_BYTES - current_media_bytes)
     for asset in pending_videos + pending_audios:
         asset_size = int(asset.size)
@@ -1264,8 +1267,22 @@ visual_state_before = timeline_edit_state()
 visual_tracks=[]
 position_values=["بالا راست", "بالا چپ", "مرکز", "پایین راست", "پایین چپ"]
 position_labels={"بالا راست":"Top right","بالا چپ":"Top left","مرکز":"Center","پایین راست":"Bottom right","پایین چپ":"Bottom left"}
-visual_total_bytes = sum(int(item.get("size", 0)) for item in st.session_state.timeline_video + st.session_state.timeline_audio)
+visual_total_bytes = calculate_unique_media_bytes(st.session_state.timeline_video, st.session_state.timeline_audio)
+visual_counted_uploads = {
+    item.get("upload_id")
+    for item in st.session_state.timeline_video + st.session_state.timeline_audio
+    if item.get("upload_id")
+}
+seen_overlay_uploads = set()
 for visual_idx, visual_file in enumerate(overlay_media or []):
+    upload_id = uploaded_file_identity(visual_file)
+    if upload_id in seen_overlay_uploads:
+        st.warning(tr(
+            f"فایل لایه {visual_file.name} تکراری است و فقط یک بار اضافه می‌شود.",
+            f"Duplicate visual layer {visual_file.name} was skipped."
+        ))
+        continue
+    seen_overlay_uploads.add(upload_id)
     visual_size = int(visual_file.size)
     if visual_size > MAX_TIMELINE_MEDIA_BYTES:
         st.error(tr(
@@ -1273,7 +1290,7 @@ for visual_idx, visual_file in enumerate(overlay_media or []):
             f"Visual layer {visual_file.name} exceeds the 200 MiB per-file limit and was skipped."
         ))
         continue
-    if visual_total_bytes + visual_size > MAX_TIMELINE_TOTAL_MEDIA_BYTES:
+    if upload_id not in visual_counted_uploads and visual_total_bytes + visual_size > MAX_TIMELINE_TOTAL_MEDIA_BYTES:
         st.error(tr(
             f"افزودن لایه {visual_file.name} از سقف مجموع ۱ گیگابایت رسانه تایم‌لاین عبور می‌کند.",
             f"Adding visual layer {visual_file.name} would exceed the 1 GiB total timeline media limit."
@@ -1288,8 +1305,9 @@ for visual_idx, visual_file in enumerate(overlay_media or []):
                 f"Visual image {visual_file.name} is invalid or exceeds the 20-megapixel limit: {image_error}"
             ))
             continue
-    visual_total_bytes += visual_size
-    upload_id = uploaded_file_identity(visual_file)
+    if upload_id not in visual_counted_uploads:
+        visual_total_bytes += visual_size
+        visual_counted_uploads.add(upload_id)
     previous_visual = next((item for item in st.session_state.timeline_visual if item.get("upload_id") == upload_id), {})
     visual_id = str(previous_visual.get("visual_id") or uuid.uuid4().hex)
     with st.expander(f"V{visual_idx+2} · {visual_file.name}", expanded=(visual_idx==0)):
