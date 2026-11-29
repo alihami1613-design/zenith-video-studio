@@ -2935,3 +2935,37 @@ def test_validate_output_file_rejects_real_corrupt_mp4(tmp_path):
     corrupt.write_bytes(b"this is not an mp4 container")
     with pytest.raises(ValueError, match="not valid or fully decodable"):
         validate_output_file(corrupt, ffmpeg=imageio_ffmpeg.get_ffmpeg_exe())
+
+
+def test_validate_image_file_accepts_normal_image_and_reports_dimensions(tmp_path):
+    from PIL import Image
+    from download_utils import validate_image_file
+
+    path = tmp_path / "normal.png"
+    Image.new("RGB", (320, 240), "white").save(path)
+    assert validate_image_file(path) == (320, 240)
+
+
+def test_validate_image_file_rejects_excessive_pixel_dimensions(tmp_path):
+    from PIL import Image
+    from download_utils import validate_image_file
+
+    path = tmp_path / "large_dimensions.png"
+    Image.new("RGB", (100, 80), "white").save(path)
+    try:
+        validate_image_file(path, max_pixels=5000)
+        assert False, "Expected excessive pixel dimensions to be rejected"
+    except ValueError as exc:
+        assert "pixel" in str(exc).lower()
+
+
+def test_validate_image_file_rejects_invalid_image(tmp_path):
+    from download_utils import validate_image_file
+
+    path = tmp_path / "not_an_image.png"
+    path.write_bytes(b"not an image")
+    try:
+        validate_image_file(path)
+        assert False, "Expected invalid image to be rejected"
+    except ValueError as exc:
+        assert "invalid" in str(exc).lower()
