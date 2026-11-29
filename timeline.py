@@ -1731,3 +1731,23 @@ def prune_cache_items(cache: dict, valid_keys) -> dict:
         if key not in keep:
             cache.pop(key, None)
     return cache
+
+
+
+def prune_track_widget_state(session_state, active_audio_ids, active_visual_ids) -> int:
+    """Drop widget state for audio/visual tracks that are no longer in the timeline."""
+    active_by_prefix = {
+        "aud_": {str(asset_id) for asset_id in active_audio_ids},
+        "visual_": {str(visual_id) for visual_id in active_visual_ids},
+    }
+    removed = 0
+    for key in list(session_state.keys()):
+        key_text = str(key)
+        for prefix, active_ids in active_by_prefix.items():
+            if key_text.startswith(prefix):
+                asset_id = key_text.rsplit("_", 1)[-1]
+                if asset_id not in active_ids:
+                    session_state.pop(key, None)
+                    removed += 1
+                break
+    return removed
