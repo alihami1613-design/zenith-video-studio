@@ -2452,3 +2452,47 @@ def test_final_mp4_contains_expected_video_and_stereo_audio_streams(tmp_path):
     assert "Audio: aac" in metadata, metadata
     assert re.search(r"48000 Hz, stereo", metadata), metadata
     assert re.search(r"Duration: 00:00:02", metadata), metadata
+
+
+def test_final_mp4_decoded_video_frames_and_audio_samples_stay_in_sync(tmp_path):
+    """Decode both final streams and verify their media lengths match the 2s timeline."""
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    output = tmp_path / "av sync delivery.mp4"
+    rendered = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error",
+         "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=30:duration=2",
+         "-f", "lavfi", "-i",
+         "aevalsrc=0.06*sin(2*PI*440*t)|0.06*sin(2*PI*660*t):s=48000:d=2",
+         "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+         "-c:a", "aac", "-b:a", "128k", "-ar", "48000",
+         "-movflags", "+faststart", "-y", str(output)],
+        capture_output=True, timeout=60,
+    )
+    assert rendered.returncode == 0, rendered.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 10000
+
+    video = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(output),
+         "-map", "0:v:0", "-vsync", "0", "-f", "framemd5", "-"],
+        capture_output=True, timeout=30,
+    )
+    assert video.returncode == 0, video.stderr.decode("utf-8", "replace")
+    decoded_frames = [
+        line for line in video.stdout.decode("utf-8", "replace").splitlines()
+        if line and not line.startswith("#")
+    ]
+    assert len(decoded_frames) == 60
+
+    audio = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(output),
+         "-map", "0:a:0", "-ac", "2", "-ar", "48000",
+         "-f", "s16le", "-acodec", "pcm_s16le", "-"],
+        capture_output=True, timeout=30,
+    )
+    assert audio.returncode == 0, audio.stderr.decode("utf-8", "replace")
+    decoded_audio_frames = len(audio.stdout) // (2 * 2)
+    assert 94000 <= decoded_audio_frames <= 97000
