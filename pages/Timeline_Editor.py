@@ -2151,3 +2151,9 @@ prune_track_widget_state(
     [item["asset_id"] for item in st.session_state.timeline_audio],
     [item["visual_id"] for item in st.session_state.timeline_visual],
 )
+
+# Release per-clip widget state after a video clip is removed.
+prune_clip_widget_state(
+    st.session_state,
+    [item["clip_id"] for item in st.session_state.timeline_video],
+)
