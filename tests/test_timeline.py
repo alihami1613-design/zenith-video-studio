@@ -1142,3 +1142,23 @@ def test_audio_bus_space_filter_rejects_invalid_settings():
             pass
         else:
             raise AssertionError("Invalid audio bus space settings must be rejected")
+
+
+
+def test_audio_bus_stereo_width_filter_builds_mid_side_control():
+    from timeline import build_audio_bus_stereo_width_filter
+    assert build_audio_bus_stereo_width_filter(True, 0.0) == "stereotools=mlev=1.000000:slev=0.000000"
+    assert build_audio_bus_stereo_width_filter(True, 1.0) == "stereotools=mlev=1.000000:slev=1.000000"
+    assert build_audio_bus_stereo_width_filter(True, 1.5) == "stereotools=mlev=1.000000:slev=1.500000"
+    assert build_audio_bus_stereo_width_filter(False, 1.5) is None
+
+
+def test_audio_bus_stereo_width_filter_rejects_invalid_settings():
+    from timeline import build_audio_bus_stereo_width_filter
+    for value in (-0.1, 2.1, float("nan"), float("inf")):
+        try:
+            build_audio_bus_stereo_width_filter(True, value)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid audio bus stereo width must be rejected")
