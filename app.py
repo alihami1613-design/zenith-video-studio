@@ -101,17 +101,17 @@ with st.sidebar:
  st.selectbox(T("lang"),["fa","en"],format_func=lambda x:"فارسی" if x=="fa" else "English",key="ui_lang")
  st.header(T("projects"))
  projects=load_projects()
- selected=st.selectbox(T("choose"),[T("new")]+[p["id"] for p in projects],format_func=lambda x:T("new") if x==T("new") else next((p.get("title",x) for p in projects if p["id"]==x),x))
+ selected=st.selectbox(T("choose"),[T("new")]+[p["id"] for p in projects],format_func=lambda x:T("new") if x==T("new") else next((p.get("title",x) for p in projects if p["id"]==x),x),key="dashboard_selected_project")
 st.title("🎬 "+T("title"))
 st.caption(T("subtitle"))
 if selected==T("new"):
  st.subheader(T("create"))
- with st.form("new_project"):
-  title=st.text_input(T("title_field"))
-  content_type=st.radio(T("type"),T("types"),horizontal=True)
-  brand=st.selectbox(T("brand"),T("brands"))
-  language=st.selectbox(T("output_lang"),T("languages"))
-  topic=st.text_area(T("topic"),height=140)
+ with st.form("new_project", clear_on_submit=False):
+  title=st.text_input(T("title_field"),key="dashboard_new_project_title")
+  content_type=st.radio(T("type"),T("types"),horizontal=True,key="dashboard_new_project_type")
+  brand=st.selectbox(T("brand"),T("brands"),key="dashboard_new_project_brand")
+  language=st.selectbox(T("output_lang"),T("languages"),key="dashboard_new_project_language")
+  topic=st.text_area(T("topic"),height=140,key="dashboard_new_project_topic")
   submitted=st.form_submit_button(T("create_btn"))
  if submitted:
   if not title.strip() or not topic.strip(): st.error(T("missing"))
