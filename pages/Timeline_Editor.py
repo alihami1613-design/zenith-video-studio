@@ -552,12 +552,31 @@ st.caption(tr("کمپرسور فقط هنگام فعال‌سازی روی می�
 limiter_enabled=st.checkbox(tr("محافظت از پیک خروجی (Limiter)", "Protect output peaks (Limiter)"),value=True,key="mix_limiter_enabled")
 limiter_ceiling=st.slider(tr("سقف پیک خروجی", "Output peak ceiling"),0.10,1.00,0.95,0.01,key="mix_limiter_ceiling",disabled=not limiter_enabled)
 st.caption(tr("Limiter پس از کمپرسور قرار می‌گیرد و پیک‌های باقی‌مانده را محدود می‌کند.", "The limiter follows compression and controls remaining peaks."))
+bus_labels = {
+    "music": tr("موسیقی", "Music"),
+    "sfx": tr("افکت صوتی", "Sound Effects"),
+    "ambience": tr("فضاسازی", "Ambience"),
+    "dialogue": tr("گفتار", "Dialogue"),
+}
+st.markdown("#### " + tr("گروه‌بندی صدا (Audio Bus)", "Audio Bus Groups"))
+st.caption(tr("ترک‌ها را به گروه‌های مستقل وصل کن؛ Gain، Mute و Solo هر گروه روی تمام ترک‌های همان گروه اثر می‌گذارد.", "Route tracks into logical groups. Each bus Gain, Mute and Solo affects every track assigned to that group."))
+bus_settings = {}
+bus_cols = st.columns(4)
+for bus_no, bus_name in enumerate(("music", "sfx", "ambience", "dialogue")):
+    with bus_cols[bus_no]:
+        st.markdown(f"**{bus_labels[bus_name]}**")
+        bus_enabled = st.checkbox(tr("فعال", "Enabled"), value=st.session_state.get(f"audio_bus_{bus_name}_enabled", True), key=f"audio_bus_{bus_name}_enabled")
+        bus_solo = st.checkbox("Solo", value=st.session_state.get(f"audio_bus_{bus_name}_solo", False), key=f"audio_bus_{bus_name}_solo")
+        bus_gain = st.slider(tr("Gain گروه", "Bus Gain"), 0.0, 2.0, float(st.session_state.get(f"audio_bus_{bus_name}_gain", 1.0)), 0.05, key=f"audio_bus_{bus_name}_gain")
+        bus_settings[bus_name] = {"enabled": bus_enabled, "solo": bus_solo, "gain": bus_gain}
+
 audio_tracks=[]
 for audio_idx, audio_item in enumerate(st.session_state.timeline_audio):
     with st.expander(f"A{audio_idx+1} · {audio_item['name']}", expanded=(audio_idx==0)):
         enabled=st.checkbox(tr("فعال‌سازی این لایه", "Enable this track"),value=audio_item.get("enabled",True),key=f"aud_enabled_{audio_idx}")
         solo=st.checkbox(tr("شنیدن فقط این ترک (Solo)", "Solo this track"),value=audio_item.get("solo",False),key=f"aud_solo_{audio_idx}")
         audio_item.update({"enabled":enabled,"solo":solo})
+        bus=st.selectbox(tr("گروه صدا (Bus)", "Audio Bus"), options=["music","sfx","ambience","dialogue"], index=["music","sfx","ambience","dialogue"].index(audio_item.get("bus","music") if audio_item.get("bus","music") in {"music","sfx","ambience","dialogue"} else "music"), format_func=lambda value: bus_labels[value], key=f"aud_bus_{audio_idx}")
         track_cols=st.columns(4)
         gain=track_cols[0].slider(tr("بلندی صدا", "Track volume"),0.0,2.0,float(audio_item.get("gain",0.35)),0.05,key=f"aud_gain_{audio_idx}")
         pan=track_cols[1].slider(tr("چپ / راست", "Pan · L/R"),-1.0,1.0,float(audio_item.get("pan",0.0)),0.05,key=f"aud_pan_{audio_idx}")
@@ -568,12 +587,14 @@ for audio_idx, audio_item in enumerate(st.session_state.timeline_audio):
         fade_out=fade_cols[1].number_input(tr("Fade Out (ثانیه)", "Fade Out (seconds)"),min_value=0.0,max_value=10.0,value=float(audio_item.get("fade_out",0.0)),step=0.1,key=f"aud_fo_{audio_idx}")
         duck_strength=st.slider(tr("میزان کاهش زیر صدای گوینده", "Ducking amount under narration"),0,100,int(audio_item.get("duck_strength",100)),5,key=f"aud_duck_strength_{audio_idx}",disabled=not voice_ducking_enabled)
         st.caption(tr("صفر = بدون کاهش خودکار؛ ۱۰۰٪ = شدت کامل تنظیم عمومی Voice Ducking.", "0 = no automatic ducking; 100% = full global Voice Ducking strength."))
-        audio_item.update({"enabled":enabled,"solo":solo,"gain":gain,"pan":pan,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out,"duck_strength":duck_strength})
+        audio_item.update({"enabled":enabled,"solo":solo,"bus":bus,"gain":gain,"pan":pan,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out,"duck_strength":duck_strength})
         if enabled:
             audio_tracks.append({"index":audio_idx,"gain":gain,"pan":pan,"solo":solo,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out,
-                                 "duck_strength":duck_strength,"volume_points": list(audio_item.get("volume_points", []))})
+                                 "duck_strength":duck_strength,"bus":bus,"volume_points": list(audio_item.get("volume_points", []))})
 if any(track.get("solo") for track in audio_tracks):
     audio_tracks = [track for track in audio_tracks if track.get("solo")]
+from timeline import apply_audio_bus_settings
+audio_tracks = apply_audio_bus_settings(audio_tracks, bus_settings)
 if [{k:v for k,v in x.items() if k != "source"} for x in st.session_state.timeline_audio] != [{k:v for k,v in x.items() if k != "source"} for x in audio_state_before["audio"]]:
     record_timeline_snapshot(audio_state_before)
 
@@ -839,7 +860,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     chain=(f"[{input_no}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,"
                            f"pan=stereo|c0={left_gain:.6f}*c0|c1={right_gain:.6f}*c1,"
                            f"asetpts=PTS-STARTPTS,atrim=duration={track_duration:.3f},"
-                           f"volume='{track['gain']:.6f}*({track['volume_expression']})':eval=frame,")
+                           f"volume='{track['gain'] * track['bus_gain']:.6f}*({track['volume_expression']})':eval=frame,")
                     if fade_parts:
                         chain += ",".join(fade_parts)+","
                     chain += f"adelay={int(round(track['start']*1000))}:all=1,apad,atrim=duration={timeline_duration:.3f}[{label}]"
@@ -854,7 +875,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     for track_no, sidechain_label in enumerate(sidechain_labels):
                         source_label=f"track{track_no}"
                         ducked_label=f"ducked{track_no}"
-                        strength=max(0.0,min(1.0,float(track.get("duck_strength",100))/100.0))
+                        strength=max(0.0,min(1.0,float(validated_tracks[track_no].get("duck_strength",100))/100.0))
                         track_duck_filter=build_voice_ducking_filter(voice_ducking_enabled and strength>0,duck_threshold,1.0+(duck_ratio-1.0)*strength,duck_attack,duck_release,duck_makeup)
                         if track_duck_filter:
                             filter_parts.append(f"[{source_label}][{sidechain_label}]{track_duck_filter}[{ducked_label}]")
