@@ -154,10 +154,9 @@ def test_lunavera_music_uploader_has_an_explicit_channel_scoped_key():
 
 def test_timeline_import_deduplicates_by_upload_identity_not_filename():
     source = read("pages/Timeline_Editor.py")
-    assert "existing_video_uploads = {x.get(\"upload_id\")" in source
-    assert "existing_audio_uploads = {x.get(\"upload_id\")" in source
-    assert "uploaded_file_identity(f) not in existing_video_uploads" in source
-    assert "uploaded_file_identity(f) not in existing_audio_uploads" in source
+    assert "existing_media_uploads = {" in source
+    assert "st.session_state.timeline_video + st.session_state.timeline_audio + st.session_state.timeline_visual" in source
+    assert "uploaded_file_identity(f) not in existing_media_uploads" in source
     assert '"clip_id": uuid.uuid4().hex, "upload_id": uploaded_file_identity(f)' in source
     assert '"asset_id": uuid.uuid4().hex, "upload_id": uploaded_file_identity(f)' in source
 
