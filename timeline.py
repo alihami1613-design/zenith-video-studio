@@ -389,32 +389,37 @@ def snap_clip_start(
 
 
 
-def snapshot_timeline(clips: list[dict]) -> list[dict]:
-    """Copy clip edit records while preserving references to uploaded media objects."""
-    return [dict(clip) for clip in clips]
+def snapshot_timeline(state):
+    """Snapshot clip and track edit records while preserving media object references."""
+    if isinstance(state, dict):
+        return {
+            key: [dict(item) for item in value] if isinstance(value, list) else value
+            for key, value in state.items()
+        }
+    return [dict(clip) for clip in state]
 
 
-def push_timeline_history(undo_stack: list, redo_stack: list, clips: list[dict], limit: int = 50) -> None:
-    """Save the current timeline before an edit and invalidate the redo branch."""
+def push_timeline_history(undo_stack: list, redo_stack: list, state, limit: int = 50) -> None:
+    """Save the current timeline state before an edit and invalidate the redo branch."""
     if isinstance(limit, bool) or int(limit) < 1:
         raise ValueError("History limit must be a positive integer.")
-    undo_stack.append(snapshot_timeline(clips))
+    undo_stack.append(snapshot_timeline(state))
     if len(undo_stack) > int(limit):
         del undo_stack[:len(undo_stack) - int(limit)]
     redo_stack.clear()
 
 
-def undo_timeline_history(undo_stack: list, redo_stack: list, clips: list[dict]) -> list[dict]:
+def undo_timeline_history(undo_stack: list, redo_stack: list, state):
     """Restore the previous timeline state and preserve the current state for redo."""
     if not undo_stack:
-        return snapshot_timeline(clips)
-    redo_stack.append(snapshot_timeline(clips))
+        return snapshot_timeline(state)
+    redo_stack.append(snapshot_timeline(state))
     return snapshot_timeline(undo_stack.pop())
 
 
-def redo_timeline_history(undo_stack: list, redo_stack: list, clips: list[dict]) -> list[dict]:
+def redo_timeline_history(undo_stack: list, redo_stack: list, state):
     """Reapply the most recently undone timeline state."""
     if not redo_stack:
-        return snapshot_timeline(clips)
-    undo_stack.append(snapshot_timeline(clips))
+        return snapshot_timeline(state)
+    undo_stack.append(snapshot_timeline(state))
     return snapshot_timeline(redo_stack.pop())
