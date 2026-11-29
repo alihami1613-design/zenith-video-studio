@@ -675,3 +675,36 @@ def test_adjust_timed_track_clamps_timeline_and_keeps_one_frame():
             pass
         else:
             raise AssertionError("Invalid timed track edit must be rejected")
+
+
+
+def test_build_volume_expression_interpolates_and_holds_endpoints():
+    from timeline import build_volume_expression
+    expression = build_volume_expression(
+        [{"time": 0.0, "gain": 0.5}, {"time": 2.0, "gain": 1.5},
+         {"time": 4.0, "gain": 0.25}], 5.0
+    )
+    assert expression.startswith("if(lt(t,0.000000),0.500000,")
+    assert "if(lt(t,2.000000)" in expression
+    assert "(0.500000+(1.000000)*(t-0.000000)/2.000000)" in expression
+    assert expression.endswith("0.250000))")
+
+
+def test_build_volume_expression_empty_single_and_invalid_points():
+    from timeline import build_volume_expression
+    assert build_volume_expression([], 3.0) == "1"
+    assert build_volume_expression([{"time": 1, "gain": 0.4}], 3.0) == "0.400000"
+    invalid = [
+        ([{"time": -1, "gain": 1}], 3),
+        ([{"time": 1, "gain": 2.1}], 3),
+        ([{"time": float("nan"), "gain": 1}], 3),
+        ([{"time": 1, "gain": 1}, {"time": 1, "gain": 0.5}], 3),
+        ([], 0),
+    ]
+    for points, duration in invalid:
+        try:
+            build_volume_expression(points, duration)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid audio envelope must be rejected")
