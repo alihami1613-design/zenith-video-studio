@@ -8,7 +8,7 @@ from pathlib import Path
 from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
 from streamlit_sortables import sort_items
 from timeline_drag_component import timeline_drag
-from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_file_suffix
+from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_file_suffix, validate_output_file
 
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
 
@@ -740,8 +740,10 @@ if st.session_state.timeline_video:
                 result=subprocess.run(cmd,capture_output=True,text=True,timeout=240)
                 if result.returncode or not out.exists(): st.error(tr("برش ناموفق بود؛ احتمالاً کدک یا فرمت پشتیبانی نشده.", "Trim failed. The codec or format may be unsupported."))
                 else:
-                    data=out.read_bytes(); st.video(data)
-                    st.download_button(tr("دانلود کلیپ برش‌خورده", "Download trimmed clip"),data=data,file_name=Path(clip["name"]).stem+"_trim.mp4",mime="video/mp4")
+                    validate_output_file(out)
+                    st.video(str(out))
+                    with out.open("rb") as download_file:
+                        st.download_button(tr("دانلود کلیپ برش‌خورده", "Download trimmed clip"),data=download_file,file_name=Path(clip["name"]).stem+"_trim.mp4",mime="video/mp4")
         except Exception as e: st.error(tr("خطا", "Error") + f": {e}")
 
 st.subheader(tr("۵ — میکس چندلایه صدا", "5 — Multitrack audio mix"))
@@ -1775,8 +1777,11 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     detail=(rr.stderr or "unknown")[-1600:]
                     raise RuntimeError(f"{tr('محافظت از پیک خروجی ناموفق شد','Output peak protection failed')}: {detail}")
                 final=protected
-            data=final.read_bytes(); status.success(tr("رندر آماده شد.", "Render complete."))
-            st.video(data); st.download_button(tr("دانلود ویدئوی نهایی", "Download final video"),data=data,file_name="ZENITH_combined.mp4",mime="video/mp4")
+            validate_output_file(final)
+            status.success(tr("رندر آماده شد.", "Render complete."))
+            st.video(str(final))
+            with final.open("rb") as download_file:
+                st.download_button(tr("دانلود ویدئوی نهایی", "Download final video"),data=download_file,file_name="ZENITH_combined.mp4",mime="video/mp4")
             if analyze_rendered_mix:
                 try:
                     status.write(tr("در حال تحلیل صدای خروجی نهایی (حداکثر پنج دقیقه اول)...", "Analyzing final rendered audio (up to the first five minutes)..."))
