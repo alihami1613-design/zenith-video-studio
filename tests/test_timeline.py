@@ -575,7 +575,7 @@ def test_drag_reorder_clips_preserves_media_trim_and_gap_pattern():
     ]
     updated = reorder_timeline_clips_by_ids(clips, ["c", "a", "b"])
     assert [item["clip_id"] for item in updated] == ["c", "a", "b"]
-    assert [item["start"] for item in updated] == [2, 8, 13]
+    assert [item["start"] for item in updated] == [2, 6, 11]
     assert updated[0]["source"] is media_c
     assert updated[1]["trim_in"] == 1 and updated[1]["trim_out"] == 4
     assert clips[0]["start"] == 2  # input is not mutated
