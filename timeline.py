@@ -177,6 +177,55 @@ def estimate_audio_mix_peak(contributors: list[dict]) -> dict:
     }
 
 
+
+def estimate_audio_bus_peaks(contributors: list[dict], bus_settings: dict) -> dict:
+    """Estimate conservative per-bus and combined peaks after track and bus gain."""
+    allowed = ("music", "sfx", "ambience", "dialogue")
+    settings = {}
+    for bus in allowed:
+        raw = (bus_settings or {}).get(bus, {})
+        gain = float(raw.get("gain", 1.0))
+        enabled = bool(raw.get("enabled", True))
+        solo = bool(raw.get("solo", False))
+        if not math.isfinite(gain) or not 0.0 <= gain <= 2.0:
+            raise ValueError(f"Audio bus {bus} gain must be between 0 and 2.")
+        settings[bus] = {"gain": gain, "enabled": enabled, "solo": solo}
+    solo_buses = {bus for bus, cfg in settings.items() if cfg["enabled"] and cfg["solo"]}
+    solo_tracks = any(bool(item.get("solo", False)) for item in contributors)
+    prepared = {bus: [] for bus in allowed}
+    for position, item in enumerate(contributors):
+        bus = str(item.get("bus", "music")).strip().lower()
+        if bus not in settings:
+            raise ValueError(f"Audio track {position + 1} has an unsupported audio bus.")
+        if not bool(item.get("enabled", True)):
+            continue
+        if solo_tracks and not bool(item.get("solo", False)):
+            continue
+        cfg = settings[bus]
+        if not cfg["enabled"] or (solo_buses and bus not in solo_buses):
+            continue
+        peak = float(item.get("peak", 0.0))
+        gain = float(item.get("gain", 1.0))
+        if not math.isfinite(peak) or not 0.0 <= peak <= 1.0:
+            raise ValueError("Track peak must be finite and between 0 and 1.")
+        if not math.isfinite(gain) or not 0.0 <= gain <= 2.0:
+            raise ValueError("Track gain must be finite and between 0 and 2.")
+        prepared[bus].append(peak * gain * cfg["gain"])
+
+    def summarize(values):
+        linear = sum(values)
+        return {
+            "linear_peak": linear,
+            "dbfs": 20.0 * math.log10(max(linear, 1e-6)),
+            "risk": "high" if linear >= 1.0 else ("watch" if linear >= 0.8 else "low"),
+            "contributors": len(values),
+        }
+
+    per_bus = {bus: summarize(values) for bus, values in prepared.items()}
+    combined = summarize([value for values in prepared.values() for value in values])
+    return {"buses": per_bus, "combined": combined}
+
+
 def parse_loudnorm_stats(stderr: str) -> dict:
     """Parse measured input loudness values from FFmpeg loudnorm JSON output."""
     import json
