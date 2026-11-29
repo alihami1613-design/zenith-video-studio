@@ -4,7 +4,7 @@ from studio_i18n import setup_language, tr
 import subprocess
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead
 
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
 locale = setup_language()
@@ -62,6 +62,8 @@ if "timeline_video" not in st.session_state:
     st.session_state.timeline_video = []
 if "timeline_audio" not in st.session_state:
     st.session_state.timeline_audio = []
+for legacy_index, legacy_clip in enumerate(st.session_state.timeline_video):
+    legacy_clip.setdefault("clip_id", f"legacy-{legacy_index}-{legacy_clip.get('name', 'clip')}")
 
 def move_clip(index, direction):
     clips = st.session_state.timeline_video
@@ -86,7 +88,8 @@ if st.button(tr("افزودن رسانه", "Add media")):
                  for x in st.session_state.timeline_video),
                 default=0.0,
             )
-            st.session_state.timeline_video.append({"name":f.name,"size":f.size,"duration":5.0,"start":next_start,"trim_in":0.0,"trim_out":5.0,"source":f})
+            import uuid
+            st.session_state.timeline_video.append({"clip_id":uuid.uuid4().hex,"name":f.name,"size":f.size,"duration":5.0,"start":next_start,"trim_in":0.0,"trim_out":5.0,"source":f})
     for f in audios or []:
         if f.name not in [x["name"] for x in st.session_state.timeline_audio]:
             st.session_state.timeline_audio.append({"name":f.name,"size":f.size,"source":f})
@@ -153,22 +156,33 @@ st.markdown('<div class="zenith-status"><span>● '+tr("وضعیت: آماده",
 st.divider()
 st.subheader(tr("۲ — تنظیمات کلیپ و ابزارهای تدوین", "2 — Clip controls and editing tools"))
 for i, clip in enumerate(st.session_state.timeline_video):
-    with st.expander(f"V1 · {clip['name']}", expanded=False):
+    with st.expander(f"V1 · {clip['name']}" + (f" · {clip['segment_label']}" if clip.get("segment_label") else ""), expanded=False):
         col1,col2,col3 = st.columns(3)
-        clip["trim_in"] = col1.number_input(tr("شروع برش (ثانیه)", "Trim in (seconds)"), min_value=0.0, value=float(clip.get("trim_in",0)), step=.1, key=f"tin{i}")
-        clip["trim_out"] = col2.number_input(tr("پایان برش (ثانیه)", "Trim out (seconds)"), min_value=.1, value=max(float(clip.get("trim_out",5)),float(clip.get("trim_in",0))+.1), step=.1, key=f"tout{i}")
-        clip["start"] = col3.number_input(tr("شروع روی تایم‌لاین (ثانیه)", "Timeline start (seconds)"), min_value=0.0, value=float(clip.get("start",0)), step=.5, key=f"vstart{i}")
+        clip["trim_in"] = col1.number_input(tr("شروع برش (ثانیه)", "Trim in (seconds)"), min_value=0.0, value=float(clip.get("trim_in",0)), step=.1, key=f"tin{clip['clip_id']}")
+        clip["trim_out"] = col2.number_input(tr("پایان برش (ثانیه)", "Trim out (seconds)"), min_value=.1, value=max(float(clip.get("trim_out",5)),float(clip.get("trim_in",0))+.1), step=.1, key=f"tout{clip['clip_id']}")
+        clip["start"] = col3.number_input(tr("شروع روی تایم‌لاین (ثانیه)", "Timeline start (seconds)"), min_value=0.0, value=float(clip.get("start",0)), step=.5, key=f"vstart{clip['clip_id']}")
         if clip["trim_out"] > clip["trim_in"]:
             clip["duration"] = clip["trim_out"]-clip["trim_in"]
             st.write(tr("مدت انتخابی", "Selected duration") + f": {clip['duration']:.2f} s")
         else:
             st.error(tr("پایان برش باید از شروع بزرگ‌تر باشد.", "Trim out must be greater than trim in."))
+        can_split_here = float(clip.get("start", 0)) < playhead < float(clip.get("start", 0)) + float(clip.get("duration", 0))
+        if st.button(
+            tr("✂️ برش در محل نشانگر پخش", "✂️ Split at playhead"),
+            key=f"split{clip['clip_id']}",
+            disabled=not can_split_here,
+            help=tr("نشانگر پخش باید داخل همین کلیپ باشد.", "The playhead must be inside this clip."),
+        ):
+            left_segment, right_segment = split_clip_at_playhead(clip, playhead)
+            st.session_state.timeline_video[i:i+1] = [left_segment, right_segment]
+            st.session_state["monitor_clip"] = i
+            st.rerun()
         left,right = st.columns(2)
-        if left.button(tr("⬆️ جابه‌جایی به بالا", "⬆️ Move up"), key=f"up{i}"):
+        if left.button(tr("⬆️ جابه‌جایی به بالا", "⬆️ Move up"), key=f"up{clip['clip_id']}"):
             move_clip(i,-1); st.rerun()
-        if right.button(tr("⬇️ جابه‌جایی به پایین", "⬇️ Move down"), key=f"down{i}"):
+        if right.button(tr("⬇️ جابه‌جایی به پایین", "⬇️ Move down"), key=f"down{clip['clip_id']}"):
             move_clip(i,1); st.rerun()
-        if st.button(tr("حذف کلیپ", "Remove clip"),key=f"delete{i}"):
+        if st.button(tr("حذف این بخش", "Delete segment"),key=f"delete{clip['clip_id']}"):
             st.session_state.timeline_video.pop(i); st.rerun()
 
 st.subheader(tr("۳ — مانیتور صدا", "3 — Audio monitor"))
