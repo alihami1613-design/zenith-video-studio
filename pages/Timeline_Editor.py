@@ -231,6 +231,26 @@ with right_panel:
         st.metric(tr("شروع تایم‌لاین","Timeline start"), f'{float(active.get("start", 0)):.1f} s')
         st.markdown("**" + tr("اصلاح رنگ مستقل این کلیپ", "Per-clip color correction") + "**")
         st.caption(tr("این تنظیمات فقط روی همین کلیپ در خروجی اعمال می‌شوند.", "These settings affect only this clip in the rendered output."))
+        from timeline import get_video_color_preset
+        preset_names = ["Neutral", "High Contrast", "Soft", "Vivid", "Desaturated", "Black & White"]
+        preset_key = f"clip_grade_preset_{active_id}"
+        selected_preset = st.selectbox(
+            tr("پیش‌تنظیم", "Preset"), preset_names,
+            key=preset_key,
+        )
+        if st.button(tr("اعمال پیش‌تنظیم", "Apply preset"), key=f"apply_clip_preset_{active_id}"):
+            preset_values = get_video_color_preset(selected_preset)
+            active.update({
+                "color_brightness": preset_values["brightness"],
+                "color_contrast": preset_values["contrast"],
+                "color_saturation": preset_values["saturation"],
+                "color_gamma": preset_values["gamma"],
+            })
+            for field, value in preset_values.items():
+                state_key = f"clip_grade_{field}_{active_id}"
+                st.session_state[state_key] = value
+            st.rerun()
+
         active_grade_cols = st.columns(2)
         active_id = str(active.get("clip_id", st.session_state.get("monitor_clip", 0)))
         active["color_brightness"] = active_grade_cols[0].slider(
