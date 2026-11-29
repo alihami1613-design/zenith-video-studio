@@ -1650,7 +1650,10 @@ def srt_to_ass_content(srt_text: str, font_size: int = 36, position: str = "bott
         raise ValueError("Invalid subtitle style settings.")
     if duration is not None and (not math.isfinite(float(duration)) or float(duration) <= 0):
         raise ValueError("Timeline duration must be positive and finite.")
-    offset=float(offset)\n    if not math.isfinite(offset) or abs(offset)>3600:\n        raise ValueError("Subtitle offset must be finite and within one hour.")\n    chunks = re.split(r"\n\s*\n", (srt_text or "").strip())
+    offset = float(offset)
+    if not math.isfinite(offset) or abs(offset) > 3600:
+        raise ValueError("Subtitle offset must be finite and within one hour.")
+    chunks = re.split(r"\n\s*\n", (srt_text or "").strip())
     cues=[]
     def stamp(value):
         match=re.fullmatch(r"(\d{2,}):(\d{2}):(\d{2}),(\d{3})", value.strip())
