@@ -2021,3 +2021,25 @@ def test_voice_processing_chain_executes_in_ffmpeg(tmp_path):
     )
     assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
     assert output.exists() and output.stat().st_size > 10000
+
+def test_voice_ducking_and_deesser_execute_in_ffmpeg(tmp_path):
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import build_voice_ducking_filter, build_deesser_filter
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    output = tmp_path / "ducked deessed voice.wav"
+    ducking = build_voice_ducking_filter(True, -28.0, 6.0, 15.0, 350.0, 1.0)
+    deesser = build_deesser_filter(True, 0.35, 0.5, 0.5)
+    graph = f"[0:a][1:a]{ducking}[ducked];[ducked]{deesser}[out]"
+    result = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error",
+         "-f", "lavfi", "-i", "sine=frequency=440:duration=1.5:sample_rate=44100",
+         "-f", "lavfi", "-i", "sine=frequency=120:duration=1.5:sample_rate=44100",
+         "-filter_complex", graph, "-map", "[out]", "-t", "1.5",
+         "-c:a", "pcm_s16le", "-y", str(output)],
+        capture_output=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 10000
