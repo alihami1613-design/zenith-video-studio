@@ -216,3 +216,31 @@ def test_split_clip_rejects_non_finite_times():
         assert "finite" in str(exc)
     else:
         raise AssertionError("Non-finite playhead must be rejected")
+
+
+def test_visual_timing_filters_align_fades_to_timeline_start_and_end():
+    from timeline import build_visual_timing_filters
+
+    result = build_visual_timing_filters(10, 20, 2)
+    assert result["setpts"] == "PTS-STARTPTS+10.000000/TB"
+    assert result["alpha_filters"] == [
+        "fade=t=in:st=10.000:d=2.000:alpha=1",
+        "fade=t=out:st=18.000:d=2.000:alpha=1",
+    ]
+
+
+def test_visual_timing_filters_clamp_fade_and_reject_invalid_values():
+    from timeline import build_visual_timing_filters
+
+    result = build_visual_timing_filters(4, 6, 3)
+    assert result["alpha_filters"] == [
+        "fade=t=in:st=4.000:d=1.000:alpha=1",
+        "fade=t=out:st=5.000:d=1.000:alpha=1",
+    ]
+    for values in ((-1, 2, 1), (2, 2, 1), (0, 3, float("nan"))):
+        try:
+            build_visual_timing_filters(*values)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid visual timing values must be rejected")
