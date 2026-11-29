@@ -103,3 +103,11 @@ def test_render_pages_use_scoped_temp_storage_and_handle_timeouts():
         assert "with tempfile.TemporaryDirectory()" in source, page
         assert "except subprocess.TimeoutExpired" in source, page
         assert "subprocess.Popen(" not in source, page
+
+
+
+def test_readme_discloses_timeline_project_persistence_boundary():
+    guide = read("README_FA.md")
+    assert "فایل JSON داشبورد فقط فراداده" in guide
+    assert "تایم‌لاین فعلی یک فضای کاریِ نشست‌محور" in guide
+    assert "Undo/Redo" in guide
