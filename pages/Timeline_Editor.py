@@ -236,10 +236,27 @@ for i, clip in enumerate(st.session_state.timeline_video):
             max_value=float(source_duration) if source_duration else None,
             value=float(clip.get("trim_out", 5)), step=0.1, key=trim_out_key,
         )
+        start_key = f"vstart{clip['clip_id']}"
+        if st.button(
+            tr("⌖ چسباندن به نزدیک‌ترین لبه", "⌖ Snap to nearest edge"),
+            key=f"snap_start_{clip['clip_id']}",
+            help=tr("اگر یک لبه معتبر در فاصله حداکثر ۰٫۱۵ ثانیه باشد، شروع کلیپ دقیقاً روی آن قرار می‌گیرد؛ مدت کلیپ تغییر نمی‌کند.",
+                    "Snap to a valid edge within 0.15 seconds. Clip duration remains unchanged."),
+        ):
+            try:
+                proposed = float(st.session_state.get(start_key, clip.get("start", 0.0)))
+                snapped = snap_clip_start(st.session_state.timeline_video, i, proposed, 0.15)
+                clip.update(snapped)
+                st.session_state[start_key] = float(snapped["start"])
+                st.success(tr(f"شروع کلیپ روی {snapped['start']:.3f} ثانیه تنظیم شد.",
+                              f"Clip start snapped to {snapped['start']:.3f} seconds."))
+                st.rerun()
+            except (ValueError, IndexError) as exc:
+                st.error(tr("امکان چسباندن وجود ندارد: ", "Snap unavailable: ") + str(exc))
         clip["start"] = col3.number_input(
             tr("شروع روی تایم‌لاین (ثانیه)", "Timeline start (seconds)"),
             min_value=0.0, value=float(clip.get("start", 0)), step=0.5,
-            key=f"vstart{clip['clip_id']}",
+            key=start_key,
         )
         try:
             trim_values = validate_trim_range(trim_in_value, trim_out_value, source_duration)
