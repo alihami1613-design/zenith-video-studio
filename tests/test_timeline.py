@@ -2904,3 +2904,34 @@ def test_validate_output_file_reports_decode_timeout(tmp_path, monkeypatch):
         assert "validation timed out" in str(exc)
     else:
         raise AssertionError("A decode timeout must prevent output approval")
+
+
+
+def test_validate_output_file_decodes_real_ffmpeg_mp4(tmp_path):
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from download_utils import validate_output_file
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    output = tmp_path / "synthetic-valid.mp4"
+    rendered = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+         "testsrc2=size=320x240:rate=24:duration=1", "-f", "lavfi", "-i",
+         "sine=frequency=440:duration=1", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+         "-c:a", "aac", "-shortest", "-movflags", "+faststart", "-y", str(output)],
+        capture_output=True, timeout=90,
+    )
+    assert rendered.returncode == 0, rendered.stderr.decode("utf-8", "replace")
+    assert validate_output_file(output, ffmpeg=ffmpeg) == output.stat().st_size
+
+
+def test_validate_output_file_rejects_real_corrupt_mp4(tmp_path):
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from download_utils import validate_output_file
+
+    corrupt = tmp_path / "corrupt.mp4"
+    corrupt.write_bytes(b"this is not an mp4 container")
+    with pytest.raises(ValueError, match="not valid or fully decodable"):
+        validate_output_file(corrupt, ffmpeg=imageio_ffmpeg.get_ffmpeg_exe())
