@@ -231,6 +231,29 @@ with right_panel:
         st.metric(tr("شروع تایم‌لاین","Timeline start"), f'{float(active.get("start", 0)):.1f} s')
         st.markdown("**" + tr("اصلاح رنگ مستقل این کلیپ", "Per-clip color correction") + "**")
         st.caption(tr("این تنظیمات فقط روی همین کلیپ در خروجی اعمال می‌شوند.", "These settings affect only this clip in the rendered output."))
+        from timeline import validate_cube_lut
+        uploaded_lut = st.file_uploader(
+            tr("فایل LUT سه‌بعدی (.cube)", "3D LUT file (.cube)"),
+            type=["cube"], key=f"clip_lut_upload_{active_id}",
+            help=tr("LUT فقط روی همین کلیپ اعمال می‌شود.", "The LUT is applied only to this clip.")
+        )
+        if uploaded_lut is not None:
+            try:
+                lut_bytes = uploaded_lut.getvalue()
+                lut_info = validate_cube_lut(lut_bytes)
+                active["lut_data"] = lut_bytes
+                active["lut_name"] = uploaded_lut.name
+                st.success(tr(f"LUT معتبر · اندازه {lut_info['size']}³", f"Valid LUT · size {lut_info['size']}³"))
+            except ValueError as lut_error:
+                st.error(tr("فایل LUT نامعتبر است: ", "Invalid LUT file: ") + str(lut_error))
+        if active.get("lut_data"):
+            lut_remove_cols = st.columns([3, 1])
+            lut_remove_cols[0].caption(tr("LUT فعال: ", "Active LUT: ") + str(active.get("lut_name", "custom.cube")))
+            if lut_remove_cols[1].button(tr("حذف", "Remove"), key=f"remove_clip_lut_{active_id}"):
+                active.pop("lut_data", None)
+                active.pop("lut_name", None)
+                st.rerun()
+
         from timeline import get_video_color_preset
         preset_names = ["Neutral", "High Contrast", "Soft", "Vivid", "Desaturated", "Black & White"]
         preset_key = f"clip_grade_preset_{active_id}"
@@ -1109,6 +1132,12 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     )
                     if clip_balance_filter:
                         clip_export_filter += "," + clip_balance_filter
+                    if c.get("lut_data"):
+                        from timeline import validate_cube_lut, build_lut3d_filter
+                        validate_cube_lut(c["lut_data"])
+                        lut_path = td / f"clip_{i}_grade.cube"
+                        lut_path.write_bytes(c["lut_data"])
+                        clip_export_filter += "," + build_lut3d_filter(str(lut_path))
                     cmd += ["-vf",clip_export_filter,"-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2","-shortest","-movflags","+faststart",str(seg)]
                 rr=subprocess.run(cmd,capture_output=True,text=True,timeout=300)
                 if rr.returncode or not seg.exists():
