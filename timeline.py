@@ -33,6 +33,34 @@ def validate_trim_range(trim_in: float, trim_out: float, source_duration: float 
 
 
 
+
+def adjust_clip_edit(clip: dict, field: str, frame_delta: int, fps: float = 30.0) -> dict:
+    """Nudge a trim edge or timeline start by whole frames, preserving a valid edit."""
+    fps = float(fps)
+    if not math.isfinite(fps) or fps <= 0:
+        raise ValueError("Frame rate must be a finite positive number.")
+    if field not in {"trim_in", "trim_out", "start"}:
+        raise ValueError("Editable field must be trim_in, trim_out, or start.")
+    if isinstance(frame_delta, bool) or int(frame_delta) != frame_delta:
+        raise ValueError("Frame adjustment must be a whole number.")
+    updated = dict(clip)
+    step = int(frame_delta) / fps
+    trim_in = float(updated.get("trim_in", 0.0))
+    trim_out = float(updated.get("trim_out", updated.get("duration", 0.0)))
+    start = float(updated.get("start", 0.0))
+    source_duration = updated.get("source_duration")
+    if field == "trim_in":
+        trim_in = max(0.0, min(trim_in + step, trim_out - 1.0 / fps))
+    elif field == "trim_out":
+        upper = float(source_duration) if source_duration is not None else math.inf
+        trim_out = max(trim_in + 1.0 / fps, min(trim_out + step, upper))
+    else:
+        start = max(0.0, start + step)
+    if not all(math.isfinite(value) for value in (trim_in, trim_out, start)):
+        raise ValueError("Clip edit values must be finite numbers.")
+    updated.update({"trim_in": trim_in, "trim_out": trim_out, "start": start, "duration": trim_out - trim_in})
+    return updated
+
 def build_timeline_plan(clips: list[dict]) -> list[dict]:
     """Return clip/gap segments in timeline order; reject overlaps and invalid trims."""
     ordered = sorted(
