@@ -1455,6 +1455,22 @@ def build_video_transform_filter(
     return ",".join(filters) if filters else None
 
 
+
+def build_export_canvas_filter(width: int = 1280, height: int = 720, fps: int = 30) -> str:
+    """Build a validated scale-and-pad filter for a fixed export canvas."""
+    if not isinstance(width, int) or not isinstance(height, int):
+        raise ValueError("Export dimensions must be integers")
+    if not 64 <= width <= 4096 or not 64 <= height <= 4096:
+        raise ValueError("Export dimensions must be from 64 to 4096 pixels")
+    if width % 2 or height % 2:
+        raise ValueError("Export dimensions must be even for yuv420p")
+    if not isinstance(fps, int) or not 1 <= fps <= 120:
+        raise ValueError("Export frame rate must be from 1 to 120")
+    return (
+        f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+        f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,fps={fps}"
+    )
+
 def build_video_reframe_filter(
     zoom: float = 1.0, pan_x: float = 0.0, pan_y: float = 0.0,
     width: int = 1280, height: int = 720,
