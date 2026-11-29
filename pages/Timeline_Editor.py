@@ -587,10 +587,14 @@ for bus_no, bus_name in enumerate(("music", "sfx", "ambience", "dialogue")):
         bus_stereo_width = st.checkbox(tr("کنترل عرض استریو", "Stereo width"), value=False, key=f"audio_bus_{bus_name}_stereo_width")
         stereo_width = st.slider(tr("عرض میدان استریو", "Stereo field width"), 0.0, 2.0, 1.0, 0.05, key=f"audio_bus_{bus_name}_stereo_width_value", disabled=not bus_stereo_width)
         st.caption(tr("۰ = مونو، ۱ = حالت اصلی، بالاتر از ۱ = پهن‌تر؛ برای سازگاری مونو از مقادیر افراطی پرهیز کن.", "0 = mono, 1 = original, above 1 = wider; avoid extreme settings for mono compatibility."))
+        bus_balance_enabled = st.checkbox(tr("تعادل چپ و راست", "Stereo balance"), value=False, key=f"audio_bus_{bus_name}_balance")
+        bus_balance = st.slider(tr("تعادل L / R", "Left / Right balance"), -1.0, 1.0, 0.0, 0.05, key=f"audio_bus_{bus_name}_balance_value", disabled=not bus_balance_enabled)
+        st.caption(tr("۱- = چپ کامل، صفر = مرکز، ۱+ = راست کامل.", "-1 = full left, 0 = center, +1 = full right."))
         bus_settings[bus_name].update({"compressor_enabled": bus_comp, "compressor_threshold": bus_threshold,
             "compressor_ratio": bus_ratio, "eq_enabled": bus_eq, "eq_low": bus_low, "eq_mid": bus_mid, "eq_high": bus_high,
             "space_enabled": bus_space, "space_delay_ms": space_delay, "space_decay": space_decay, "space_wet": space_wet,
-            "stereo_width_enabled": bus_stereo_width, "stereo_width": stereo_width})
+            "stereo_width_enabled": bus_stereo_width, "stereo_width": stereo_width,
+            "balance_enabled": bus_balance_enabled, "balance": bus_balance})
 
 audio_tracks=[]
 for audio_idx, audio_item in enumerate(st.session_state.timeline_audio):
@@ -902,7 +906,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         if track_duck_filter:
                             filter_parts.append(f"[{source_label}][{sidechain_label}]{track_duck_filter}[{ducked_label}]")
                             mix_labels[track_no+1]=ducked_label
-                from timeline import build_compressor_filter, build_limiter_filter, build_audio_bus_space_filter, build_audio_bus_stereo_width_filter
+                from timeline import build_compressor_filter, build_limiter_filter, build_audio_bus_space_filter, build_audio_bus_stereo_width_filter, build_audio_bus_balance_filter
                 compressor_filter=build_compressor_filter(compressor_enabled,compressor_threshold,compressor_ratio,compressor_attack,compressor_release,compressor_makeup,compressor_knee)
                 limiter_filter=build_limiter_filter(limiter_enabled,limiter_ceiling)
                 bus_track_labels = {name: [] for name in ("music", "sfx", "ambience", "dialogue")}
@@ -948,6 +952,12 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     )
                     if bus_stereo_width_filter:
                         bus_chain += "," + bus_stereo_width_filter
+                    bus_balance_filter = build_audio_bus_balance_filter(
+                        bool(bus_cfg.get("balance_enabled", False)),
+                        float(bus_cfg.get("balance", 0.0)),
+                    )
+                    if bus_balance_filter:
+                        bus_chain += "," + bus_balance_filter
                     filter_parts.append(bus_chain + f"[{bus_output_label}]")
                     final_mix_labels.append(bus_output_label)
                 mix_inputs = "".join(f"[{label}]" for label in final_mix_labels)
