@@ -3008,3 +3008,25 @@ def test_validate_image_fileobj_rejects_invalid_stream():
         assert False, "Expected invalid image stream to be rejected"
     except ValueError as exc:
         assert "invalid" in str(exc).lower()
+
+
+def test_set_bounded_cache_item_evicts_oldest_and_refreshes_existing_key():
+    from timeline import set_bounded_cache_item
+
+    cache = {"first": [1], "second": [2], "third": [3]}
+    set_bounded_cache_item(cache, "first", [10], max_entries=3)
+    assert list(cache) == ["second", "third", "first"]
+    assert cache["first"] == [10]
+    set_bounded_cache_item(cache, "fourth", [4], max_entries=3)
+    assert list(cache) == ["third", "first", "fourth"]
+    assert "second" not in cache
+
+
+def test_set_bounded_cache_item_validates_limit():
+    import pytest
+    from timeline import set_bounded_cache_item
+
+    with pytest.raises(ValueError, match="positive integer"):
+        set_bounded_cache_item({}, "x", [], max_entries=0)
+    with pytest.raises(ValueError, match="positive integer"):
+        set_bounded_cache_item({}, "x", [], max_entries=True)
