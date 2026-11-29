@@ -746,3 +746,29 @@ def test_build_limiter_filter_enabled_disabled_and_validation():
             pass
         else:
             raise AssertionError(f"Invalid limiter ceiling was accepted: {value}")
+
+
+def test_estimate_audio_mix_peak_reports_conservative_risk_levels():
+    from timeline import estimate_audio_mix_peak
+
+    low = estimate_audio_mix_peak([{"peak": 0.2, "gain": 1.0}, {"peak": 0.2, "gain": 1.0}])
+    assert abs(low["linear_peak"] - 0.4) < 1e-9
+    assert low["risk"] == "low"
+    watch = estimate_audio_mix_peak([{"peak": 0.45, "gain": 1.0}, {"peak": 0.4, "gain": 1.0}])
+    assert watch["risk"] == "watch"
+    high = estimate_audio_mix_peak([{"peak": 0.7, "gain": 1.0}, {"peak": 0.5, "gain": 1.0}])
+    assert high["risk"] == "high"
+    assert high["contributors"] == 2
+
+
+def test_estimate_audio_mix_peak_rejects_invalid_values():
+    from timeline import estimate_audio_mix_peak
+
+    for item in ({"peak": -0.1, "gain": 1.0}, {"peak": 1.1, "gain": 1.0},
+                 {"peak": 0.5, "gain": float("nan")}, {"peak": 0.5, "gain": 2.1}):
+        try:
+            estimate_audio_mix_peak([item])
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Invalid peak contributor was accepted: {item}")
