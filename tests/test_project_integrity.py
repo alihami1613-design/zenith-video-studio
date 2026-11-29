@@ -126,3 +126,12 @@ def test_timeline_audio_widget_state_uses_stable_asset_ids():
     assert 'st.session_state[f"aud_{suffix}_{item[\'asset_id\']}"]' in source
     assert 'key=f"aud_gain_{audio_idx}"' not in source
     assert 'key=f"aud_start_{audio_idx}"' not in source
+
+
+
+def test_timeline_visual_widget_state_uses_stable_asset_ids():
+    source = read("pages/Timeline_Editor.py")
+    assert 'key=f"visual_position_{visual_id}"' in source
+    assert 'key=f"visual_start_{visual_id}"' in source
+    assert '"visual_id":visual_id,"upload_id":upload_id' in source
+    assert 'key=f"visual_position_{visual_idx}"' not in source
