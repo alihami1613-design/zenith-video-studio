@@ -1144,6 +1144,50 @@ def build_exposure_false_color_preview(
     Image.fromarray(preview, mode="RGB").save(output, format="PNG")
     return output.getvalue()
 
+def build_luma_waveform_preview(image_bytes: bytes, width: int = 640, height: int = 256) -> bytes:
+    """Render a luma waveform monitor from one encoded RGB frame."""
+    import io
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    if not isinstance(width, int) or not isinstance(height, int):
+        raise ValueError("Waveform dimensions must be integers")
+    if not 64 <= width <= 1920 or not 64 <= height <= 1080:
+        raise ValueError("Waveform dimensions are outside the supported range")
+    if not isinstance(image_bytes, (bytes, bytearray)) or not image_bytes:
+        raise ValueError("A non-empty encoded image is required")
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as source:
+            rgb = np.asarray(source.convert("RGB"), dtype=np.uint8)
+    except Exception as exc:
+        raise ValueError("Could not decode the video frame image") from exc
+
+    luma = (0.2126 * rgb[:, :, 0].astype(np.float32)
+            + 0.7152 * rgb[:, :, 1].astype(np.float32)
+            + 0.0722 * rgb[:, :, 2].astype(np.float32))
+    x_idx = np.minimum(width - 1, (np.arange(luma.shape[1]) * width / luma.shape[1]).astype(np.int32))
+    y_idx = np.minimum(height - 1, ((255.0 - luma) * (height - 1) / 255.0).astype(np.int32))
+    x_grid = np.broadcast_to(x_idx[None, :], luma.shape)
+    density = np.zeros((height, width), dtype=np.float32)
+    np.add.at(density, (y_idx.ravel(), x_grid.ravel()), 1.0)
+    peak = float(density.max())
+    normalized = np.log1p(density) / np.log1p(peak) if peak > 0 else density
+    image = np.zeros((height, width, 3), dtype=np.uint8)
+    image[:] = (13, 16, 20)
+    glow = (normalized * 220).astype(np.uint8)
+    active = density > 0
+    image[active, 0] = glow[active] // 5
+    image[active, 1] = np.minimum(255, 70 + glow[active])
+    image[active, 2] = np.minimum(255, 90 + glow[active])
+    output = Image.fromarray(image, mode="RGB")
+    draw = ImageDraw.Draw(output)
+    for level in (0, 64, 128, 192, 255):
+        y = int((255 - level) * (height - 1) / 255)
+        draw.line((0, y, width - 1, y), fill=(42, 47, 53), width=1)
+    buffer = io.BytesIO()
+    output.save(buffer, format="PNG")
+    return buffer.getvalue()
+
 def analyze_video_frame_scopes(image_bytes: bytes) -> dict:
     """Return RGB/luma histograms and clipping statistics for one decoded frame."""
     import io
