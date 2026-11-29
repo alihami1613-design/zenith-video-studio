@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 import imageio_ffmpeg
-from download_utils import DownloadTooLargeError, save_streaming_response, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_file
+from download_utils import DownloadTooLargeError, save_streaming_response, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_file, should_inline_preview, MAX_INLINE_VIDEO_PREVIEW_BYTES, MAX_INLINE_AUDIO_PREVIEW_BYTES
 import streamlit as st
 from studio_theme import apply_theme
 from studio_i18n import setup_language, tr
@@ -105,11 +105,19 @@ else:
 music_level = st.slider(tr("بلندی موسیقی", "Music volume"), 0, 100, 28)
 voice_level = st.slider(tr("بلندی گویندگی", "Voice-over volume"), 0, 150, 100)
 if music:
-    st.audio(music)
+    if should_inline_preview(music.size, MAX_INLINE_AUDIO_PREVIEW_BYTES):
+        st.audio(music)
+    else:
+        st.caption(tr("پیش‌نمایش موسیقی بالای ۳۲ مگابایت برای حفظ حافظه غیرفعال است؛ فایل برای میکس استفاده می‌شود.",
+                      "Inline preview is disabled for music over 32 MiB to conserve memory; the file will still be used in the mix."))
 else:
     st.caption(tr("اگر موسیقی بارگذاری نکنی، برنامه موسیقی تبلیغاتی پیش‌فرض را از Wikimedia Commons دریافت می‌کند.", "If you do not upload music, the studio will try to fetch the default track from Wikimedia Commons."))
 if narration:
-    st.audio(narration)
+    if should_inline_preview(narration.size, MAX_INLINE_AUDIO_PREVIEW_BYTES):
+        st.audio(narration)
+    else:
+        st.caption(tr("پیش‌نمایش گویندگی بالای ۳۲ مگابایت غیرفعال است؛ فایل برای تدوین استفاده می‌شود.",
+                      "Inline preview is disabled for voice-over files over 32 MiB; the file will still be used in editing."))
 
 st.markdown("### 🧠 OFFLINE AD DIRECTOR — " + tr("کارگردان هوشمند آفلاین", "Offline creative director"))
 st.caption(tr("بدون API Key، بدون ارسال فایل به اینترنت و بدون هزینه سرویس هوش مصنوعی. برنامه بر اساس نام فایل‌ها، نوع رسانه و تنظیمات تدوین، یک نقشه اجرایی پیشنهادی می‌سازد؛ این نسخه هنوز محتوای تصویری داخل کلیپ را مانند یک مدل بینایی درک نمی‌کند.", "No API key, no media uploads to external AI services and no AI service fees. The offline director builds an editing plan from filenames, media types and settings; it does not yet understand video content like a vision model."))
