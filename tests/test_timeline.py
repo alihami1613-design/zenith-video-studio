@@ -1168,9 +1168,9 @@ def test_audio_bus_stereo_width_filter_rejects_invalid_settings():
 
 def test_audio_bus_balance_filter_builds_left_center_right():
     from timeline import build_audio_bus_balance_filter
-    assert build_audio_bus_balance_filter(True, -1.0) == "stereotools=balance=-1.000000"
-    assert build_audio_bus_balance_filter(True, 0.0) == "stereotools=balance=0.000000"
-    assert build_audio_bus_balance_filter(True, 1.0) == "stereotools=balance=1.000000"
+    assert build_audio_bus_balance_filter(True, -1.0) == "stereotools=balance_out=-1.000000"
+    assert build_audio_bus_balance_filter(True, 0.0) == "stereotools=balance_out=0.000000"
+    assert build_audio_bus_balance_filter(True, 1.0) == "stereotools=balance_out=1.000000"
     assert build_audio_bus_balance_filter(False, 0.5) is None
 
 
