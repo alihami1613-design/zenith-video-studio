@@ -411,7 +411,7 @@ def test_snap_clip_start_to_zero_and_other_clip_edges_preserves_duration():
     clips = [
         {"name": "A", "start": 0.0, "trim_in": 0, "trim_out": 4, "duration": 4},
         {"name": "B", "start": 4.12, "trim_in": 1, "trim_out": 5, "duration": 4},
-        {"name": "C", "start": 9.0, "trim_in": 0, "trim_out": 2, "duration": 2},
+        {"name": "C", "start": 13.0, "trim_in": 0, "trim_out": 2, "duration": 2},
     ]
     snapped = snap_clip_start(clips, 1, 4.08, threshold=0.15)
     assert snapped["start"] == 4.0
@@ -419,8 +419,8 @@ def test_snap_clip_start_to_zero_and_other_clip_edges_preserves_duration():
     assert snapped["trim_in"] == 1 and snapped["trim_out"] == 5
     assert clips[1]["start"] == 4.12
 
-    to_next = snap_clip_start(clips, 1, 8.92, threshold=0.15)
-    assert to_next["start"] == 9.0
+    to_next = snap_clip_start(clips, 1, 12.92, threshold=0.15)
+    assert to_next["start"] == 13.0
 
 
 def test_snap_clip_start_does_not_snap_outside_threshold_or_create_overlap():
