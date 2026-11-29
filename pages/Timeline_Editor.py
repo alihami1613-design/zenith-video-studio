@@ -155,6 +155,29 @@ st.markdown('<div class="zenith-status"><span>● '+tr("وضعیت: آماده",
 
 st.divider()
 st.subheader(tr("۲ — تنظیمات کلیپ و ابزارهای تدوین", "2 — Clip controls and editing tools"))
+if st.session_state.timeline_video:
+    st.markdown('<div class="zenith-panel-title">✦ QUICK CLIP CONTROL / کنترل سریع کلیپ</div>', unsafe_allow_html=True)
+    quick_idx = st.selectbox(
+        tr("کلیپ موردنظر", "Selected clip"),
+        range(len(st.session_state.timeline_video)),
+        index=min(int(st.session_state.get("monitor_clip", 0)), len(st.session_state.timeline_video)-1),
+        format_func=lambda n: st.session_state.timeline_video[n]["name"],
+        key="quick_clip_select",
+    )
+    quick_clip = st.session_state.timeline_video[quick_idx]
+    quick_cols = st.columns([1.2, 1, 1, 1])
+    quick_cols[0].metric(tr("شروع فعلی", "Current start"), f'{float(quick_clip.get("start", 0)):.2f}s')
+    if quick_cols[1].button("−0.5s", key="quick_move_left", help=tr("انتقال کلیپ نیم ثانیه به عقب", "Move clip 0.5 seconds earlier")):
+        quick_clip["start"] = max(0.0, float(quick_clip.get("start", 0)) - 0.5)
+        st.rerun()
+    if quick_cols[2].button("+0.5s", key="quick_move_right", help=tr("انتقال کلیپ نیم ثانیه به جلو", "Move clip 0.5 seconds later")):
+        quick_clip["start"] = float(quick_clip.get("start", 0)) + 0.5
+        st.rerun()
+    if quick_cols[3].button(tr("انتخاب در مانیتور", "Load in monitor"), key="quick_load_monitor"):
+        st.session_state["monitor_clip"] = quick_idx
+        st.session_state["timeline_playhead"] = float(quick_clip.get("start", 0))
+        st.rerun()
+    st.caption(tr("برای تنظیم دقیق‌تر، مقدار شروع را در کنترل‌های همان کلیپ پایین تغییر بده. جابه‌جایی سریع می‌تواند فاصله خالی ایجاد کند؛ هم‌پوشانی هنگام خروجی بررسی می‌شود.", "For precise placement, edit the clip's start time in its controls below. Quick moves may create gaps; overlaps are validated before export."))
 for i, clip in enumerate(st.session_state.timeline_video):
     with st.expander(f"V1 · {clip['name']}" + (f" · {clip['segment_label']}" if clip.get("segment_label") else ""), expanded=False):
         col1,col2,col3 = st.columns(3)
