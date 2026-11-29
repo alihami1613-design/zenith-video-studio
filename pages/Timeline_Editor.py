@@ -89,8 +89,8 @@ def restore_timeline_edit_state(state):
     st.session_state.timeline_visual = state.get("visual", [])
     for i, item in enumerate(st.session_state.timeline_audio):
         for suffix, field, default in [
-            ("enabled", "enabled", True), ("gain", "gain", 0.35),
-            ("start", "start", 0.0), ("end", "end", 0.0),
+            ("enabled", "enabled", True), ("solo", "solo", False), ("gain", "gain", 0.35),
+            ("pan", "pan", 0.0), ("start", "start", 0.0), ("end", "end", 0.0),
             ("fi", "fade_in", 0.0), ("fo", "fade_out", 0.0),
         ]:
             st.session_state[f"aud_{suffix}_{i}"] = item.get(field, default)
@@ -461,18 +461,22 @@ audio_tracks=[]
 for audio_idx, audio_item in enumerate(st.session_state.timeline_audio):
     with st.expander(f"A{audio_idx+1} · {audio_item['name']}", expanded=(audio_idx==0)):
         enabled=st.checkbox(tr("فعال‌سازی این لایه", "Enable this track"),value=audio_item.get("enabled",True),key=f"aud_enabled_{audio_idx}")
-        audio_item["enabled"]=enabled
-        track_cols=st.columns(3)
+        solo=st.checkbox(tr("شنیدن فقط این ترک (Solo)", "Solo this track"),value=audio_item.get("solo",False),key=f"aud_solo_{audio_idx}")
+        audio_item.update({"enabled":enabled,"solo":solo})
+        track_cols=st.columns(4)
         gain=track_cols[0].slider(tr("بلندی صدا", "Track volume"),0.0,2.0,float(audio_item.get("gain",0.35)),0.05,key=f"aud_gain_{audio_idx}")
-        start=track_cols[1].number_input(tr("شروع (ثانیه)", "Start (seconds)"),min_value=0.0,value=float(audio_item.get("start",0.0)),step=0.5,key=f"aud_start_{audio_idx}")
-        end=track_cols[2].number_input(tr("پایان (ثانیه؛ صفر = انتهای ویدئو)", "End (seconds; 0 = video end)"),min_value=0.0,value=float(audio_item.get("end",0.0)),step=0.5,key=f"aud_end_{audio_idx}")
+        pan=track_cols[1].slider(tr("چپ / راست", "Pan · L/R"),-1.0,1.0,float(audio_item.get("pan",0.0)),0.05,key=f"aud_pan_{audio_idx}")
+        start=track_cols[2].number_input(tr("شروع (ثانیه)", "Start (seconds)"),min_value=0.0,value=float(audio_item.get("start",0.0)),step=0.5,key=f"aud_start_{audio_idx}")
+        end=track_cols[3].number_input(tr("پایان (ثانیه؛ صفر = انتهای ویدئو)", "End (seconds; 0 = video end)"),min_value=0.0,value=float(audio_item.get("end",0.0)),step=0.5,key=f"aud_end_{audio_idx}")
         fade_cols=st.columns(2)
         fade_in=fade_cols[0].number_input(tr("Fade In (ثانیه)", "Fade In (seconds)"),min_value=0.0,max_value=10.0,value=float(audio_item.get("fade_in",0.0)),step=0.1,key=f"aud_fi_{audio_idx}")
         fade_out=fade_cols[1].number_input(tr("Fade Out (ثانیه)", "Fade Out (seconds)"),min_value=0.0,max_value=10.0,value=float(audio_item.get("fade_out",0.0)),step=0.1,key=f"aud_fo_{audio_idx}")
-        audio_item.update({"enabled":enabled,"gain":gain,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out})
+        audio_item.update({"enabled":enabled,"solo":solo,"gain":gain,"pan":pan,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out})
         if enabled:
-            audio_tracks.append({"index":audio_idx,"gain":gain,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out,
+            audio_tracks.append({"index":audio_idx,"gain":gain,"pan":pan,"solo":solo,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out,
                                  "volume_points": list(audio_item.get("volume_points", []))})
+if any(track.get("solo") for track in audio_tracks):
+    audio_tracks = [track for track in audio_tracks if track.get("solo")]
 if [{k:v for k,v in x.items() if k != "source"} for x in st.session_state.timeline_audio] != [{k:v for k,v in x.items() if k != "source"} for x in audio_state_before["audio"]]:
     record_timeline_snapshot(audio_state_before)
 
@@ -673,7 +677,11 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         fade_parts.append(f"afade=t=in:st=0:d={min(track['fade_in'],track_duration):.3f}")
                     if track["fade_out"] > 0:
                         fade_parts.append(f"afade=t=out:st={max(0,track_duration-min(track['fade_out'],track_duration)):.3f}:d={min(track['fade_out'],track_duration):.3f}")
+                    pan_value=float(track.get("pan",0.0))
+                    left_gain=min(1.0,1.0-pan_value)
+                    right_gain=min(1.0,1.0+pan_value)
                     chain=(f"[{input_no}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+                           f"pan=stereo|c0={left_gain:.6f}*c0|c1={right_gain:.6f}*c1,"
                            f"asetpts=PTS-STARTPTS,atrim=duration={track_duration:.3f},"
                            f"volume='{track['gain']:.6f}*({track['volume_expression']})':eval=frame,")
                     if fade_parts:
