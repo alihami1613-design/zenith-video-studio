@@ -1578,3 +1578,15 @@ def build_animated_reframe_filter(start_zoom=1.0, end_zoom=1.2, start_pan_x=0.0,
     py=f'{start_pan_y:.5f}+({end_pan_y-start_pan_y:.5f})*on/{n}'
     x=f'(iw-iw/zoom)*(0.5+({px})*0.5)'; y=f'(ih-ih/zoom)*(0.5+({py})*0.5)'
     return f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s={width}x{height}:fps={fps:g}"
+
+
+def build_video_fade_filter(duration, fade_in=0.0, fade_out=0.0):
+    """Build optional video opacity fades for a rendered clip segment."""
+    vals=(duration,fade_in,fade_out)
+    if any(not isinstance(v,(int,float)) or not math.isfinite(float(v)) for v in vals): raise ValueError("Fade values must be finite numbers.")
+    duration,fade_in,fade_out=map(float,vals)
+    if duration<=0 or fade_in<0 or fade_out<0 or fade_in>duration or fade_out>duration or fade_in+fade_out>duration: raise ValueError("Fade durations must fit within the clip duration.")
+    filters=[]
+    if fade_in>0: filters.append(f"fade=t=in:st=0:d={fade_in:.5f}:alpha=0")
+    if fade_out>0: filters.append(f"fade=t=out:st={duration-fade_out:.5f}:d={fade_out:.5f}:alpha=0")
+    return ",".join(filters)
