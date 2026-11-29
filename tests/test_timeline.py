@@ -2791,6 +2791,40 @@ def test_save_bounded_fileobj_rejects_empty_file(tmp_path):
     assert not destination.exists()
 
 
+def test_validate_audio_input_accepts_audio_stream_diagnostic(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import download_utils
+
+    def fake_run(*args, **kwargs):
+        return SimpleNamespace(
+            stderr="Input #0, mp3, from 'voice.mp3':\\n  Stream #0:0: Audio: mp3, 44100 Hz, stereo",
+            stdout="",
+            returncode=1,
+        )
+
+    monkeypatch.setattr(download_utils.subprocess, "run", fake_run)
+    assert download_utils.validate_audio_input("ffmpeg", tmp_path / "voice.mp3")
+
+
+def test_validate_audio_input_rejects_video_only_or_invalid_file(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import download_utils
+
+    def fake_run(*args, **kwargs):
+        return SimpleNamespace(
+            stderr="Input #0, mov, from 'silent.mp4':\\n  Stream #0:0: Video: h264",
+            stdout="",
+            returncode=1,
+        )
+
+    monkeypatch.setattr(download_utils.subprocess, "run", fake_run)
+    try:
+        download_utils.validate_audio_input("ffmpeg", tmp_path / "silent.mp4")
+        assert False, "Expected file without an audio stream to be rejected"
+    except ValueError as exc:
+        assert "no detectable audio stream" in str(exc).lower()
+
+
 def test_save_streaming_response_enforces_size_limit_and_cleans_partial_file(tmp_path):
     from download_utils import DownloadTooLargeError, save_streaming_response
 
