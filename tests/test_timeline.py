@@ -2865,7 +2865,7 @@ def test_validate_output_file_decodes_render_with_ffmpeg(tmp_path, monkeypatch):
     assert calls[0][0][0] == "/usr/bin/ffmpeg"
     assert "-xerror" in calls[0][0]
     assert "-map" in calls[0][0] and "0:v:0" in calls[0][0]
-    assert calls[0][1]["timeout"] == 300
+    assert calls[0][1]["timeout"] == 900
 
 
 def test_validate_output_file_rejects_ffmpeg_decode_errors(tmp_path, monkeypatch):
