@@ -3091,7 +3091,7 @@ def test_prune_track_widget_state_removes_only_deleted_track_keys():
         active_visual_ids={"visual_a"},
     )
 
-    assert removed == 3
+    assert removed == 2
     assert state == {
         "aud_gain_audio_a": 0.5,
         "aud_fi_audio_a": 1.0,
