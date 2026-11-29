@@ -69,7 +69,7 @@ def save_project(obj):
   save_project_file(DATA_DIR, obj)
   return True
  except (OSError, ValueError) as error:
-  st.error(T("save_error") + f" ({error})")
+  st.error(T("save_error"))
   return False
 STAGES=[("idea","Idea"),("research","Research"),("script","Script"),("storyboard","Storyboard"),("assets","Assets"),("edit","Edit"),("export","Export")]
 
