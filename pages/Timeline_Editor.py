@@ -483,6 +483,12 @@ voice_cols=st.columns(2)
 voice_rumble=voice_cols[0].slider(tr("حذف صدای بم ناخواسته (Hz)", "Rumble cut-off (Hz)"),40,180,80,5,key="mix_voice_rumble",disabled=not voice_cleanup_enabled)
 voice_noise=voice_cols[1].slider(tr("کاهش نویز طیفی (dB)", "Spectral noise reduction (dB)"),0.0,30.0,0.0,1.0,key="mix_voice_noise",disabled=not voice_cleanup_enabled)
 st.caption(tr("فیلتر High-pass برای حذف لرزش و صدای بم ناخواسته است؛ کاهش نویز طیفی اختیاری و با شدت صفر خاموش می‌ماند. ابتدا با مقدار کم آزمایش کن تا صدای گفتار مصنوعی نشود.", "High-pass removes low rumble; spectral denoising is optional. Start gently to avoid metallic or artificial-sounding speech."))
+deesser_enabled=st.checkbox(tr("کنترل صدای تیز حروف (De-Esser)", "Enable De-Esser for sibilance"),value=False,key="mix_deesser_enabled")
+deesser_cols=st.columns(3)
+deesser_frequency=deesser_cols[0].slider(tr("فرکانس هدف (Hz)", "Target frequency (Hz)"),2000,12000,6000,100,key="mix_deesser_frequency",disabled=not deesser_enabled)
+deesser_intensity=deesser_cols[1].slider(tr("شدت کنترل", "Intensity"),0.0,1.0,0.5,0.05,key="mix_deesser_intensity",disabled=not deesser_enabled)
+deesser_attenuation=deesser_cols[2].slider(tr("حداکثر کاهش (dB)", "Maximum reduction (dB)"),1.0,24.0,12.0,0.5,key="mix_deesser_attenuation",disabled=not deesser_enabled)
+st.caption(tr("برای کاهش صدای س و ش از شدت ملایم شروع کن؛ کنترل بیش از حد ممکن است گفتار را کدر کند.", "Start with gentle reduction; excessive de-essing can make speech sound dull."))
 compressor_enabled=st.checkbox(tr("فعال‌سازی کمپرسور خروجی", "Enable output compressor"),value=False,key="mix_compressor_enabled")
 comp_cols=st.columns(3)
 compressor_threshold=comp_cols[0].slider(tr("آستانه (dB)", "Threshold (dB)"),-60.0,0.0,-18.0,1.0,key="mix_comp_threshold",disabled=not compressor_enabled)
@@ -745,13 +751,16 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 from timeline import validate_audio_tracks
                 validated_tracks=validate_audio_tracks(audio_tracks,timeline_duration)
                 audio_inputs=[]
-                from timeline import build_noise_gate_filter, build_parametric_eq_filter, build_voice_cleanup_filter
+                from timeline import build_noise_gate_filter, build_parametric_eq_filter, build_voice_cleanup_filter, build_deesser_filter
+                deesser_filter=build_deesser_filter(deesser_enabled,deesser_frequency,deesser_intensity,deesser_attenuation)
                 voice_filter=build_voice_cleanup_filter(voice_cleanup_enabled,voice_rumble,voice_noise)
                 gate_filter=build_noise_gate_filter(gate_enabled,gate_threshold,gate_ratio,gate_attack,gate_release,gate_range)
                 eq_filter=build_parametric_eq_filter(eq_enabled,*[value for band in eq_band_values for value in band])
                 base_chain=f"aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,volume={video_gain}"
                 if voice_filter:
                     base_chain += "," + voice_filter
+                if deesser_filter:
+                    base_chain += "," + deesser_filter
                 if gate_filter:
                     base_chain += "," + gate_filter
                 if eq_filter:
@@ -806,14 +815,15 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     detail=(rr.stderr or "unknown")[-1600:]
                     raise RuntimeError(f"{tr('ترکیب چندلایه صدا ناموفق شد', 'Multitrack audio mix failed')}: {detail}")
                 final=mixed
-            elif voice_cleanup_enabled or gate_enabled or eq_enabled or compressor_enabled or limiter_enabled:
-                from timeline import build_compressor_filter, build_limiter_filter, build_noise_gate_filter, build_parametric_eq_filter, build_voice_cleanup_filter
+            elif voice_cleanup_enabled or deesser_enabled or gate_enabled or eq_enabled or compressor_enabled or limiter_enabled:
+                from timeline import build_compressor_filter, build_limiter_filter, build_noise_gate_filter, build_parametric_eq_filter, build_voice_cleanup_filter, build_deesser_filter
+                deesser_filter=build_deesser_filter(deesser_enabled,deesser_frequency,deesser_intensity,deesser_attenuation)
                 voice_filter=build_voice_cleanup_filter(voice_cleanup_enabled,voice_rumble,voice_noise)
                 gate_filter=build_noise_gate_filter(gate_enabled,gate_threshold,gate_ratio,gate_attack,gate_release,gate_range)
                 eq_filter=build_parametric_eq_filter(eq_enabled,*[value for band in eq_band_values for value in band])
                 compressor_filter=build_compressor_filter(compressor_enabled,compressor_threshold,compressor_ratio,compressor_attack,compressor_release,compressor_makeup,compressor_knee)
                 limiter_filter=build_limiter_filter(limiter_enabled,limiter_ceiling)
-                audio_filters=[item for item in (voice_filter,gate_filter,eq_filter,compressor_filter,limiter_filter) if item]
+                audio_filters=[item for item in (voice_filter,deesser_filter,gate_filter,eq_filter,compressor_filter,limiter_filter) if item]
                 output_audio_filter=",".join(audio_filters)
                 protected=td/"ZENITH_audio_processed_output.mp4"
                 rr=subprocess.run(
