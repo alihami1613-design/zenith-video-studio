@@ -1709,3 +1709,14 @@ def set_bounded_cache_item(cache: dict, key, value, max_entries: int = 32) -> di
         oldest_key = next(iter(cache))
         cache.pop(oldest_key, None)
     return cache
+
+
+def prune_cache_items(cache: dict, valid_keys) -> dict:
+    """Remove cached entries that no longer belong to active media/assets."""
+    if not isinstance(cache, dict):
+        raise ValueError("Cache must be a dictionary.")
+    keep = set(valid_keys)
+    for key in list(cache):
+        if key not in keep:
+            cache.pop(key, None)
+    return cache
