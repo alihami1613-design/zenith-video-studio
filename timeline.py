@@ -327,6 +327,9 @@ def validate_audio_tracks(tracks: list[dict], timeline_duration: float) -> list[
             raise ValueError(f"Audio track {position + 1} contains a non-finite value.")
         if not 0.0 <= values["gain"] <= 2.0:
             raise ValueError(f"Audio track {position + 1} volume must be between 0 and 2.")
+        values["pan"] = float(track.get("pan", 0.0))
+        if not math.isfinite(values["pan"]) or not -1.0 <= values["pan"] <= 1.0:
+            raise ValueError(f"Audio track {position + 1} pan must be between -1 and 1.")
         if values["start"] < 0 or values["start"] >= timeline_duration:
             raise ValueError(f"Audio track {position + 1} start must be inside the timeline.")
         if values["end"] < 0 or (values["end"] > 0 and values["end"] <= values["start"]):
