@@ -1097,7 +1097,22 @@ from timeline import build_video_color_filter
 video_color_filter = build_video_color_filter(
     grade_brightness, grade_contrast, grade_saturation, grade_gamma
 )
-base_video_filter = "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30"
+aspect_presets = {
+    "16:9 · Landscape 1280×720": (1280, 720),
+    "9:16 · Portrait 720×1280": (720, 1280),
+    "1:1 · Square 1080×1080": (1080, 1080),
+    "4:5 · Portrait 1080×1350": (1080, 1350),
+}
+aspect_label = st.selectbox(
+    tr("قالب خروجی", "Export aspect ratio"),
+    list(aspect_presets),
+    key="timeline_export_aspect_ratio",
+)
+output_width, output_height = aspect_presets[aspect_label]
+base_video_filter = (
+    f"scale={output_width}:{output_height}:force_original_aspect_ratio=decrease,"
+    f"pad={output_width}:{output_height}:(ow-iw)/2:(oh-ih)/2,fps=30"
+)
 export_video_filter = base_video_filter + ("," + video_color_filter if video_color_filter else "")
 if st.button(tr("پیش‌نمایش اصلاح رنگ روی فریم فعلی", "Preview color grade on current frame"), key="preview_export_color_grade"):
     preview_scope = st.session_state.get("video_scope_result")
@@ -1135,6 +1150,7 @@ if st.button(tr("پیش‌نمایش اصلاح رنگ روی فریم فعلی"
                         float(preview_clip.get("reframe_zoom", 1.0)),
                         float(preview_clip.get("reframe_pan_x", 0.0)),
                         float(preview_clip.get("reframe_pan_y", 0.0)),
+                        output_width, output_height,
                     )
                     if preview_reframe:
                         base_index = 1 if preview_transform else 0
@@ -1183,7 +1199,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 if item["kind"]=="gap":
                     status.write(tr("ساخت فاصله زمانی", "Creating timeline gap") + f" {item['duration']:.1f}s")
                     gap=str(item["duration"])
-                    cmd=[ffmpeg,"-y","-f","lavfi","-i",f"color=c=black:s=1280x720:r=30:d={gap}",
+                    cmd=[ffmpeg,"-y","-f","lavfi","-i",f"color=c=black:s={output_width}x{output_height}:r=30:d={gap}",
                          "-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=44100",
                          "-t",gap,"-c:v","libx264","-preset","ultrafast","-crf","24",
                          "-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2",
@@ -1224,6 +1240,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         float(c.get("reframe_zoom", 1.0)),
                         float(c.get("reframe_pan_x", 0.0)),
                         float(c.get("reframe_pan_y", 0.0)),
+                        output_width, output_height,
                     )
                     clip_base_filter = (
                         clip_transform_filter + "," + base_video_filter
