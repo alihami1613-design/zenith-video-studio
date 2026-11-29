@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -51,3 +52,34 @@ def test_save_project_rejects_oversized_json_without_temp_file(tmp_path):
         save_project(tmp_path, project)
     assert not (tmp_path / "too-large.json").exists()
     assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_load_projects_normalizes_malformed_workflow_fields(tmp_path):
+    malformed = {
+        "id": "malformed",
+        "notes": ["unexpected"],
+        "approved": {"idea": "yes", "research": True, "unknown": True},
+        "stage_status": {"idea": 7, "script": "Approved", "unknown": "x"},
+    }
+    (tmp_path / "malformed.json").write_text(json.dumps(malformed), encoding="utf-8")
+    loaded = load_projects(tmp_path)
+    assert loaded == [{
+        "id": "malformed",
+        "notes": {},
+        "approved": {"idea": False, "research": True},
+        "stage_status": {"idea": "Needs review", "script": "Approved"},
+    }]
+
+
+def test_load_projects_preserves_valid_workflow_fields(tmp_path):
+    project = {
+        "id": "valid-workflow",
+        "notes": {"idea": "note", "unknown": "discard"},
+        "approved": {"idea": True, "unknown": True},
+        "stage_status": {"idea": "Approved", "unknown": "ignored"},
+    }
+    (tmp_path / "valid-workflow.json").write_text(json.dumps(project), encoding="utf-8")
+    loaded = load_projects(tmp_path)
+    assert loaded[0]["notes"] == {"idea": "note"}
+    assert loaded[0]["approved"] == {"idea": True}
+    assert loaded[0]["stage_status"] == {"idea": "Approved"}
