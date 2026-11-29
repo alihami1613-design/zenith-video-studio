@@ -56,13 +56,13 @@ with c2:
 st.markdown("### " + tr("۳. تنظیمات تدوین", "3. Editing settings"))
 a, b, c, d = st.columns(4)
 with a:
-    duration = st.selectbox(tr("مدت خروجی", "Export duration"), [15, 30, 45, 60], index=0, format_func=lambda x: f"{x} {tr('ثانیه', 'seconds')}")
+    duration = st.selectbox(tr("مدت خروجی", "Export duration"), [15, 30, 45, 60], index=0, format_func=lambda x: f"{x} {tr('ثانیه', 'seconds')}", key="ad_duration")
 with b:
-    orientation = st.selectbox(tr("قالب تصویر", "Aspect ratio"), ["عمودی 9:16 — اینستاگرام Reels", "افقی 16:9"], index=0, format_func=lambda x: ({"عمودی 9:16 — اینستاگرام Reels": "Vertical 9:16 — Instagram Reels", "افقی 16:9": "Horizontal 16:9"}.get(x, x) if locale == "en" else x))
+    orientation = st.selectbox(tr("قالب تصویر", "Aspect ratio"), ["عمودی 9:16 — اینستاگرام Reels", "افقی 16:9"], index=0, format_func=lambda x: ({"عمودی 9:16 — اینستاگرام Reels": "Vertical 9:16 — Instagram Reels", "افقی 16:9": "Horizontal 16:9"}.get(x, x) if locale == "en" else x), key="ad_orientation")
 with c:
-    style = st.selectbox(tr("حال‌وهوای رنگ", "Color mood"), ["لوکس مشکی و طلایی", "سینمایی طبیعی", "پرکنتراست و پرانرژی"], format_func=lambda x: ({"لوکس مشکی و طلایی": "Luxury black & gold", "سینمایی طبیعی": "Natural cinematic", "پرکنتراست و پرانرژی": "High-contrast & energetic"}.get(x, x) if locale == "en" else x))
+    style = st.selectbox(tr("حال‌وهوای رنگ", "Color mood"), ["لوکس مشکی و طلایی", "سینمایی طبیعی", "پرکنتراست و پرانرژی"], format_func=lambda x: ({"لوکس مشکی و طلایی": "Luxury black & gold", "سینمایی طبیعی": "Natural cinematic", "پرکنتراست و پرانرژی": "High-contrast & energetic"}.get(x, x) if locale == "en" else x), key="ad_color_style")
 with d:
-    quality = st.selectbox(tr("کیفیت خروجی", "Export quality"), ["1080p متعادل", "1080p با حجم کمتر"], index=0, format_func=lambda x: ({"1080p متعادل": "1080p Balanced", "1080p با حجم کمتر": "1080p Smaller file"}.get(x, x) if locale == "en" else x))
+    quality = st.selectbox(tr("کیفیت خروجی", "Export quality"), ["1080p متعادل", "1080p با حجم کمتر"], index=0, format_func=lambda x: ({"1080p متعادل": "1080p Balanced", "1080p با حجم کمتر": "1080p Smaller file"}.get(x, x) if locale == "en" else x), key="ad_export_quality")
 
 st.markdown("#### " + tr("۴. کارگردانی و جلوه‌های تصویری", "4. Direction & visual effects"))
 e1, e2, e3 = st.columns(3)
@@ -72,6 +72,7 @@ with e1:
         ["LUXURY — لوکس و شیک", "CINEMATIC — سینمایی", "DYNAMIC — پرانرژی"],
         index=0,
         format_func=lambda value: ({"LUXURY — لوکس و شیک": "LUXURY — Premium", "CINEMATIC — سینمایی": "CINEMATIC — Cinematic", "DYNAMIC — پرانرژی": "DYNAMIC — Energetic"}.get(value, value) if locale == "en" else value),
+        key="ad_edit_preset",
     )
 with e2:
     transition = st.selectbox(
@@ -79,31 +80,32 @@ with e2:
         ["محو شدن نرم بین صحنه‌ها (Crossfade)", "برش حرفه‌ای", "محو شدن از سیاهی"],
         index=0,
         format_func=lambda value: ({"محو شدن نرم بین صحنه‌ها (Crossfade)": "Soft crossfade", "برش حرفه‌ای": "Professional cut", "محو شدن از سیاهی": "Fade from black"}.get(value, value) if locale == "en" else value),
+        key="ad_transition",
     )
 with e3:
-    vfx_strength = st.slider(tr("شدت جلوه تصویری", "Visual effect strength"), 0, 100, 45)
+    vfx_strength = st.slider(tr("شدت جلوه تصویری", "Visual effect strength"), 0, 100, 45, key="ad_vfx_strength")
 
 st.markdown("#### " + tr("۵. موشن‌گرافیک متحرک", "5. Animated motion graphics"))
-motion_graphics = st.checkbox(tr("افزودن موشن‌گرافیک تبلیغاتی", "Add advertising motion graphics"), value=True)
-mg_title = st.text_input(tr("تیتر اصلی موشن‌گرافیک", "Main motion-graphic title"), value="DISCOVER THE DIFFERENCE", max_chars=48)
-mg_subtitle = st.text_input(tr("زیرتیتر", "Subtitle"), value="DESIGNED FOR YOUR LIFESTYLE", max_chars=64)
-mg_cta = st.text_input(tr("متن دعوت به اقدام", "Call-to-action text"), value="LEARN MORE", max_chars=24)
-mg_style = st.selectbox(tr("جایگاه و سبک نمایش", "Layout and display style"), ["لوکس — پایین تصویر", "مدرن — مرکز تصویر", "مینیمال — گوشه پایین"], index=0, format_func=lambda value: ({"لوکس — پایین تصویر": "Luxury — Bottom", "مدرن — مرکز تصویر": "Modern — Center", "مینیمال — گوشه پایین": "Minimal — Lower corner"}.get(value, value) if locale == "en" else value))
+motion_graphics = st.checkbox(tr("افزودن موشن‌گرافیک تبلیغاتی", "Add advertising motion graphics"), value=True, key="ad_motion_graphics")
+mg_title = st.text_input(tr("تیتر اصلی موشن‌گرافیک", "Main motion-graphic title"), value="DISCOVER THE DIFFERENCE", max_chars=48, key="ad_mg_title")
+mg_subtitle = st.text_input(tr("زیرتیتر", "Subtitle"), value="DESIGNED FOR YOUR LIFESTYLE", max_chars=64, key="ad_mg_subtitle")
+mg_cta = st.text_input(tr("متن دعوت به اقدام", "Call-to-action text"), value="LEARN MORE", max_chars=24, key="ad_mg_cta")
+mg_style = st.selectbox(tr("جایگاه و سبک نمایش", "Layout and display style"), ["لوکس — پایین تصویر", "مدرن — مرکز تصویر", "مینیمال — گوشه پایین"], index=0, format_func=lambda value: ({"لوکس — پایین تصویر": "Luxury — Bottom", "مدرن — مرکز تصویر": "Modern — Center", "مینیمال — گوشه پایین": "Minimal — Lower corner"}.get(value, value) if locale == "en" else value), key="ad_mg_style")
 
 
 with st.expander(tr("🎛️ کنترل‌های تکمیلی افکت حرفه‌ای", "🎛️ Advanced effect controls"), expanded=False):
-    fx_mode = st.selectbox(tr("افکت ویژه", "Special effect"), ["بدون افکت اضافه", "Glow نرم", "فیلم قدیمی (Film)", "سیاه‌وسفید", "RGB Split ساده (Glitch رنگی)"], index=0, format_func=lambda value: ({"بدون افکت اضافه": "None", "Glow نرم": "Soft glow", "فیلم قدیمی (Film)": "Vintage film", "سیاه‌وسفید": "Black & white", "RGB Split ساده (Glitch رنگی)": "RGB split (glitch)"}.get(value, value) if locale == "en" else value))
-    glow_amount = st.slider(tr("شدت Glow", "Glow intensity"), 0, 100, 30, disabled=(fx_mode != "Glow نرم"))
-    grain_amount = st.slider(tr("میزان Grain", "Film grain amount"), 0, 100, 15, disabled=(fx_mode != "فیلم قدیمی (Film)"))
-    use_flash = st.checkbox(tr("افکت Flash کوتاه (روشنایی)", "Short flash effect (brightness)"), value=False)
+    fx_mode = st.selectbox(tr("افکت ویژه", "Special effect"), ["بدون افکت اضافه", "Glow نرم", "فیلم قدیمی (Film)", "سیاه‌وسفید", "RGB Split ساده (Glitch رنگی)"], index=0, format_func=lambda value: ({"بدون افکت اضافه": "None", "Glow نرم": "Soft glow", "فیلم قدیمی (Film)": "Vintage film", "سیاه‌وسفید": "Black & white", "RGB Split ساده (Glitch رنگی)": "RGB split (glitch)"}.get(value, value) if locale == "en" else value), key="ad_fx_mode")
+    glow_amount = st.slider(tr("شدت Glow", "Glow intensity"), 0, 100, 30, disabled=(fx_mode != "Glow نرم"), key="ad_glow_amount")
+    grain_amount = st.slider(tr("میزان Grain", "Film grain amount"), 0, 100, 15, disabled=(fx_mode != "فیلم قدیمی (Film)"), key="ad_grain_amount")
+    use_flash = st.checkbox(tr("افکت Flash کوتاه (روشنایی)", "Short flash effect (brightness)"), value=False, key="ad_use_flash")
 
 if orientation.startswith("عمودی"):
     output_w, output_h = 1080, 1920
 else:
     output_w, output_h = 1920, 1080
 
-music_level = st.slider(tr("بلندی موسیقی", "Music volume"), 0, 100, 28)
-voice_level = st.slider(tr("بلندی گویندگی", "Voice-over volume"), 0, 150, 100)
+music_level = st.slider(tr("بلندی موسیقی", "Music volume"), 0, 100, 28, key="ad_music_level")
+voice_level = st.slider(tr("بلندی گویندگی", "Voice-over volume"), 0, 150, 100, key="ad_voice_level")
 if music:
     if should_inline_preview(music.size, MAX_INLINE_AUDIO_PREVIEW_BYTES):
         st.audio(music)
