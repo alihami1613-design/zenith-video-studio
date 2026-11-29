@@ -2477,7 +2477,7 @@ def test_final_mp4_decoded_video_frames_and_audio_samples_stay_in_sync(tmp_path)
 
     video = subprocess.run(
         [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(output),
-         "-map", "0:v:0", "-vsync", "0", "-f", "framemd5", "-"],
+         "-map", "0:v:0", "-f", "framemd5", "-"],
         capture_output=True, timeout=30,
     )
     assert video.returncode == 0, video.stderr.decode("utf-8", "replace")
