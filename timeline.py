@@ -341,6 +341,15 @@ def validate_audio_tracks(tracks: list[dict], timeline_duration: float) -> list[
         values["index"] = int(track["index"])
         values["fade_in"] = min(values["fade_in"], track_duration)
         values["fade_out"] = min(values["fade_out"], track_duration)
+        points = []
+        for point in track.get("volume_points", []):
+            point_time = float(point.get("time", 0.0))
+            point_gain = float(point.get("gain", 1.0))
+            if not math.isfinite(point_time) or not math.isfinite(point_gain):
+                raise ValueError(f"Audio track {position + 1} envelope contains non-finite values.")
+            points.append({"time": min(track_duration, max(0.0, point_time)),
+                           "gain": min(2.0, max(0.0, point_gain))})
+        values["volume_expression"] = build_volume_expression(points, track_duration)
         validated.append(values)
     return validated
 
