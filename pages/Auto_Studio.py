@@ -265,10 +265,9 @@ else:
         except subprocess.TimeoutExpired:
             st.error(tr("زمان مجاز ساخت ویدئو تمام شد؛ فایل موسیقی یا حجم پردازش را کاهش بده و دوباره تلاش کن. فایل‌های موقت پاک می‌شوند.", "Video generation timed out; reduce the music file size or processing workload and try again. Temporary files are cleaned up."))
         except subprocess.CalledProcessError as e:
-            st.error(tr("رندر در سرور متوقف شد؛ جزئیات فنی:", "Server rendering stopped; technical details:"))
-            st.code((e.stderr or str(e))[-3000:])
+            st.error(tr("رندر در سرور متوقف شد. لطفاً ورودی‌ها را بررسی و دوباره تلاش کن.", "Server rendering stopped. Check your inputs and try again."))
         except Exception as e:
-            st.error(tr("ساخت ویدئو انجام نشد", "Video generation failed") + f": {e}")
+            st.error(tr("ساخت ویدئو انجام نشد. ورودی‌ها را بررسی و دوباره تلاش کن.", "Video generation failed. Check your inputs and try again."))
 
 st.divider()
 st.caption(tr("ویدئوها از Wikimedia Commons انتخاب می‌شوند. پیش از انتشار، صفحه منبع و شرایط درج اعتبار هر کلیپ را بررسی کن.", "Videos are selected from Wikimedia Commons. Check each source page and attribution requirements before publishing."))
