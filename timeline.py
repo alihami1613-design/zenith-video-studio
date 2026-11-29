@@ -1334,6 +1334,25 @@ def get_video_color_preset(name: str) -> dict:
         raise ValueError("Unknown video color preset")
     return dict(VIDEO_COLOR_PRESETS[name])
 
+
+def build_video_color_balance_filter(temperature: float = 0.0, tint: float = 0.0) -> str | None:
+    """Build a validated FFmpeg color-balance filter for temperature and tint."""
+    if any(not isinstance(value, (int, float)) or not math.isfinite(float(value))
+           for value in (temperature, tint)):
+        raise ValueError("Temperature and tint must be finite numbers")
+    temperature, tint = float(temperature), float(tint)
+    if not -100.0 <= temperature <= 100.0 or not -100.0 <= tint <= 100.0:
+        raise ValueError("Temperature and tint must be between -100 and 100")
+    if abs(temperature) < 1e-9 and abs(tint) < 1e-9:
+        return None
+    red = temperature / 400.0
+    blue = -temperature / 400.0
+    green = -tint / 400.0
+    parts = []
+    for band in ("s", "m", "h"):
+        parts.extend((f"r{band}={red:.5f}", f"g{band}={green:.5f}", f"b{band}={blue:.5f}"))
+    return "colorbalance=" + ":".join(parts) + ":pl=1"
+
 def build_clip_video_filter(
     base_filter: str,
     global_adjustment: str | None = None,
