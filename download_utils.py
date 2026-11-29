@@ -2,6 +2,36 @@
 from pathlib import Path
 
 
+def save_bounded_fileobj(source, destination, max_bytes, chunk_size=1024 * 1024):
+    """Copy a seekable uploaded file in bounded chunks and remove partial output on failure."""
+    if max_bytes <= 0 or chunk_size <= 0:
+        raise ValueError("max_bytes and chunk_size must be positive")
+    path = Path(destination)
+    original_position = source.tell()
+    total = 0
+    try:
+        source.seek(0)
+        with path.open("wb") as output:
+            while True:
+                chunk = source.read(chunk_size)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_bytes:
+                    raise DownloadTooLargeError(
+                        f"Uploaded media exceeds the {max_bytes}-byte limit."
+                    )
+                output.write(chunk)
+        if total == 0:
+            raise ValueError("Uploaded media is empty.")
+        return total
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+    finally:
+        source.seek(original_position)
+
+
 class DownloadTooLargeError(ValueError):
     """Raised when a streamed asset exceeds its configured byte limit."""
 
