@@ -3122,6 +3122,7 @@ def test_prune_clip_widget_state_removes_only_deleted_clip_keys():
         f"timeline_pick_{active_id}": True,
         f"motion_sz_{active_id}": 1.4,
         "upload_music_asset": "keep-this",
+        f"upload_{removed_id}": "unrelated-upload-state",
         "audio_bus_music_gain": 0.8,
         "unrelated_setting": "keep",
     }
@@ -3133,6 +3134,7 @@ def test_prune_clip_widget_state_removes_only_deleted_clip_keys():
         f"timeline_pick_{active_id}": True,
         f"motion_sz_{active_id}": 1.4,
         "upload_music_asset": "keep-this",
+        f"upload_{removed_id}": "unrelated-upload-state",
         "audio_bus_music_gain": 0.8,
         "unrelated_setting": "keep",
     }
