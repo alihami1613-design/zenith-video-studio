@@ -63,12 +63,12 @@ def test_load_projects_normalizes_malformed_workflow_fields(tmp_path):
     }
     (tmp_path / "malformed.json").write_text(json.dumps(malformed), encoding="utf-8")
     loaded = load_projects(tmp_path)
-    assert loaded == [{
-        "id": "malformed",
-        "notes": {},
-        "approved": {"idea": False, "research": True},
-        "stage_status": {"idea": "Needs review", "script": "Approved"},
-    }]
+    stages = ("idea", "research", "script", "storyboard", "assets", "edit", "export")
+    assert loaded[0]["id"] == "malformed"
+    assert loaded[0]["notes"] == {}
+    # An invalid first-stage approval must revoke every later approval.
+    assert loaded[0]["approved"] == {stage: False for stage in stages}
+    assert loaded[0]["stage_status"] == {stage: "Needs review" for stage in stages}
 
 
 def test_load_projects_preserves_valid_workflow_fields(tmp_path):
@@ -81,8 +81,14 @@ def test_load_projects_preserves_valid_workflow_fields(tmp_path):
     (tmp_path / "valid-workflow.json").write_text(json.dumps(project), encoding="utf-8")
     loaded = load_projects(tmp_path)
     assert loaded[0]["notes"] == {"idea": "note"}
-    assert loaded[0]["approved"] == {"idea": True}
-    assert loaded[0]["stage_status"] == {"idea": "Approved"}
+    stages = ("idea", "research", "script", "storyboard", "assets", "edit", "export")
+    assert loaded[0]["approved"] == {
+        stage: (stage == "idea") for stage in stages
+    }
+    assert loaded[0]["stage_status"] == {
+        stage: ("Approved" if stage == "idea" else "Needs review")
+        for stage in stages
+    }
 
 
 def test_load_projects_rejects_skipped_approval_stages(tmp_path):
