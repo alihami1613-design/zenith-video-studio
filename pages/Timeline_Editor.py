@@ -465,7 +465,7 @@ compressor_ratio=comp_cols[1].slider(tr("نسبت فشرده‌سازی", "Compr
 compressor_attack=comp_cols[2].slider(tr("حمله (ms)", "Attack (ms)"),0.1,200.0,20.0,0.1,key="mix_comp_attack",disabled=not compressor_enabled)
 comp_cols2=st.columns(3)
 compressor_release=comp_cols2[0].slider(tr("رهاسازی (ms)", "Release (ms)"),1.0,2000.0,250.0,1.0,key="mix_comp_release",disabled=not compressor_enabled)
-compressor_makeup=comp_cols2[1].slider(tr("جبران Gain (dB)", "Makeup gain (dB)"),-12.0,24.0,0.0,0.5,key="mix_comp_makeup",disabled=not compressor_enabled)
+compressor_makeup=comp_cols2[1].slider(tr("جبران Gain (dB)", "Makeup gain (dB)"),0.0,24.0,0.0,0.5,key="mix_comp_makeup",disabled=not compressor_enabled)
 compressor_knee=comp_cols2[2].slider(tr("نرمی زانو", "Knee softness"),1.0,8.0,2.0,0.5,key="mix_comp_knee",disabled=not compressor_enabled)
 st.caption(tr("کمپرسور فقط هنگام فعال‌سازی روی میکس نهایی اعمال می‌شود؛ برای جلوگیری از تغییر ناخواسته صدا، پیش‌فرض خاموش است.", "The compressor is applied to the final mix only when enabled; it is off by default to avoid unintended sound changes."))
 limiter_enabled=st.checkbox(tr("محافظت از پیک خروجی (Limiter)", "Protect output peaks (Limiter)"),value=True,key="mix_limiter_enabled")
