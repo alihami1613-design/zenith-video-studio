@@ -1742,3 +1742,20 @@ def test_xfade_transition_filter_rejects_unsupported_and_invalid_values():
                  ("fade", 0.5, float("inf"))):
         with pytest.raises(ValueError):
             build_xfade_transition_filter(*args)
+
+
+def test_title_overlay_validation_accepts_valid_config():
+    from timeline import validate_title_overlay
+    result = validate_title_overlay("Hello", 1, 4, 10, 64, 80, "bottom")
+    assert result["text"] == "Hello" and result["font_size"] == 64
+    assert result["start"] == 1 and result["end"] == 4 and result["position"] == "bottom"
+
+
+def test_title_overlay_validation_rejects_bad_config():
+    import pytest
+    from timeline import validate_title_overlay
+    for args in (("", 1, 4, 10), ("x", -1, 4, 10), ("x", 4, 4, 10),
+                 ("x", 1, 11, 10), ("x", 1, 4, 10, 201), ("x", 1, 4, 10, 48, 101),
+                 ("x", 1, 4, 10, 48, 100, "bad"), ("x", 1, 4, 10, 7)):
+        with pytest.raises(ValueError):
+            validate_title_overlay(*args)
