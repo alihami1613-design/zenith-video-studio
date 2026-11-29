@@ -5,7 +5,7 @@ import subprocess
 import json
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, ffmpeg_has_video_stream, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history, set_bounded_cache_item, prune_cache_items, prune_track_widget_state, prune_clip_widget_state
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, ffmpeg_has_video_stream, ffmpeg_has_audio_stream, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history, set_bounded_cache_item, prune_cache_items, prune_track_widget_state, prune_clip_widget_state
 from streamlit_sortables import sort_items
 from timeline_drag_component import timeline_drag
 from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_fileobj, should_inline_preview, MAX_INLINE_VIDEO_PREVIEW_BYTES, MAX_INLINE_AUDIO_PREVIEW_BYTES, uploaded_file_identity
@@ -224,6 +224,29 @@ if st.button(tr("افزودن رسانه", "Add media")):
             st.warning(tr(f"مدت واقعی {f.name} شناسایی نشد؛ مقدار موقت ۵ ثانیه ثبت شد. قبل از خروجی، محدوده برش را بررسی کن.",
                           f"Could not read the duration of {f.name}; a temporary 5-second range was set. Verify the trim before export."))
     for f in accepted_audios:
+        try:
+            import imageio_ffmpeg
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            with tempfile.TemporaryDirectory() as probe_dir:
+                probe_suffix = Path(f.name).suffix.lower()
+                if probe_suffix not in {".mp3", ".wav", ".m4a", ".aac", ".ogg"}:
+                    probe_suffix = ".mp3"
+                probe_path = Path(probe_dir) / f"audio_probe{probe_suffix}"
+                save_bounded_fileobj(f, probe_path, MAX_TIMELINE_MEDIA_BYTES)
+                probe = subprocess.run([ffmpeg, "-i", str(probe_path)], capture_output=True, text=True, timeout=45)
+                probe_diagnostic = (probe.stderr or "") + "\\n" + (probe.stdout or "")
+                if not ffmpeg_has_audio_stream(probe_diagnostic):
+                    st.error(tr(
+                        f"فایل {f.name} ترک صوتی قابل‌شناسایی ندارد و به تایم‌لاین اضافه نشد.",
+                        f"{f.name} has no detectable audio stream and was not added to the timeline."
+                    ))
+                    continue
+        except Exception as exc:
+            st.error(tr(
+                f"بررسی فایل صوتی {f.name} ناموفق بود و فایل اضافه نشد: {exc}",
+                f"Could not validate audio file {f.name}; it was not added: {exc}"
+            ))
+            continue
         st.session_state.timeline_audio.append({"asset_id": uuid.uuid4().hex, "upload_id": uploaded_file_identity(f), "name":f.name,"size":f.size,"source":f})
     if accepted_videos or accepted_audios:
         st.success(tr("رسانه‌های مجاز اضافه شدند.", "Accepted media added."))
