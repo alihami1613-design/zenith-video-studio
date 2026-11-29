@@ -1988,3 +1988,36 @@ def test_audio_bus_effect_chain_executes_in_ffmpeg(tmp_path):
     )
     assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
     assert output.exists() and output.stat().st_size > 10000
+
+def test_voice_processing_chain_executes_in_ffmpeg(tmp_path):
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import (
+        build_noise_gate_filter,
+        build_parametric_eq_filter,
+        build_voice_cleanup_filter,
+        build_compressor_filter,
+        build_limiter_filter,
+    )
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    output = tmp_path / "voice processing chain.wav"
+    effects = [
+        build_voice_cleanup_filter(True, 80.0, 0.0),
+        build_noise_gate_filter(True, -42.0, 4.0, 10.0, 250.0, -36.0, 2.0),
+        build_parametric_eq_filter(True, low_freq=120.0, low_gain_db=1.5,
+                                   mid_freq=1000.0, mid_gain_db=-1.0,
+                                   high_freq=8000.0, high_gain_db=1.0),
+        build_compressor_filter(True, -18.0, 3.0, 20.0, 250.0, 1.0, 2.0),
+        build_limiter_filter(True, 0.95),
+    ]
+    graph = "[0:a]" + ",".join(effect for effect in effects if effect) + "[out]"
+    result = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+         "sine=frequency=440:duration=1.5:sample_rate=44100", "-filter_complex", graph,
+         "-map", "[out]", "-t", "1.5", "-c:a", "pcm_s16le", "-y", str(output)],
+        capture_output=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 10000
