@@ -1432,6 +1432,28 @@ def build_lut3d_filter(path: str) -> str:
     escaped = normalized.replace(":", "\\:")
     return f"lut3d=file='{escaped}'"
 
+
+def build_video_transform_filter(
+    rotation: int = 0, flip_horizontal: bool = False, flip_vertical: bool = False
+) -> str | None:
+    """Build validated 90-degree rotation and flip filters for a video clip."""
+    if not isinstance(rotation, int) or rotation not in (0, 90, 180, 270):
+        raise ValueError("Rotation must be 0, 90, 180, or 270 degrees")
+    if not isinstance(flip_horizontal, bool) or not isinstance(flip_vertical, bool):
+        raise ValueError("Flip settings must be booleans")
+    filters = []
+    if rotation == 90:
+        filters.append("transpose=clock")
+    elif rotation == 180:
+        filters.extend(("hflip", "vflip"))
+    elif rotation == 270:
+        filters.append("transpose=cclock")
+    if flip_horizontal:
+        filters.append("hflip")
+    if flip_vertical:
+        filters.append("vflip")
+    return ",".join(filters) if filters else None
+
 def build_clip_video_filter(
     base_filter: str,
     global_adjustment: str | None = None,
