@@ -8,7 +8,7 @@ from pathlib import Path
 from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
 from streamlit_sortables import sort_items
 from timeline_drag_component import timeline_drag
-from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_file_suffix, validate_output_file
+from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_fileobj
 
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
 
@@ -1218,6 +1218,15 @@ for visual_idx, visual_file in enumerate(overlay_media or []):
         ))
         continue
     visual_total_bytes += visual_size
+    if Path(visual_file.name).suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
+        try:
+            image_width, image_height = validate_image_fileobj(visual_file)
+        except ValueError as image_error:
+            st.error(tr(
+                f"تصویر لایه {visual_file.name} معتبر نیست یا از سقف ۲۰ مگاپیکسل عبور می‌کند: {image_error}",
+                f"Visual image {visual_file.name} is invalid or exceeds the 20-megapixel limit: {image_error}"
+            ))
+            continue
     previous_visual = st.session_state.timeline_visual[visual_idx] if visual_idx < len(st.session_state.timeline_visual) and st.session_state.timeline_visual[visual_idx].get("name") == visual_file.name else {}
     with st.expander(f"V{visual_idx+2} · {visual_file.name}", expanded=(visual_idx==0)):
         track_cols=st.columns(3)
