@@ -1609,6 +1609,7 @@ def test_video_color_filters_execute_in_ffmpeg(tmp_path):
         build_video_color_balance_filter,
         build_lut3d_filter,
         build_video_transform_filter,
+        build_video_reframe_filter,
     )
 
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
@@ -1622,6 +1623,7 @@ def test_video_color_filters_execute_in_ffmpeg(tmp_path):
         build_video_color_filter(0.05, 1.1, 1.2, 0.95),
         build_video_color_balance_filter(25, -10),
         build_video_transform_filter(90, True, False),
+        build_video_reframe_filter(1.25, 0.2, -0.2),
         build_lut3d_filter(str(cube_path)),
     ]
     filter_chain = ",".join(item for item in filters if item)
