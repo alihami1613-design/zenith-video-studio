@@ -497,11 +497,9 @@ if create:
     except subprocess.TimeoutExpired:
         st.error(tr("رندر بیش از زمان مجاز طول کشید. تعداد یا حجم کلیپ‌ها را کمتر کن.", "Rendering timed out. Reduce the number or size of your clips."))
     except subprocess.CalledProcessError as e:
-        st.error(tr("پردازش ویدئو ناموفق بود.", "Video processing failed."))
-        if e.stderr:
-            st.code(e.stderr[-3500:])
+        st.error(tr("پردازش ویدئو ناموفق بود. ورودی‌ها را بررسی و دوباره تلاش کن.", "Video processing failed. Check your inputs and try again."))
     except Exception as e:
-        st.error(tr("خطای غیرمنتظره", "Unexpected error") + f": {e}")
+        st.error(tr("خطای غیرمنتظره رخ داد. ورودی‌ها را بررسی و دوباره تلاش کن.", "An unexpected error occurred. Check your inputs and try again."))
 
 st.markdown("---")
 st.caption("ZENITH BEYOND — Human & AI | Real Footage Documentary Editor")
