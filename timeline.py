@@ -1454,6 +1454,40 @@ def build_video_transform_filter(
         filters.append("vflip")
     return ",".join(filters) if filters else None
 
+
+def build_video_reframe_filter(
+    zoom: float = 1.0, pan_x: float = 0.0, pan_y: float = 0.0,
+    width: int = 1280, height: int = 720,
+) -> str | None:
+    """Build a centered or panned crop/letterbox filter after the base canvas is made."""
+    values = (zoom, pan_x, pan_y)
+    if any(not isinstance(value, (int, float)) or not math.isfinite(float(value)) for value in values):
+        raise ValueError("Reframe values must be finite numbers")
+    zoom, pan_x, pan_y = map(float, values)
+    if not 1.0 <= zoom <= 2.5:
+        raise ValueError("Zoom must be between 1 and 2.5")
+    if not -1.0 <= pan_x <= 1.0 or not -1.0 <= pan_y <= 1.0:
+        raise ValueError("Pan values must be between -1 and 1")
+    if not isinstance(width, int) or not isinstance(height, int) or width < 2 or height < 2:
+        raise ValueError("Canvas dimensions must be positive integers")
+    if abs(zoom - 1.0) < 1e-9 and abs(pan_x) < 1e-9 and abs(pan_y) < 1e-9:
+        return None
+    scaled_w = f"trunc(iw*{zoom:.5f}/2)*2"
+    scaled_h = f"trunc(ih*{zoom:.5f}/2)*2"
+    if zoom >= 1.0:
+        return (
+            f"scale={scaled_w}:{scaled_h},"
+            f"crop={width}:{height}:"
+            f"x='(iw-{width})*(0.5+{pan_x:.5f}*0.5)':"
+            f"y='(ih-{height})*(0.5+{pan_y:.5f}*0.5)'"
+        )
+    return (
+        f"scale={scaled_w}:{scaled_h},"
+        f"pad={width}:{height}:"
+        f"x='(ow-iw)*(0.5+{pan_x:.5f}*0.5)':"
+        f"y='(oh-ih)*(0.5+{pan_y:.5f}*0.5)'"
+    )
+
 def build_clip_video_filter(
     base_filter: str,
     global_adjustment: str | None = None,
