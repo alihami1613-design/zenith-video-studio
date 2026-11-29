@@ -1753,3 +1753,30 @@ def prune_track_widget_state(session_state, active_audio_ids, active_visual_ids)
                     removed += 1
                 break
     return removed
+
+
+
+CLIP_WIDGET_KEY_PREFIXES = (
+    "clip_lut_upload_", "remove_clip_lut_", "clip_grade_preset_",
+    "apply_clip_preset_", "clip_grade_", "clip_rotation_", "clip_flip_h_",
+    "clip_flip_v_", "clip_reframe_zoom_", "clip_reframe_pan_x_",
+    "clip_reframe_pan_y_", "motion_enabled_", "motion_sz_", "motion_ez_",
+    "motion_sx_", "motion_ex_", "motion_sy_", "motion_ey_",
+    "motion_easing_", "fade_in_video_", "fade_out_video_", "tin", "tout",
+    "nudge_", "vstart", "snap_start_", "split", "up", "down",
+    "duplicate_", "delete", "ripple_delete", "timeline_pick_",
+)
+
+
+def prune_clip_widget_state(session_state, active_clip_ids) -> int:
+    """Drop widget state belonging to video clips no longer in the timeline."""
+    active_ids = {str(clip_id) for clip_id in active_clip_ids}
+    removed = 0
+    for key in list(session_state.keys()):
+        key_text = str(key)
+        if not key_text.startswith(CLIP_WIDGET_KEY_PREFIXES):
+            continue
+        if not any(key_text.endswith(str(clip_id)) for clip_id in active_ids):
+            session_state.pop(key, None)
+            removed += 1
+    return removed
