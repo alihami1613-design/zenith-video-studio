@@ -453,3 +453,46 @@ def test_snap_clip_start_validates_parameters_and_source_timeline():
             pass
         else:
             raise AssertionError("Invalid snap parameters must be rejected")
+
+
+
+def test_duplicate_timeline_clip_appends_copy_with_unique_identity_and_same_media():
+    from timeline import duplicate_timeline_clip
+
+    media = object()
+    clips = [
+        {"clip_id": "clip-a", "name": "scene.mp4", "source": media,
+         "start": 0.0, "trim_in": 1.0, "trim_out": 4.0, "duration": 3.0},
+        {"clip_id": "clip-b", "name": "next.mp4", "source": object(),
+         "start": 5.0, "trim_in": 0.0, "trim_out": 2.0, "duration": 2.0},
+    ]
+    updated = duplicate_timeline_clip(clips, 0)
+    duplicate = updated[-1]
+    assert len(updated) == 3
+    assert duplicate["clip_id"] != "clip-a"
+    assert duplicate["source"] is media
+    assert duplicate["name"] == "scene.mp4"
+    assert duplicate["trim_in"] == 1.0 and duplicate["trim_out"] == 4.0
+    assert duplicate["duration"] == 3.0
+    assert duplicate["start"] == 7.0
+    assert duplicate["copy_label"] == "COPY 1"
+    assert clips[0]["start"] == 0.0 and len(clips) == 2
+    assert build_timeline_plan(updated)[-1]["kind"] == "clip"
+
+
+def test_duplicate_timeline_clip_numbers_repeated_copies_and_rejects_bad_inputs():
+    from timeline import duplicate_timeline_clip
+
+    clips = [{"clip_id": "base", "name": "take.mov", "start": 0,
+              "trim_in": 0, "trim_out": 2, "duration": 2}]
+    first = duplicate_timeline_clip(clips, 0)
+    second = duplicate_timeline_clip(first, 1)
+    assert first[-1]["copy_label"] == "COPY 1"
+    assert second[-1]["copy_label"] == "COPY 2"
+    assert second[-1]["start"] == 4
+    try:
+        duplicate_timeline_clip(clips, 4)
+    except IndexError:
+        pass
+    else:
+        raise AssertionError("Invalid clip index must be rejected")
