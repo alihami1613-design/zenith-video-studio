@@ -1533,3 +1533,19 @@ def test_build_clip_video_filter_rejects_empty_filters():
     for args in (("", None, None), ("scale=1:1", "", None), ("scale=1:1", None, "  ")):
         with pytest.raises(ValueError):
             build_clip_video_filter(*args)
+
+
+def test_video_color_presets_return_independent_valid_values():
+    import pytest
+    from timeline import get_video_color_preset, build_video_color_filter
+
+    expected = {"Neutral", "High Contrast", "Soft", "Vivid", "Desaturated", "Black & White"}
+    for name in expected:
+        preset = get_video_color_preset(name)
+        assert set(preset) == {"brightness", "contrast", "saturation", "gamma"}
+        build_video_color_filter(**preset)
+    preset = get_video_color_preset("Vivid")
+    preset["saturation"] = 0.0
+    assert get_video_color_preset("Vivid")["saturation"] == 1.35
+    with pytest.raises(ValueError):
+        get_video_color_preset("Unknown")
