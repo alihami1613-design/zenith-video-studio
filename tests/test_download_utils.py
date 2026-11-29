@@ -11,6 +11,7 @@ from download_utils import (
     DownloadTooLargeError,
     uploaded_file_identity,
     probe_media_duration,
+    validate_output_file,
 )
 
 
@@ -194,3 +195,64 @@ def test_probe_media_duration_rejects_zero_duration(monkeypatch):
     )
     with pytest.raises(ValueError, match="positive finite"):
         probe_media_duration("ffmpeg", "empty.mp4")
+
+
+def test_validate_output_file_rejects_missing_file(tmp_path):
+    with pytest.raises(FileNotFoundError, match="was not created"):
+        validate_output_file(tmp_path / "missing.mp4")
+
+
+def test_validate_output_file_rejects_empty_file(tmp_path):
+    output = tmp_path / "empty.mp4"
+    output.write_bytes(b"")
+    with pytest.raises(ValueError, match="empty"):
+        validate_output_file(output)
+
+
+def test_validate_output_file_checks_full_ffmpeg_decode(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import download_utils
+
+    output = tmp_path / "render.mp4"
+    output.write_bytes(b"synthetic-video")
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append((command, kwargs))
+        return SimpleNamespace(returncode=0, stderr="", stdout="")
+
+    monkeypatch.setattr(download_utils.subprocess, "run", fake_run)
+    assert validate_output_file(output, ffmpeg="ffmpeg") == len(b"synthetic-video")
+    assert calls[0][0][:5] == ["ffmpeg", "-hide_banner", "-v", "error", "-xerror"]
+    assert calls[0][1]["timeout"] == 900
+
+
+def test_validate_output_file_rejects_ffmpeg_decode_failure(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import download_utils
+
+    output = tmp_path / "broken.mp4"
+    output.write_bytes(b"not-a-real-video")
+    monkeypatch.setattr(
+        download_utils.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=1, stderr="corrupt packet", stdout=""
+        ),
+    )
+    with pytest.raises(ValueError, match="not valid or fully decodable"):
+        validate_output_file(output, ffmpeg="ffmpeg")
+
+
+def test_validate_output_file_reports_decode_timeout(tmp_path, monkeypatch):
+    import download_utils
+
+    output = tmp_path / "slow.mp4"
+    output.write_bytes(b"synthetic-video")
+
+    def timeout(*args, **kwargs):
+        raise download_utils.subprocess.TimeoutExpired(cmd="ffmpeg", timeout=1)
+
+    monkeypatch.setattr(download_utils.subprocess, "run", timeout)
+    with pytest.raises(RuntimeError, match="validation timed out"):
+        validate_output_file(output, ffmpeg="ffmpeg", timeout=1)
