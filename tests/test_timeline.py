@@ -1827,3 +1827,21 @@ def test_srt_outline_shadow_controls():
     ass=srt_to_ass_content(srt,duration=2,outline_width=5,shadow=3)
     assert ",1,5,3,2,60,60,45" in ass
     with pytest.raises(ValueError): srt_to_ass_content(srt,duration=2,outline_width=11)
+
+
+def test_srt_text_escapes_ass_override_sequences():
+    from timeline import srt_to_ass_content
+    srt = "1\\n00:00:00,000 --> 00:00:01,000\\n\\\\N {\\\\an7} safe"
+    ass = srt_to_ass_content(srt, duration=2)
+    assert "\\\\N" in ass
+    assert "\\{\\\\an7\\}" in ass
+    assert "safe" in ass
+
+
+def test_srt_subtitle_outline_and_shadow_range_validation():
+    import pytest
+    from timeline import srt_to_ass_content
+    srt = "1\\n00:00:00,000 --> 00:00:01,000\\nTest"
+    for outline, shadow in ((-1, 0), (0, -1), (10, 11), (11, 0)):
+        with pytest.raises(ValueError):
+            srt_to_ass_content(srt, duration=2, outline_width=outline, shadow=shadow)
