@@ -423,3 +423,45 @@ def redo_timeline_history(undo_stack: list, redo_stack: list, state):
         return snapshot_timeline(state)
     undo_stack.append(snapshot_timeline(state))
     return snapshot_timeline(redo_stack.pop())
+
+
+def reorder_timeline_clips_by_ids(clips: list[dict], ordered_clip_ids: list[str]) -> list[dict]:
+    """Apply a drag-sorted clip order while preserving source trims and existing gap pattern.
+
+    The first clip keeps the original first timeline position. Gaps between
+    timeline slots are retained, and later clips are placed sequentially so
+    the reorder cannot introduce accidental overlaps.
+    """
+    if not clips:
+        if ordered_clip_ids:
+            raise ValueError("Cannot reorder an empty timeline.")
+        return []
+    ids = [str(clip.get("clip_id", "")) for clip in clips]
+    requested = [str(value) for value in ordered_clip_ids]
+    if len(set(ids)) != len(ids) or any(not value for value in ids):
+        raise ValueError("Every timeline clip must have a unique clip ID.")
+    if len(requested) != len(ids) or set(requested) != set(ids):
+        raise ValueError("Dragged clip order must contain every clip exactly once.")
+
+    by_id = {str(clip["clip_id"]): clip for clip in clips}
+    chronological = sorted(clips, key=lambda clip: (float(clip.get("start", 0.0)), ids.index(str(clip["clip_id"]))))
+    gaps = []
+    for current, following in zip(chronological, chronological[1:]):
+        current_end = float(current.get("start", 0.0)) + float(current.get("duration", float(current.get("trim_out", 0.0)) - float(current.get("trim_in", 0.0))))
+        gaps.append(max(0.0, float(following.get("start", 0.0)) - current_end))
+
+    cursor = float(chronological[0].get("start", 0.0))
+    updated = []
+    for position, clip_id in enumerate(requested):
+        item = dict(by_id[clip_id])
+        duration = float(item.get("duration", float(item.get("trim_out", 0.0)) - float(item.get("trim_in", 0.0))))
+        if not math.isfinite(duration) or duration <= 0:
+            raise ValueError("Every clip must have a valid positive duration before drag reordering.")
+        item["start"] = round(cursor, 9)
+        item["duration"] = duration
+        updated.append(item)
+        cursor += duration
+        if position < len(gaps):
+            cursor += gaps[position]
+    build_timeline_plan(updated)
+    return updated
