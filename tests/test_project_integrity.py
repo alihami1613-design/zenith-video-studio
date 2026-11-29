@@ -152,6 +152,13 @@ def test_lunavera_music_uploader_has_an_explicit_channel_scoped_key():
 
 
 
+def test_timeline_export_uses_stream_aware_audio_detection():
+    source = read("pages/Timeline_Editor.py")
+    assert 'has_audio=ffmpeg_has_audio_stream((probe.stderr or "") + "\\n" + (probe.stdout or ""))' in source
+    assert "has_base_audio = ffmpeg_has_audio_stream(probe_text)" in source
+    assert 'has_audio="Audio:" in (probe.stderr or "")' not in source
+
+
 def test_timeline_video_probe_errors_reject_import_but_unknown_duration_keeps_placeholder():
     source = read("pages/Timeline_Editor.py")
     assert "except Exception as exc:" in source
