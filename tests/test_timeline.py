@@ -2347,3 +2347,36 @@ def test_audio_bus_polarity_and_mono_compatibility_execute_in_ffmpeg(tmp_path):
     )
     assert probe.returncode == 0, probe.stderr.decode("utf-8", "replace")
     assert len(probe.stdout) > 40000
+
+
+
+def test_encoded_and_decoded_stereo_mix_retains_phase_risk_analysis(tmp_path):
+    """Check that the analyzer can inspect the actual decoded AAC mix from an MP4 render."""
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import analyze_stereo_phase_pcm
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    rendered = tmp_path / "phase risk render.mp4"
+    encode = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+         "color=c=black:s=320x240:r=25:d=1",
+         "-f", "lavfi", "-i",
+         "aevalsrc=0.1*sin(2*PI*440*t)|-0.1*sin(2*PI*440*t):s=44100:d=1",
+         "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+         "-c:a", "aac", "-b:a", "128k", "-y", str(rendered)],
+        capture_output=True, timeout=60,
+    )
+    assert encode.returncode == 0, encode.stderr.decode("utf-8", "replace")
+    assert rendered.exists() and rendered.stat().st_size > 10000
+    decoded = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(rendered),
+         "-vn", "-ac", "2", "-ar", "12000", "-f", "s16le", "-"],
+        capture_output=True, timeout=30,
+    )
+    assert decoded.returncode == 0, decoded.stderr.decode("utf-8", "replace")
+    analysis = analyze_stereo_phase_pcm(decoded.stdout, 12000)
+    assert analysis["sample_frames"] > 8000
+    assert analysis["risk"] == "high"
+    assert analysis["correlation"] < -0.9
