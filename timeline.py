@@ -232,6 +232,38 @@ def build_two_pass_loudnorm_filter(stats: dict, target_lufs: float = -14.0,
     )
 
 
+
+def build_noise_gate_filter(enabled: bool = True, threshold_db: float = -42.0,
+                            ratio: float = 4.0, attack_ms: float = 10.0,
+                            release_ms: float = 250.0, range_db: float = -36.0,
+                            knee: float = 2.0) -> str | None:
+    """Build a validated FFmpeg noise gate; threshold/range are specified in dB."""
+    values = [float(threshold_db), float(ratio), float(attack_ms),
+              float(release_ms), float(range_db), float(knee)]
+    if not all(math.isfinite(value) for value in values):
+        raise ValueError("Noise gate settings must be finite numbers.")
+    threshold_db, ratio, attack_ms, release_ms, range_db, knee = values
+    if not -80.0 <= threshold_db <= -1.0:
+        raise ValueError("Noise gate threshold must be between -80 and -1 dB.")
+    if not 1.0 <= ratio <= 20.0:
+        raise ValueError("Noise gate ratio must be between 1:1 and 20:1.")
+    if not 0.1 <= attack_ms <= 200.0:
+        raise ValueError("Noise gate attack must be between 0.1 and 200 ms.")
+    if not 1.0 <= release_ms <= 2000.0:
+        raise ValueError("Noise gate release must be between 1 and 2000 ms.")
+    if not -80.0 <= range_db <= 0.0:
+        raise ValueError("Noise gate range must be between -80 and 0 dB.")
+    if not 1.0 <= knee <= 8.0:
+        raise ValueError("Noise gate knee must be between 1 and 8.")
+    if not enabled:
+        return None
+    threshold = 10.0 ** (threshold_db / 20.0)
+    range_gain = 10.0 ** (range_db / 20.0)
+    return (f"agate=threshold={threshold:.10f}:ratio={ratio:.4f}:"
+            f"attack={attack_ms:.3f}:release={release_ms:.3f}:"
+            f"range={range_gain:.10f}:knee={knee:.4f}:"
+            "detection=rms:link=average")
+
 def build_compressor_filter(enabled: bool = True, threshold_db: float = -18.0,
                             ratio: float = 3.0, attack_ms: float = 20.0,
                             release_ms: float = 250.0, makeup_db: float = 0.0,
