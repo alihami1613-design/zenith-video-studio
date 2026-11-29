@@ -579,8 +579,14 @@ for bus_no, bus_name in enumerate(("music", "sfx", "ambience", "dialogue")):
         bus_low = bus_eq_cols[0].slider(tr("Low dB", "Low dB"), -18.0, 18.0, 0.0, 0.5, key=f"audio_bus_{bus_name}_low", disabled=not bus_eq)
         bus_mid = bus_eq_cols[1].slider(tr("Mid dB", "Mid dB"), -18.0, 18.0, 0.0, 0.5, key=f"audio_bus_{bus_name}_mid", disabled=not bus_eq)
         bus_high = bus_eq_cols[2].slider(tr("High dB", "High dB"), -18.0, 18.0, 0.0, 0.5, key=f"audio_bus_{bus_name}_high", disabled=not bus_eq)
+        bus_space = st.checkbox(tr("فضاسازی / Echo", "Space / Echo"), value=False, key=f"audio_bus_{bus_name}_space")
+        space_cols = st.columns(3)
+        space_delay = space_cols[0].slider(tr("تأخیر (ms)", "Delay (ms)"), 20, 500, 90, 5, key=f"audio_bus_{bus_name}_space_delay", disabled=not bus_space)
+        space_decay = space_cols[1].slider(tr("ماندگاری", "Decay"), 0.05, 0.90, 0.25, 0.05, key=f"audio_bus_{bus_name}_space_decay", disabled=not bus_space)
+        space_wet = space_cols[2].slider(tr("شدت افکت", "Wet level"), 0.05, 1.0, 0.20, 0.05, key=f"audio_bus_{bus_name}_space_wet", disabled=not bus_space)
         bus_settings[bus_name].update({"compressor_enabled": bus_comp, "compressor_threshold": bus_threshold,
-            "compressor_ratio": bus_ratio, "eq_enabled": bus_eq, "eq_low": bus_low, "eq_mid": bus_mid, "eq_high": bus_high})
+            "compressor_ratio": bus_ratio, "eq_enabled": bus_eq, "eq_low": bus_low, "eq_mid": bus_mid, "eq_high": bus_high,
+            "space_enabled": bus_space, "space_delay_ms": space_delay, "space_decay": space_decay, "space_wet": space_wet})
 
 audio_tracks=[]
 for audio_idx, audio_item in enumerate(st.session_state.timeline_audio):
@@ -892,7 +898,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         if track_duck_filter:
                             filter_parts.append(f"[{source_label}][{sidechain_label}]{track_duck_filter}[{ducked_label}]")
                             mix_labels[track_no+1]=ducked_label
-                from timeline import build_compressor_filter, build_limiter_filter
+                from timeline import build_compressor_filter, build_limiter_filter, build_audio_bus_space_filter
                 compressor_filter=build_compressor_filter(compressor_enabled,compressor_threshold,compressor_ratio,compressor_attack,compressor_release,compressor_makeup,compressor_knee)
                 limiter_filter=build_limiter_filter(limiter_enabled,limiter_ceiling)
                 bus_track_labels = {name: [] for name in ("music", "sfx", "ambience", "dialogue")}
@@ -924,6 +930,14 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         bus_chain += "," + bus_comp_filter
                     if bus_eq_filter:
                         bus_chain += "," + bus_eq_filter
+                    bus_space_filter = build_audio_bus_space_filter(
+                        bool(bus_cfg.get("space_enabled", False)),
+                        float(bus_cfg.get("space_delay_ms", 90.0)),
+                        float(bus_cfg.get("space_decay", 0.25)),
+                        float(bus_cfg.get("space_wet", 0.20)),
+                    )
+                    if bus_space_filter:
+                        bus_chain += "," + bus_space_filter
                     filter_parts.append(bus_chain + f"[{bus_output_label}]")
                     final_mix_labels.append(bus_output_label)
                 mix_inputs = "".join(f"[{label}]" for label in final_mix_labels)
