@@ -234,7 +234,7 @@ if st.button(tr("افزودن رسانه", "Add media")):
                 probe_path = Path(probe_dir) / f"audio_probe{probe_suffix}"
                 save_bounded_fileobj(f, probe_path, MAX_TIMELINE_MEDIA_BYTES)
                 probe = subprocess.run([ffmpeg, "-i", str(probe_path)], capture_output=True, text=True, timeout=45)
-                probe_diagnostic = (probe.stderr or "") + "\\n" + (probe.stdout or "")
+                probe_diagnostic = (probe.stderr or "") + "\n" + (probe.stdout or "")
                 if not ffmpeg_has_audio_stream(probe_diagnostic):
                     st.error(tr(
                         f"فایل {f.name} ترک صوتی قابل‌شناسایی ندارد و به تایم‌لاین اضافه نشد.",
