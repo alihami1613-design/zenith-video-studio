@@ -1114,6 +1114,8 @@ title_start = title_cols[0].number_input(tr("شروع عنوان (ثانیه)", 
 title_end = title_cols[1].number_input(tr("پایان عنوان (ثانیه)", "Title end (s)"), min_value=0.0, value=5.0, step=0.5, key="tl_title_end")
 title_size = title_cols[2].slider(tr("اندازه فونت", "Font size"), 8, 200, 48, key="tl_title_size")
 title_opacity = title_cols[3].slider(tr("شفافیت عنوان (%)", "Title opacity (%)"), 0, 100, 100, key="tl_title_opacity")
+title_color_hex = st.color_picker(tr("رنگ متن عنوان", "Title text color"), "#FFFFFF", key="tl_title_color")
+title_rgb = tuple(int(title_color_hex[i:i+2],16) for i in (1,3,5))
 title_position = st.selectbox(tr("جایگاه عنوان", "Title position"), ["center", "top", "bottom"], format_func=lambda v: {"center":tr("وسط","Center"),"top":tr("بالا","Top"),"bottom":tr("پایین","Bottom")}[v], key="tl_title_position")
 title_align = st.selectbox(tr("تراز متن", "Text alignment"), ["center", "left", "right"], format_func=lambda v: {"center":tr("وسط","Center"),"left":tr("چپ","Left"),"right":tr("راست","Right")}[v], key="tl_title_align")
 title_animation = st.selectbox(tr("انیمیشن ورود عنوان", "Title entrance animation"), ["fade", "slide_up", "slide_down", "slide_left", "slide_right", "zoom", "none"], format_func=lambda v: {"fade":tr("محو تدریجی","Fade"),"slide_up":tr("حرکت از پایین","Slide up"),"slide_down":tr("حرکت از بالا","Slide down"),"slide_left":tr("حرکت از راست","Slide from right"),"slide_right":tr("حرکت از چپ","Slide from left"),"zoom":tr("بزرگ‌شدن","Zoom"),"none":tr("بدون انیمیشن","None")}[v], key="tl_title_animation")
@@ -1491,7 +1493,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     elif title_align=="right": x0=text_left+max(widths)-w
                     else: x0=(output_width-w)//2
                     if title_shadow and title_shadow_strength>0: draw.text((x0+max(2,int(title_cfg["font_size"]*preset_shadow)),y0-b[1]+max(2,int(title_cfg["font_size"]*preset_shadow))),line,font=title_font,fill=(0,0,0,int(title_shadow_strength*2.55)))
-                    draw.text((x0,y0-b[1]),line,font=title_font,fill=(255,255,255,int(title_cfg["opacity"]*2.55)),stroke_width=preset_stroke,stroke_fill=(0,0,0,int(title_cfg["opacity"]*1.7)))
+                    draw.text((x0,y0-b[1]),line,font=title_font,fill=(*title_rgb,int(title_cfg["opacity"]*2.55)),stroke_width=preset_stroke,stroke_fill=(0,0,0,int(title_cfg["opacity"]*1.7)))
                     y0+=h+12
                 title_png=td/"title_overlay.png"; title_img.save(title_png)
                 title_fade=min(title_anim_duration,title_exit_duration,(title_cfg["end"]-title_cfg["start"])/2)
