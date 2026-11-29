@@ -676,6 +676,70 @@ if st.session_state.timeline_audio:
 else:
     st.info(tr("برای تحلیل LUFS ابتدا یک فایل صوتی وارد کنید.", "Import an audio file to run LUFS analysis."))
 
+
+st.subheader(tr("نمایشگر همبستگی فاز استریو", "Stereo phase correlation meter"))
+if st.session_state.timeline_audio:
+    phase_idx = st.selectbox(
+        tr("فایل صوتی برای بررسی فاز", "Audio file for phase analysis"),
+        range(len(st.session_state.timeline_audio)),
+        format_func=lambda n: st.session_state.timeline_audio[n]["name"],
+        key="stereo_phase_source_select",
+    )
+    if st.button(tr("تحلیل فاز و افت احتمالی در مونو", "Analyze phase and mono fold-down loss"), key="run_stereo_phase_analysis"):
+        try:
+            import imageio_ffmpeg
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            selected_audio = st.session_state.timeline_audio[phase_idx]
+            with tempfile.TemporaryDirectory() as phase_td:
+                source_path = Path(phase_td) / ("phase_source" + (Path(selected_audio["name"]).suffix or ".audio"))
+                source_path.write_bytes(selected_audio["source"].getvalue())
+                command = [
+                    ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(source_path),
+                    "-t", "300", "-vn", "-ac", "2", "-ar", "12000",
+                    "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1",
+                ]
+                measured = subprocess.run(command, capture_output=True, timeout=120)
+                if measured.returncode:
+                    detail = (measured.stderr or b"Stereo phase analysis failed").decode("utf-8", errors="replace")[-1200:]
+                    raise RuntimeError(detail)
+                from timeline import analyze_stereo_phase_pcm
+                phase_stats = analyze_stereo_phase_pcm(measured.stdout, 12000)
+                st.session_state["stereo_phase_last_result"] = {
+                    "name": selected_audio["name"], "index": phase_idx, **phase_stats
+                }
+        except Exception as exc:
+            st.error(tr("تحلیل فاز ناموفق بود: ", "Phase analysis failed: ") + str(exc))
+    phase_result = st.session_state.get("stereo_phase_last_result")
+    if phase_result and phase_result.get("index") == phase_idx:
+        st.caption(
+            tr("منبع تحلیل: ", "Analysis source: ") + str(phase_result["name"])
+            + " · " + tr("مدت بررسی‌شده: ", "Analyzed duration: ")
+            + f'{phase_result["duration_seconds"] / 60:.1f} '
+            + tr("دقیقه (حداکثر ۵ دقیقه اول فایل)", "minutes (up to the first 5 minutes)")
+        )
+        phase_value = phase_result["correlation"]
+        phase_text = "N/A" if phase_value is None else f"{phase_value:+.2f}"
+        phase_cols = st.columns(4)
+        phase_cols[0].metric(tr("همبستگی L/R", "L/R correlation"), phase_text)
+        phase_cols[1].metric(tr("افت سطح در مونو", "Mono fold-down loss"), f'{phase_result["mono_loss_db"]:.1f} dB')
+        phase_cols[2].metric("Left RMS", f'{phase_result["left_rms"]:.3f}')
+        phase_cols[3].metric("Right RMS", f'{phase_result["right_rms"]:.3f}')
+        phase_risk = phase_result["risk"]
+        if phase_risk == "high":
+            st.error(tr("خطر زیاد: احتمال حذف یا افت شدید صدا هنگام جمع‌شدن کانال‌های چپ و راست وجود دارد.", "HIGH RISK: strong cancellation or severe level loss may occur when left and right channels are summed to mono."))
+        elif phase_risk == "watch":
+            st.warning(tr("احتیاط: همبستگی پایین است یا در تبدیل به مونو افت سطح دیده می‌شود؛ نتیجه را با گوش‌دادن بررسی کن.", "CAUTION: correlation is low or fold-down causes level loss; audition the result."))
+        elif phase_risk == "silent":
+            st.info(tr("فایل در بازه بررسی‌شده تقریباً بی‌صداست؛ نتیجه فاز قابل ارزیابی نیست.", "The analyzed section is nearly silent; phase cannot be meaningfully assessed."))
+        else:
+            st.success(tr("ریسک پایین: در این بازه نشانه مهمی از ناسازگاری فاز دیده نشد.", "LOW RISK: no major phase-compatibility warning was detected in this section."))
+        st.caption(tr(
+            "این تحلیل روی فایل انتخاب‌شده به‌تنهایی و حداکثر پنج دقیقه اول آن انجام می‌شود، نه روی میکس نهایی Audio Busها. همبستگی یک شاخص آماری است و جای بررسی شنیداری یا اندازه‌گیری خروجی نهایی را نمی‌گیرد.",
+            "This analyzes the selected source file alone, up to its first five minutes—not the final Audio Bus mix. Correlation is a statistical indicator and does not replace listening or measuring the final render."
+        ))
+else:
+    st.info(tr("برای بررسی فاز ابتدا یک فایل صوتی وارد کن.", "Import an audio file to analyze stereo phase."))
+
 st.subheader(tr("۶ — ترکیب کلیپ‌ها", "6 — Combine clips"))
 st.caption(tr("خروجی 720p و 30fps است. فاصله‌های خالی به‌صورت تصویر سیاه و سکوت وارد خروجی می‌شوند؛ هم‌پوشانی کلیپ‌ها برای جلوگیری از خروجی اشتباه متوقف می‌شود.", "Output is 720p at 30 fps. Empty gaps render as black video with silence. Overlapping clips are blocked to prevent an incorrect export."))
 transition_mode = st.selectbox(
