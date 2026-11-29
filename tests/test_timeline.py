@@ -861,3 +861,29 @@ def test_build_compressor_filter_rejects_invalid_values():
             pass
         else:
             raise AssertionError(f"Invalid compressor setting was accepted: {kwargs}")
+
+
+
+def test_build_noise_gate_filter_converts_db_controls_and_supports_disabled():
+    from timeline import build_noise_gate_filter
+
+    assert build_noise_gate_filter(enabled=False) is None
+    result = build_noise_gate_filter(True, -40, 5, 12, 300, -30, 3)
+    assert result.startswith("agate=threshold=0.0100000000:ratio=5.0000")
+    assert ":attack=12.000:release=300.000:" in result
+    assert ":range=0.0316227766:knee=3.0000:" in result
+    assert result.endswith("detection=rms:link=average")
+
+
+def test_build_noise_gate_filter_rejects_invalid_values():
+    from timeline import build_noise_gate_filter
+
+    for kwargs in ({"threshold_db": 0}, {"ratio": 0.5}, {"attack_ms": 0},
+                   {"release_ms": 2001}, {"range_db": 1}, {"knee": 9},
+                   {"threshold_db": float("nan")}):
+        try:
+            build_noise_gate_filter(**kwargs)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Invalid noise gate setting was accepted: {kwargs}")
