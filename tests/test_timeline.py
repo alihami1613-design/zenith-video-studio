@@ -1845,3 +1845,32 @@ def test_srt_subtitle_outline_and_shadow_range_validation():
     for outline, shadow in ((-1, 0), (0, -1), (10, 11), (11, 0)):
         with pytest.raises(ValueError):
             srt_to_ass_content(srt, duration=2, outline_width=outline, shadow=shadow)
+
+
+def test_subtitle_ass_burn_in_executes_with_ffmpeg(tmp_path):
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import srt_to_ass_content
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    filters = subprocess.run([ffmpeg, "-hide_banner", "-filters"], capture_output=True, text=True, timeout=30)
+    if " subtitles " not in (filters.stdout or "") and " subtitles" not in (filters.stdout or ""):
+        pytest.skip("Bundled FFmpeg does not include the subtitles filter")
+
+    ass_path = tmp_path / "ZENITH subtitle integration.ass"
+    ass_path.write_text(
+        srt_to_ass_content("1\\n00:00:00,000 --> 00:00:00,800\\nSubtitle integration", duration=1),
+        encoding="utf-8",
+    )
+    escaped_path = str(ass_path).replace("\\\\", "/").replace(":", "\\\\:").replace("'", "\\\\'")
+    result = subprocess.run(
+        [
+            ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+            "-i", "color=c=black:s=320x240:d=1:r=30",
+            "-vf", f"subtitles=filename='{escaped_path}'",
+            "-frames:v", "1", "-f", "null", "-",
+        ],
+        capture_output=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
