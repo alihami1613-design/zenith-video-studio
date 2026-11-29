@@ -2141,3 +2141,29 @@ def test_three_scene_sequential_crossfades_render_with_ffmpeg(tmp_path):
     )
     assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
     assert output.exists() and output.stat().st_size > 0
+
+def test_animated_reframe_easing_modes_render_with_ffmpeg(tmp_path):
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import build_animated_reframe_filter
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    for easing in ("linear", "ease-in", "ease-out", "ease-in-out"):
+        output = tmp_path / f"animated reframe {easing}.mp4"
+        motion = build_animated_reframe_filter(
+            1.0, 1.35, -0.2, 0.25, 0.1, -0.15,
+            width=160, height=120, duration=1.2, fps=25, easing=easing,
+        )
+        result = subprocess.run(
+            [ffmpeg, "-hide_banner", "-loglevel", "error",
+             "-f", "lavfi", "-i", "testsrc2=s=320x240:r=25:d=1.2",
+             "-vf", motion, "-frames:v", "30", "-pix_fmt", "yuv420p",
+             "-c:v", "libx264", "-y", str(output)],
+            capture_output=True, timeout=60,
+        )
+        assert result.returncode == 0, (
+            f"Easing {easing} failed: "
+            + result.stderr.decode("utf-8", "replace")
+        )
+        assert output.exists() and output.stat().st_size > 0
