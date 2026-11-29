@@ -1841,7 +1841,7 @@ def test_srt_text_escapes_ass_override_sequences():
 def test_srt_subtitle_outline_and_shadow_range_validation():
     import pytest
     from timeline import srt_to_ass_content
-    srt = "1\\n00:00:00,000 --> 00:00:01,000\\nTest"
+    srt = "1\n00:00:00,000 --> 00:00:01,000\nTest"
     for outline, shadow in ((-1, 0), (0, -1), (10, 11), (11, 0)):
         with pytest.raises(ValueError):
             srt_to_ass_content(srt, duration=2, outline_width=outline, shadow=shadow)
