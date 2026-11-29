@@ -64,13 +64,50 @@ if "timeline_video" not in st.session_state:
     st.session_state.timeline_video = []
 if "timeline_audio" not in st.session_state:
     st.session_state.timeline_audio = []
+if "timeline_visual" not in st.session_state:
+    st.session_state.timeline_visual = []
 if "timeline_undo" not in st.session_state:
     st.session_state.timeline_undo = []
 if "timeline_redo" not in st.session_state:
     st.session_state.timeline_redo = []
 
+def timeline_edit_state():
+    return {
+        "video": st.session_state.timeline_video,
+        "audio": st.session_state.timeline_audio,
+        "visual": st.session_state.timeline_visual,
+    }
+
 def checkpoint_timeline():
-    push_timeline_history(st.session_state.timeline_undo, st.session_state.timeline_redo, st.session_state.timeline_video, 50)
+    push_timeline_history(st.session_state.timeline_undo, st.session_state.timeline_redo, timeline_edit_state(), 50)
+
+def restore_timeline_edit_state(state):
+    st.session_state.timeline_video = state.get("video", [])
+    st.session_state.timeline_audio = state.get("audio", [])
+    st.session_state.timeline_visual = state.get("visual", [])
+    for i, item in enumerate(st.session_state.timeline_audio):
+        for suffix, field, default in [
+            ("enabled", "enabled", True), ("gain", "gain", 0.35),
+            ("start", "start", 0.0), ("end", "end", 0.0),
+            ("fi", "fade_in", 0.0), ("fo", "fade_out", 0.0),
+        ]:
+            st.session_state[f"aud_{suffix}_{i}"] = item.get(field, default)
+    for i, item in enumerate(st.session_state.timeline_visual):
+        for suffix, field, default in [
+            ("position", "position", "بالا راست"), ("scale", "scale", 25),
+            ("opacity", "opacity", 100), ("start", "start", 0.0),
+            ("end", "end", 0.0), ("fade", "fade", 0.3),
+        ]:
+            st.session_state[f"visual_{suffix}_{i}"] = item.get(field, default)
+
+def record_timeline_snapshot(state):
+    st.session_state.timeline_undo.append({
+        key: [dict(item) for item in value] if isinstance(value, list) else value
+        for key, value in state.items()
+    })
+    if len(st.session_state.timeline_undo) > 50:
+        del st.session_state.timeline_undo[:-50]
+    st.session_state.timeline_redo.clear()
 
 
 for legacy_index, legacy_clip in enumerate(st.session_state.timeline_video):
@@ -89,7 +126,8 @@ st.subheader(tr("۱ — وارد کردن رسانه", "1 — Import media"))
 videos = st.file_uploader(tr("ویدئوها (V1)", "Videos (V1)"), type=["mp4","mov","mkv","avi","webm"], accept_multiple_files=True, key="tl_v")
 audios = st.file_uploader(tr("فایل‌های صوتی", "Audio files"), type=["mp3","wav","m4a","aac","ogg"], accept_multiple_files=True, key="tl_a")
 if st.button(tr("افزودن رسانه", "Add media")):
-    if any(f.name not in [x["name"] for x in st.session_state.timeline_video] for f in (videos or [])):
+    if (any(f.name not in [x["name"] for x in st.session_state.timeline_video] for f in (videos or []))
+            or any(f.name not in [x["name"] for x in st.session_state.timeline_audio] for f in (audios or []))):
         checkpoint_timeline()
     for f in videos or []:
         if f.name not in [x["name"] for x in st.session_state.timeline_video]:
@@ -197,16 +235,16 @@ st.divider()
 st.subheader(tr("۲ — تنظیمات کلیپ و ابزارهای تدوین", "2 — Clip controls and editing tools"))
 history_cols = st.columns([1, 1, 4])
 if history_cols[0].button("↶ Undo", key="timeline_undo_button", disabled=not st.session_state.timeline_undo):
-    st.session_state.timeline_video = undo_timeline_history(st.session_state.timeline_undo, st.session_state.timeline_redo, st.session_state.timeline_video)
+    restore_timeline_edit_state(undo_timeline_history(st.session_state.timeline_undo, st.session_state.timeline_redo, timeline_edit_state()))
     st.session_state["monitor_clip"] = min(int(st.session_state.get("monitor_clip", 0)), max(0, len(st.session_state.timeline_video)-1))
     st.session_state["timeline_notice"] = tr("آخرین تغییر تایم‌لاین برگردانده شد.", "Last timeline edit undone.")
     st.rerun()
 if history_cols[1].button("↷ Redo", key="timeline_redo_button", disabled=not st.session_state.timeline_redo):
-    st.session_state.timeline_video = redo_timeline_history(st.session_state.timeline_undo, st.session_state.timeline_redo, st.session_state.timeline_video)
+    restore_timeline_edit_state(redo_timeline_history(st.session_state.timeline_undo, st.session_state.timeline_redo, timeline_edit_state()))
     st.session_state["monitor_clip"] = min(int(st.session_state.get("monitor_clip", 0)), max(0, len(st.session_state.timeline_video)-1))
     st.session_state["timeline_notice"] = tr("تغییر تایم‌لاین دوباره اعمال شد.", "Timeline edit redone.")
     st.rerun()
-history_cols[2].caption(tr("Undo/Redo تا ۵۰ مرحله برای عملیات ویرایش کلیپ؛ فایل‌های رسانه‌ای اصلی بدون کپی‌کردن در تاریخچه نگه داشته می‌شوند.", "Up to 50 clip-edit history steps. Media objects are referenced, not duplicated."))
+history_cols[2].caption(tr("Undo/Redo تا ۵۰ مرحله برای کلیپ‌ها و تنظیمات ترک‌های صوتی و تصویری؛ فایل‌های اصلی کپی نمی‌شوند.", "Up to 50 history steps for clips and audio/visual track settings. Source media is referenced, not duplicated."))
 if st.session_state.timeline_video:
     st.markdown('<div class="zenith-panel-title">✦ QUICK CLIP CONTROL / کنترل سریع کلیپ</div>', unsafe_allow_html=True)
     quick_idx = st.selectbox(
@@ -246,7 +284,7 @@ if st.session_state.timeline_video:
         st.session_state["timeline_playhead"] = current_start
         st.rerun()
     st.caption(tr("برای جابه‌جایی سریع از نیم‌ثانیه و برای تنظیم دقیق از یک فریم استفاده کن؛ می‌توانی ابتدای کلیپ را روی نشانگر پخش هم قرار بدهی. فاصله خالی مجاز است و هم‌پوشانی هنگام خروجی بررسی می‌شود.", "Use half-second steps for quick positioning and one-frame steps for precision, or align the clip start to the playhead. Gaps are allowed; overlaps are validated before export."))
-clip_snapshot_before_controls = [dict(item) for item in st.session_state.timeline_video]
+clip_snapshot_before_controls = timeline_edit_state()
 clip_state_before_controls = [{k: v for k, v in item.items() if k != "source"} for item in st.session_state.timeline_video]
 for i, clip in enumerate(st.session_state.timeline_video):
     with st.expander(f"V1 · {clip['name']}" + (f" · {clip['segment_label']}" if clip.get("segment_label") else "") + (f" · {clip['copy_label']}" if clip.get("copy_label") else ""), expanded=False):
@@ -359,10 +397,7 @@ for i, clip in enumerate(st.session_state.timeline_video):
 
 clip_state_after_controls = [{k: v for k, v in item.items() if k != "source"} for item in st.session_state.timeline_video]
 if clip_state_after_controls != clip_state_before_controls:
-    st.session_state.timeline_undo.append(clip_snapshot_before_controls)
-    if len(st.session_state.timeline_undo) > 50:
-        del st.session_state.timeline_undo[:-50]
-    st.session_state.timeline_redo.clear()
+    record_timeline_snapshot(clip_snapshot_before_controls)
 
 st.subheader(tr("۳ — مانیتور صدا", "3 — Audio monitor"))
 if st.session_state.timeline_audio:
@@ -390,6 +425,7 @@ if st.session_state.timeline_video:
         except Exception as e: st.error(tr("خطا", "Error") + f": {e}")
 
 st.subheader(tr("۵ — میکس چندلایه صدا", "5 — Multitrack audio mix"))
+audio_state_before = timeline_edit_state()
 video_gain=st.slider(tr("صدای کلیپ‌های اصلی", "Original clip volume"),0.0,2.0,1.0,.1,key="video_gain")
 audio_tracks=[]
 for audio_idx, audio_item in enumerate(st.session_state.timeline_audio):
@@ -403,9 +439,11 @@ for audio_idx, audio_item in enumerate(st.session_state.timeline_audio):
         fade_cols=st.columns(2)
         fade_in=fade_cols[0].number_input(tr("Fade In (ثانیه)", "Fade In (seconds)"),min_value=0.0,max_value=10.0,value=float(audio_item.get("fade_in",0.0)),step=0.1,key=f"aud_fi_{audio_idx}")
         fade_out=fade_cols[1].number_input(tr("Fade Out (ثانیه)", "Fade Out (seconds)"),min_value=0.0,max_value=10.0,value=float(audio_item.get("fade_out",0.0)),step=0.1,key=f"aud_fo_{audio_idx}")
-        audio_item.update({"gain":gain,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out})
+        audio_item.update({"enabled":enabled,"gain":gain,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out})
         if enabled:
             audio_tracks.append({"index":audio_idx,"gain":gain,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out})
+if [{k:v for k,v in x.items() if k != "source"} for x in st.session_state.timeline_audio] != [{k:v for k,v in x.items() if k != "source"} for x in audio_state_before["audio"]]:
+    record_timeline_snapshot(audio_state_before)
 
 st.subheader(tr("۶ — ترکیب کلیپ‌ها", "6 — Combine clips"))
 st.caption(tr("خروجی 720p و 30fps است. فاصله‌های خالی به‌صورت تصویر سیاه و سکوت وارد خروجی می‌شوند؛ هم‌پوشانی کلیپ‌ها برای جلوگیری از خروجی اشتباه متوقف می‌شود.", "Output is 720p at 30 fps. Empty gaps render as black video with silence. Overlapping clips are blocked to prevent an incorrect export."))
@@ -427,28 +465,33 @@ overlay_media = st.file_uploader(
     accept_multiple_files=True,
     key="timeline_overlay_media_multi",
 )
+visual_state_before = timeline_edit_state()
 visual_tracks=[]
 position_values=["بالا راست", "بالا چپ", "مرکز", "پایین راست", "پایین چپ"]
 position_labels={"بالا راست":"Top right","بالا چپ":"Top left","مرکز":"Center","پایین راست":"Bottom right","پایین چپ":"Bottom left"}
 for visual_idx, visual_file in enumerate(overlay_media or []):
+    previous_visual = st.session_state.timeline_visual[visual_idx] if visual_idx < len(st.session_state.timeline_visual) and st.session_state.timeline_visual[visual_idx].get("name") == visual_file.name else {}
     with st.expander(f"V{visual_idx+2} · {visual_file.name}", expanded=(visual_idx==0)):
         track_cols=st.columns(3)
         visual_position=track_cols[0].selectbox(
             tr("جایگاه لایه", "Layer position"),position_values,
             format_func=lambda value: position_labels.get(value,value) if locale=="en" else value,
-            key=f"visual_position_{visual_idx}",
+            value=previous_visual.get("position", "بالا راست"), key=f"visual_position_{visual_idx}",
         )
-        visual_scale=track_cols[1].slider(tr("عرض لایه (%)","Layer width (%)"),5,80,25,1,key=f"visual_scale_{visual_idx}")
-        visual_opacity=track_cols[2].slider(tr("شفافیت (%)","Opacity (%)"),10,100,100,5,key=f"visual_opacity_{visual_idx}")
+        visual_scale=track_cols[1].slider(tr("عرض لایه (%)","Layer width (%)"),5,80,int(previous_visual.get("scale",25)),1,key=f"visual_scale_{visual_idx}")
+        visual_opacity=track_cols[2].slider(tr("شفافیت (%)","Opacity (%)"),10,100,int(previous_visual.get("opacity",100)),5,key=f"visual_opacity_{visual_idx}")
         timing_cols=st.columns(3)
-        visual_start=timing_cols[0].number_input(tr("شروع نمایش (ثانیه)","Display start (seconds)"),min_value=0.0,value=0.0,step=0.5,key=f"visual_start_{visual_idx}")
-        visual_end=timing_cols[1].number_input(tr("پایان نمایش (ثانیه)","Display end (seconds)؛ صفر = انتها"),min_value=0.0,value=0.0,step=0.5,key=f"visual_end_{visual_idx}")
-        visual_fade=timing_cols[2].number_input(tr("Fade ورود/خروج","Fade in/out"),min_value=0.0,max_value=5.0,value=0.3,step=0.1,key=f"visual_fade_{visual_idx}")
+        visual_start=timing_cols[0].number_input(tr("شروع نمایش (ثانیه)","Display start (seconds)"),min_value=0.0,value=float(previous_visual.get("start",0.0)),step=0.5,key=f"visual_start_{visual_idx}")
+        visual_end=timing_cols[1].number_input(tr("پایان نمایش (ثانیه)","Display end (seconds)؛ صفر = انتها"),min_value=0.0,value=float(previous_visual.get("end",0.0)),step=0.5,key=f"visual_end_{visual_idx}")
+        visual_fade=timing_cols[2].number_input(tr("Fade ورود/خروج","Fade in/out"),min_value=0.0,max_value=5.0,value=float(previous_visual.get("fade",0.3)),step=0.1,key=f"visual_fade_{visual_idx}")
         visual_tracks.append({
             "index":visual_idx,"name":visual_file.name,"source":visual_file,
             "position":visual_position,"scale":visual_scale,"opacity":visual_opacity,
             "start":visual_start,"end":visual_end,"fade":visual_fade,
         })
+st.session_state.timeline_visual = [dict(item) for item in visual_tracks]
+if [{k:v for k,v in x.items() if k != "source"} for x in st.session_state.timeline_visual] != [{k:v for k,v in x.items() if k != "source"} for x in visual_state_before["visual"]]:
+    record_timeline_snapshot(visual_state_before)
 st.caption(tr("چند لوگو، تصویر یا ویدئو را هم‌زمان در لایه‌های جدا اضافه کن؛ هر لایه تنظیمات مستقل دارد و می‌توانی آن‌ها را در بازه‌های زمانی متفاوت نمایش بدهی. فایل‌های اصلی تغییر نمی‌کنند.", "Add multiple logos, images or videos on separate layers. Every layer has independent settings and can appear during its own time range. Original files remain unchanged."))
 if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئوی ترکیبی", "Render combined video")):
     try:
