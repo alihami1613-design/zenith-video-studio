@@ -1882,6 +1882,13 @@ elif st.session_state.timeline_video and len(st.session_state.timeline_video)<2:
 
 st.subheader(tr("۷ — تایم‌لاین چندلایه", "7 — Multitrack timeline"))
 ordered=sorted(st.session_state.timeline_video,key=lambda x:x.get("start",0))
+if "timeline_waveform_cache" not in st.session_state:
+    st.session_state.timeline_waveform_cache = {}
+active_audio_cache_keys = {
+    str(item.get("asset_id", "")) for item in st.session_state.timeline_audio
+    if item.get("asset_id")
+}
+prune_cache_items(st.session_state.timeline_waveform_cache, active_audio_cache_keys)
 if ordered:
     total=max((float(c.get("start",0))+float(c.get("duration",0)) for c in ordered),default=0)
     total=max(total,0.1)
@@ -1902,13 +1909,6 @@ if ordered:
                 "duration": min(total, visual_end) - float(item.get("start", 0.0))})
     # Cache compact waveform peaks per imported audio asset.
     import array
-    if "timeline_waveform_cache" not in st.session_state:
-        st.session_state.timeline_waveform_cache = {}
-    active_audio_cache_keys = {
-        str(item.get("asset_id", "")) for item in st.session_state.timeline_audio
-        if item.get("asset_id")
-    }
-    prune_cache_items(st.session_state.timeline_waveform_cache, active_audio_cache_keys)
     mix_peak_contributors = []
     solo_peak_mode = any(item.get("enabled", True) and item.get("solo", False) for item in st.session_state.timeline_audio)
     for audio_idx, item in enumerate(st.session_state.timeline_audio):
