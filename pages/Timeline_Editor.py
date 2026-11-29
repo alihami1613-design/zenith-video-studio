@@ -89,6 +89,8 @@ st.subheader(tr("۱ — وارد کردن رسانه", "1 — Import media"))
 videos = st.file_uploader(tr("ویدئوها (V1)", "Videos (V1)"), type=["mp4","mov","mkv","avi","webm"], accept_multiple_files=True, key="tl_v")
 audios = st.file_uploader(tr("فایل‌های صوتی", "Audio files"), type=["mp3","wav","m4a","aac","ogg"], accept_multiple_files=True, key="tl_a")
 if st.button(tr("افزودن رسانه", "Add media")):
+    if any(f.name not in [x["name"] for x in st.session_state.timeline_video] for f in (videos or [])):
+        checkpoint_timeline()
     for f in videos or []:
         if f.name not in [x["name"] for x in st.session_state.timeline_video]:
             next_start = max(
@@ -244,6 +246,8 @@ if st.session_state.timeline_video:
         st.session_state["timeline_playhead"] = current_start
         st.rerun()
     st.caption(tr("برای جابه‌جایی سریع از نیم‌ثانیه و برای تنظیم دقیق از یک فریم استفاده کن؛ می‌توانی ابتدای کلیپ را روی نشانگر پخش هم قرار بدهی. فاصله خالی مجاز است و هم‌پوشانی هنگام خروجی بررسی می‌شود.", "Use half-second steps for quick positioning and one-frame steps for precision, or align the clip start to the playhead. Gaps are allowed; overlaps are validated before export."))
+clip_snapshot_before_controls = [dict(item) for item in st.session_state.timeline_video]
+clip_state_before_controls = [{k: v for k, v in item.items() if k != "source"} for item in st.session_state.timeline_video]
 for i, clip in enumerate(st.session_state.timeline_video):
     with st.expander(f"V1 · {clip['name']}" + (f" · {clip['segment_label']}" if clip.get("segment_label") else "") + (f" · {clip['copy_label']}" if clip.get("copy_label") else ""), expanded=False):
         source_duration = clip.get("source_duration")
@@ -352,6 +356,13 @@ for i, clip in enumerate(st.session_state.timeline_video):
                 st.rerun()
             except ValueError as exc:
                 st.error(tr("حذف موجی انجام نشد: ", "Ripple delete blocked: ") + str(exc))
+
+clip_state_after_controls = [{k: v for k, v in item.items() if k != "source"} for item in st.session_state.timeline_video]
+if clip_state_after_controls != clip_state_before_controls:
+    st.session_state.timeline_undo.append(clip_snapshot_before_controls)
+    if len(st.session_state.timeline_undo) > 50:
+        del st.session_state.timeline_undo[:-50]
+    st.session_state.timeline_redo.clear()
 
 st.subheader(tr("۳ — مانیتور صدا", "3 — Audio monitor"))
 if st.session_state.timeline_audio:
