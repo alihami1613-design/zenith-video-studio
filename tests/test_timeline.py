@@ -3106,3 +3106,37 @@ def test_prune_track_widget_state_handles_empty_timeline():
     state = {"aud_gain_audio_a": 0.5, "visual_position_visual_a": "بالا راست"}
     assert prune_track_widget_state(state, set(), set()) == 2
     assert state == {}
+
+
+
+def test_prune_clip_widget_state_removes_only_deleted_clip_keys():
+    from timeline import prune_clip_widget_state
+
+    state = {
+        "clip_lut_upload_clip_a": "old-lut",
+        "clip_grade_brightness_clip_a": 1.2,
+        "deleteclip_a": True,
+        "tinclip_a": 0.2,
+        "timeline_pick_clip_b": True,
+        "motion_sz_clip_b": 1.4,
+        "audio_bus_music_gain": 0.8,
+        "unrelated_setting": "keep",
+    }
+
+    removed = prune_clip_widget_state(state, {"clip_b"})
+
+    assert removed == 4
+    assert state == {
+        "timeline_pick_clip_b": True,
+        "motion_sz_clip_b": 1.4,
+        "audio_bus_music_gain": 0.8,
+        "unrelated_setting": "keep",
+    }
+
+
+def test_prune_clip_widget_state_handles_empty_timeline():
+    from timeline import prune_clip_widget_state
+
+    state = {"deleteclip_a": True, "tinclip_a": 0.0, "unrelated_setting": 1}
+    assert prune_clip_widget_state(state, set()) == 2
+    assert state == {"unrelated_setting": 1}
