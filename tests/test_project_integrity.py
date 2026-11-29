@@ -135,3 +135,11 @@ def test_timeline_visual_widget_state_uses_stable_asset_ids():
     assert 'key=f"visual_start_{visual_id}"' in source
     assert '"visual_id":visual_id,"upload_id":upload_id' in source
     assert 'key=f"visual_position_{visual_idx}"' not in source
+
+
+
+def test_project_stage_action_buttons_are_namespaced_by_project_id():
+    source = read("app.py")
+    assert "save_{obj['id']}_{key}" in source
+    assert "approve_{obj['id']}_{key}" in source
+    assert "unapprove_{obj['id']}_{key}" in source
