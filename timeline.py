@@ -45,6 +45,33 @@ def build_timeline_plan(clips: list[dict]) -> list[dict]:
 
 
 
+def reorder_timeline_clip(clips: list[dict], index: int, direction: int) -> list[dict]:
+    """Swap a clip with its timeline neighbor while preserving all timeline slot times.
+
+    Gaps are preserved. If the swap would create an overlap, reject it without
+    mutating the caller's clip list.
+    """
+    if direction not in (-1, 1):
+        raise ValueError("Direction must be -1 or 1.")
+    if not 0 <= index < len(clips):
+        raise IndexError("Clip index is outside the timeline.")
+
+    ordered = sorted(range(len(clips)), key=lambda i: (float(clips[i].get("start", 0.0)), i))
+    position = ordered.index(index)
+    target_position = position + direction
+    if not 0 <= target_position < len(ordered):
+        return [dict(clip) for clip in clips]
+
+    target_index = ordered[target_position]
+    updated = [dict(clip) for clip in clips]
+    updated[index]["start"], updated[target_index]["start"] = (
+        float(clips[target_index].get("start", 0.0)),
+        float(clips[index].get("start", 0.0)),
+    )
+    build_timeline_plan(updated)
+    return updated
+
+
 def build_transition_plan(durations: list[float], transition_duration: float = 0.5) -> dict:
     """Calculate safe sequential crossfade offsets and the final output duration."""
     values = [float(value) for value in durations]
