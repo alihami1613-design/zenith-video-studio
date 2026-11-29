@@ -4,7 +4,7 @@ from studio_i18n import setup_language, tr
 import subprocess
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, parse_ffmpeg_duration, validate_trim_range
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, parse_ffmpeg_duration, validate_trim_range, ripple_delete_timeline_clip
 
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
 locale = setup_language()
@@ -266,8 +266,20 @@ for i, clip in enumerate(st.session_state.timeline_video):
             move_clip(i,-1); st.rerun()
         if right.button(tr("⬇️ جابه‌جایی به پایین", "⬇️ Move down"), key=f"down{clip['clip_id']}"):
             move_clip(i,1); st.rerun()
-        if st.button(tr("حذف این بخش", "Delete segment"),key=f"delete{clip['clip_id']}"):
-            st.session_state.timeline_video.pop(i); st.rerun()
+        delete_cols = st.columns(2)
+        if delete_cols[0].button(tr("حذف معمولی", "Delete"), key=f"delete{clip['clip_id']}"):
+            st.session_state.timeline_video.pop(i)
+            st.session_state["monitor_clip"] = max(0, min(i, len(st.session_state.timeline_video) - 1))
+            st.rerun()
+        if delete_cols[1].button(tr("حذف و بستن فاصله", "Ripple delete"), key=f"ripple_delete{clip['clip_id']}",
+                                 help=tr("این کلیپ حذف می‌شود و کلیپ‌های بعدی به‌اندازه مدت آن به چپ می‌آیند؛ فاصله‌های دیگر حفظ می‌شوند.",
+                                         "Remove this clip and shift later clips left by its duration, preserving other gaps.")):
+            try:
+                st.session_state.timeline_video = ripple_delete_timeline_clip(st.session_state.timeline_video, i)
+                st.session_state["monitor_clip"] = max(0, min(i, len(st.session_state.timeline_video) - 1))
+                st.rerun()
+            except ValueError as exc:
+                st.error(tr("حذف موجی انجام نشد: ", "Ripple delete blocked: ") + str(exc))
 
 st.subheader(tr("۳ — مانیتور صدا", "3 — Audio monitor"))
 if st.session_state.timeline_audio:
