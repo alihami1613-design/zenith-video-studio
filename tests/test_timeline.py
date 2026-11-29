@@ -3112,23 +3112,27 @@ def test_prune_track_widget_state_handles_empty_timeline():
 def test_prune_clip_widget_state_removes_only_deleted_clip_keys():
     from timeline import prune_clip_widget_state
 
+    active_id = "b" * 32
+    removed_id = "a" * 32
     state = {
-        "clip_lut_upload_clip_a": "old-lut",
-        "clip_grade_brightness_clip_a": 1.2,
-        "deleteclip_a": True,
-        "tinclip_a": 0.2,
-        "timeline_pick_clip_b": True,
-        "motion_sz_clip_b": 1.4,
+        f"clip_lut_upload_{removed_id}": "old-lut",
+        f"clip_grade_brightness_{removed_id}": 1.2,
+        f"delete{removed_id}": True,
+        f"tin{removed_id}": 0.2,
+        f"timeline_pick_{active_id}": True,
+        f"motion_sz_{active_id}": 1.4,
+        "upload_music_asset": "keep-this",
         "audio_bus_music_gain": 0.8,
         "unrelated_setting": "keep",
     }
 
-    removed = prune_clip_widget_state(state, {"clip_b"})
+    removed = prune_clip_widget_state(state, {active_id})
 
     assert removed == 4
     assert state == {
-        "timeline_pick_clip_b": True,
-        "motion_sz_clip_b": 1.4,
+        f"timeline_pick_{active_id}": True,
+        f"motion_sz_{active_id}": 1.4,
+        "upload_music_asset": "keep-this",
         "audio_bus_music_gain": 0.8,
         "unrelated_setting": "keep",
     }
