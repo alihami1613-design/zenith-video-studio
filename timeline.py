@@ -231,6 +231,37 @@ def build_two_pass_loudnorm_filter(stats: dict, target_lufs: float = -14.0,
         f"offset={measured['target_offset_lu']:.6f}:linear=true:print_format=summary"
     )
 
+
+def build_compressor_filter(enabled: bool = True, threshold_db: float = -18.0,
+                            ratio: float = 3.0, attack_ms: float = 20.0,
+                            release_ms: float = 250.0, makeup_db: float = 0.0,
+                            knee: float = 2.0) -> str | None:
+    """Build a validated FFmpeg downward compressor filter from human-friendly controls."""
+    values = [float(threshold_db), float(ratio), float(attack_ms),
+              float(release_ms), float(makeup_db), float(knee)]
+    if not all(math.isfinite(value) for value in values):
+        raise ValueError("Compressor settings must be finite numbers.")
+    threshold_db, ratio, attack_ms, release_ms, makeup_db, knee = values
+    if not -60.0 <= threshold_db <= 0.0:
+        raise ValueError("Compressor threshold must be between -60 and 0 dB.")
+    if not 1.0 <= ratio <= 20.0:
+        raise ValueError("Compressor ratio must be between 1:1 and 20:1.")
+    if not 0.1 <= attack_ms <= 200.0:
+        raise ValueError("Compressor attack must be between 0.1 and 200 ms.")
+    if not 1.0 <= release_ms <= 2000.0:
+        raise ValueError("Compressor release must be between 1 and 2000 ms.")
+    if not -12.0 <= makeup_db <= 24.0:
+        raise ValueError("Compressor makeup gain must be between -12 and 24 dB.")
+    if not 1.0 <= knee <= 8.0:
+        raise ValueError("Compressor knee must be between 1 and 8.")
+    if not enabled:
+        return None
+    threshold = 10.0 ** (threshold_db / 20.0)
+    makeup = 10.0 ** (makeup_db / 20.0)
+    return (f"acompressor=threshold={threshold:.8f}:ratio={ratio:.4f}:"
+            f"attack={attack_ms:.3f}:release={release_ms:.3f}:"
+            f"makeup={makeup:.8f}:knee={knee:.4f}:link=average:detection=rms")
+
 def build_limiter_filter(enabled: bool = True, ceiling: float = 0.95) -> str | None:
     """Return a validated FFmpeg limiter filter, or None when protection is disabled."""
     ceiling = float(ceiling)
