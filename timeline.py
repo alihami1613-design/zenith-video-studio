@@ -1664,8 +1664,11 @@ def srt_to_ass_content(srt_text: str, font_size: int = 36, position: str = "bott
         if len(lines)<3: continue
         timing=lines[1].split("-->")
         if len(timing)!=2: raise ValueError("Invalid SRT cue line.")
-        start,end=stamp(timing[0]),stamp(timing[1].split()[0])
-        if end<=start or (duration is not None and end>float(duration)+0.01): raise ValueError("Subtitle cue timing is invalid or exceeds timeline.")
+        start,end=stamp(timing[0])+offset,stamp(timing[1].split()[0])+offset
+        if end<=start: raise ValueError("Subtitle cue timing is invalid.")
+        if end<=0: continue
+        start=max(0.0,start)
+        if duration is not None and end>float(duration)+0.01: raise ValueError("Subtitle cue exceeds timeline.")
         text="\\N".join(lines[2:]).replace("{","\\{").replace("}","\\}")
         cues.append((start,end,text))
     if not cues: raise ValueError("No valid subtitle cues found.")
