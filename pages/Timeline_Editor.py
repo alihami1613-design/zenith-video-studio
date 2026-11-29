@@ -845,10 +845,14 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     mix_labels.append(label)
                 duck_filter=build_voice_ducking_filter(voice_ducking_enabled,duck_threshold,duck_ratio,duck_attack,duck_release,duck_makeup)
                 if duck_filter:
-                    for track_no in range(len(validated_tracks)):
+                    sidechain_labels=[f"voice_sc{track_no}" for track_no in range(len(validated_tracks))]
+                    split_outputs=["[base_mix]"]+[f"[{label}]" for label in sidechain_labels]
+                    filter_parts.append(f"[base]asplit={len(split_outputs)}{''.join(split_outputs)}")
+                    mix_labels[0]="base_mix"
+                    for track_no, sidechain_label in enumerate(sidechain_labels):
                         source_label=f"track{track_no}"
                         ducked_label=f"ducked{track_no}"
-                        filter_parts.append(f"[{source_label}][base]{duck_filter}[{ducked_label}]")
+                        filter_parts.append(f"[{source_label}][{sidechain_label}]{duck_filter}[{ducked_label}]")
                         mix_labels[track_no+1]=ducked_label
                 mix_inputs="".join(f"[{label}]" for label in mix_labels)
                 from timeline import build_compressor_filter, build_limiter_filter
