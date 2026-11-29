@@ -229,6 +229,32 @@ with right_panel:
         st.markdown(f'<div class="zenith-media-item">ACTIVE · {__import__("html").escape(str(active["name"]))}</div>', unsafe_allow_html=True)
         st.metric(tr("مدت کلیپ","Clip duration"), f'{float(active.get("duration", 0)):.1f} s')
         st.metric(tr("شروع تایم‌لاین","Timeline start"), f'{float(active.get("start", 0)):.1f} s')
+        st.markdown("**" + tr("اصلاح رنگ مستقل این کلیپ", "Per-clip color correction") + "**")
+        st.caption(tr("این تنظیمات فقط روی همین کلیپ در خروجی اعمال می‌شوند.", "These settings affect only this clip in the rendered output."))
+        active_grade_cols = st.columns(2)
+        active_id = str(active.get("clip_id", st.session_state.get("monitor_clip", 0)))
+        active["color_brightness"] = active_grade_cols[0].slider(
+            tr("روشنایی", "Brightness"), -0.20, 0.20,
+            float(active.get("color_brightness", 0.0)), 0.01,
+            key=f"clip_grade_brightness_{active_id}"
+        )
+        active["color_contrast"] = active_grade_cols[1].slider(
+            tr("کنتراست", "Contrast"), 0.50, 1.50,
+            float(active.get("color_contrast", 1.0)), 0.01,
+            key=f"clip_grade_contrast_{active_id}"
+        )
+        active_grade_cols2 = st.columns(2)
+        active["color_saturation"] = active_grade_cols2[0].slider(
+            tr("اشباع رنگ", "Saturation"), 0.0, 2.0,
+            float(active.get("color_saturation", 1.0)), 0.01,
+            key=f"clip_grade_saturation_{active_id}"
+        )
+        active["color_gamma"] = active_grade_cols2[1].slider(
+            "Gamma", 0.50, 2.00,
+            float(active.get("color_gamma", 1.0)), 0.01,
+            key=f"clip_grade_gamma_{active_id}"
+        )
+
     else:
         st.markdown('<div class="zenith-muted">'+tr("برای نمایش تنظیمات، رسانه وارد کن.","Import media to inspect clip settings.")+'</div>', unsafe_allow_html=True)
     st.markdown('</div>', unsafe_allow_html=True)
@@ -1034,7 +1060,17 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         cmd += ["-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=44100"]
                     cmd += ["-t",str(length),"-map","0:v:0"]
                     cmd += (["-map","0:a:0?"] if has_audio else ["-map","1:a:0"])
-                    cmd += ["-vf",export_video_filter,"-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2","-shortest","-movflags","+faststart",str(seg)]
+                    from timeline import build_clip_video_filter
+                    clip_color_filter = build_video_color_filter(
+                        float(c.get("color_brightness", 0.0)),
+                        float(c.get("color_contrast", 1.0)),
+                        float(c.get("color_saturation", 1.0)),
+                        float(c.get("color_gamma", 1.0)),
+                    )
+                    clip_export_filter = build_clip_video_filter(
+                        base_video_filter, video_color_filter, clip_color_filter
+                    )
+                    cmd += ["-vf",clip_export_filter,"-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2","-shortest","-movflags","+faststart",str(seg)]
                 rr=subprocess.run(cmd,capture_output=True,text=True,timeout=300)
                 if rr.returncode or not seg.exists():
                     detail=(rr.stderr or "نامشخص")[-1200:]
