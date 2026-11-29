@@ -4,7 +4,7 @@ from studio_i18n import setup_language, tr
 import subprocess
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, parse_ffmpeg_duration, validate_trim_range, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
 from streamlit_sortables import sort_items
 from timeline_drag_component import timeline_drag
 
@@ -709,35 +709,57 @@ if ordered:
     drag_scale = max(total + 5.0, 10.0)
     drag_clips = [
         {"id": str(item["clip_id"]), "name": str(item.get("name", "Clip")),
+         "kind": "video", "lane": "V1 · MAIN VIDEO",
          "start": float(item.get("start", 0.0)), "duration": float(item.get("duration", 0.0))}
         for item in ordered
     ]
-    drag_event = timeline_drag(drag_clips, drag_scale, key="timeline_free_position_drag")
+    for visual_idx, item in enumerate(st.session_state.timeline_visual):
+        visual_end = float(item.get("end", 0.0)) or total
+        if visual_end > float(item.get("start", 0.0)):
+            drag_clips.append({"id": f"visual-{visual_idx}", "index": visual_idx, "kind": "visual",
+                "lane": f"V{visual_idx + 2} · {str(item.get('name', 'Overlay'))}",
+                "name": str(item.get("name", "Overlay")), "start": float(item.get("start", 0.0)),
+                "duration": min(total, visual_end) - float(item.get("start", 0.0))})
+    for audio_idx, item in enumerate(st.session_state.timeline_audio):
+        audio_end = float(item.get("end", 0.0)) or total
+        if audio_end > float(item.get("start", 0.0)):
+            drag_clips.append({"id": f"audio-{audio_idx}", "index": audio_idx, "kind": "audio",
+                "lane": f"A{audio_idx + 1} · {str(item.get('name', 'Audio'))}",
+                "name": str(item.get("name", "Audio")), "start": float(item.get("start", 0.0)),
+                "duration": min(total, audio_end) - float(item.get("start", 0.0))})
+    drag_event = timeline_drag(drag_clips, drag_scale, key="timeline_multitrack_drag")
     if isinstance(drag_event, dict) and drag_event.get("event_id") != st.session_state.get("timeline_last_drag_event"):
         st.session_state["timeline_last_drag_event"] = drag_event.get("event_id")
         try:
             checkpoint_timeline()
-            moved_id = str(drag_event.get("id"))
-            if drag_event.get("mode") in {"trim_left", "trim_right"}:
-                st.session_state.timeline_video = trim_timeline_clip(
-                    st.session_state.timeline_video, moved_id,
-                    "left" if drag_event.get("mode") == "trim_left" else "right",
-                    drag_event.get("delta", 0.0)
-                )
-                notice_fa, notice_en = "لبه کلیپ برش خورد؛ برای بازگردانی از Undo استفاده کن.", "Clip edge trimmed. Use Undo to revert."
+            moved_id, mode, kind = str(drag_event.get("id", "")), str(drag_event.get("mode", "move")), str(drag_event.get("kind", "video"))
+            if kind == "video":
+                if mode in {"trim_left", "trim_right"}:
+                    st.session_state.timeline_video = trim_timeline_clip(
+                        st.session_state.timeline_video, moved_id, "left" if mode == "trim_left" else "right",
+                        drag_event.get("delta", 0.0))
+                    notice_fa, notice_en = "لبه کلیپ ویدئو برش خورد.", "Video clip edge trimmed."
+                else:
+                    st.session_state.timeline_video = move_timeline_clip_to_start(
+                        st.session_state.timeline_video, moved_id, drag_event.get("start"))
+                    notice_fa, notice_en = "کلیپ ویدئو جابه‌جا شد.", "Video clip moved."
+                st.session_state["monitor_clip"] = next((i for i, item in enumerate(st.session_state.timeline_video)
+                    if str(item.get("clip_id")) == moved_id), 0)
+            elif kind == "audio":
+                st.session_state.timeline_audio = adjust_timed_track(st.session_state.timeline_audio,
+                    int(drag_event.get("index", -1)), mode, drag_event.get("delta", 0.0), total)
+                notice_fa, notice_en = "زمان‌بندی لایه صوتی تغییر کرد.", "Audio track timing updated."
+            elif kind == "visual":
+                st.session_state.timeline_visual = adjust_timed_track(st.session_state.timeline_visual,
+                    int(drag_event.get("index", -1)), mode, drag_event.get("delta", 0.0), total)
+                notice_fa, notice_en = "زمان‌بندی لایه تصویری تغییر کرد.", "Visual layer timing updated."
             else:
-                st.session_state.timeline_video = move_timeline_clip_to_start(
-                    st.session_state.timeline_video, moved_id, drag_event.get("start")
-                )
-                notice_fa, notice_en = "موقعیت کلیپ جابه‌جا شد؛ برای بازگردانی از Undo استفاده کن.", "Clip position updated. Use Undo to revert."
-            st.session_state["monitor_clip"] = next(
-                (i for i, item in enumerate(st.session_state.timeline_video) if str(item.get("clip_id")) == moved_id), 0
-            )
-            st.session_state["timeline_notice"] = tr(notice_fa, notice_en)
+                raise ValueError("Unknown timeline lane.")
+            st.session_state["timeline_notice"] = tr(notice_fa + " برای بازگردانی از Undo استفاده کن.",
+                                                     notice_en + " Use Undo to revert.")
             st.rerun()
         except (ValueError, TypeError) as exc:
-            st.warning(tr("این موقعیت قابل قبول نیست؛ احتمال هم‌پوشانی کلیپ‌ها وجود دارد: ",
-                          "That position is not valid; clips may overlap: ") + str(exc))
+            st.warning(tr("این ویرایش قابل قبول نیست: ", "That edit is not valid: ") + str(exc))
 
     st.markdown('<div class="zenith-timeline">',unsafe_allow_html=True)
     ticks=''.join(f'<span>{total*p/4:.1f}s</span>' for p in range(5))
