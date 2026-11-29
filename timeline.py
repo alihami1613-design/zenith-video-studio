@@ -1316,6 +1316,23 @@ def build_video_color_filter(
         f"saturation={saturation:.5f}:gamma={gamma:.5f}"
     )
 
+
+def build_clip_video_filter(
+    base_filter: str,
+    global_adjustment: str | None = None,
+    clip_adjustment: str | None = None,
+) -> str:
+    """Combine the base export filter with global and per-clip color adjustments."""
+    if not isinstance(base_filter, str) or not base_filter.strip():
+        raise ValueError("A non-empty base video filter is required")
+    parts = [base_filter.strip()]
+    for adjustment in (global_adjustment, clip_adjustment):
+        if adjustment is not None:
+            if not isinstance(adjustment, str) or not adjustment.strip():
+                raise ValueError("Color adjustments must be non-empty filter strings")
+            parts.append(adjustment.strip())
+    return ",".join(parts)
+
 def analyze_video_frame_scopes(image_bytes: bytes) -> dict:
     """Return RGB/luma histograms and clipping statistics for one decoded frame."""
     import io
