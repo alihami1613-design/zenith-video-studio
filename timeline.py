@@ -569,6 +569,25 @@ def reorder_timeline_clip(clips: list[dict], index: int, direction: int) -> list
     return updated
 
 
+
+
+def build_xfade_transition_filter(transition: str, duration: float, offset: float) -> str:
+    """Build a validated FFmpeg xfade filter for supported scene transitions."""
+    supported = {
+        "fade", "dissolve", "wipeleft", "wiperight", "wipeup", "wipedown",
+        "slideleft", "slideright", "slideup", "slidedown", "circleopen",
+        "circleclose", "smoothleft", "smoothright", "smoothup", "smoothdown",
+        "fadeblack", "fadewhite", "radial", "pixelize",
+    }
+    if transition not in supported:
+        raise ValueError("Unsupported scene transition.")
+    duration, offset = float(duration), float(offset)
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError("Transition duration must be finite and positive.")
+    if not math.isfinite(offset) or offset < 0:
+        raise ValueError("Transition offset must be finite and non-negative.")
+    return f"xfade=transition={transition}:duration={duration:.3f}:offset={offset:.3f}"
+
 def build_transition_plan(durations: list[float], transition_duration: float = 0.5) -> dict:
     """Calculate safe sequential crossfade offsets and the final output duration."""
     values = [float(value) for value in durations]
