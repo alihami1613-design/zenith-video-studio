@@ -1353,6 +1353,85 @@ def build_video_color_balance_filter(temperature: float = 0.0, tint: float = 0.0
         parts.extend((f"r{band}={red:.5f}", f"g{band}={green:.5f}", f"b{band}={blue:.5f}"))
     return "colorbalance=" + ":".join(parts) + ":pl=1"
 
+
+def validate_cube_lut(data: bytes, max_size: int = 65) -> dict:
+    """Validate a .cube 3D LUT header and all RGB table entries."""
+    import re
+
+    if not isinstance(data, (bytes, bytearray)) or not data:
+        raise ValueError("A non-empty .cube file is required")
+    if not isinstance(max_size, int) or not 2 <= max_size <= 65:
+        raise ValueError("Maximum LUT size must be from 2 to 65")
+    try:
+        text = bytes(data).decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError("The .cube file must be UTF-8 text") from exc
+    size = None
+    entries = 0
+    domain_min = [0.0, 0.0, 0.0]
+    domain_max = [1.0, 1.0, 1.0]
+    for raw_line in text.splitlines():
+        line = raw_line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        directive = parts[0].upper()
+        if directive == "TITLE":
+            continue
+        if directive == "LUT_3D_SIZE":
+            if len(parts) != 2 or size is not None:
+                raise ValueError("Invalid or duplicate LUT_3D_SIZE")
+            try:
+                size = int(parts[1])
+            except ValueError as exc:
+                raise ValueError("LUT_3D_SIZE must be an integer") from exc
+            if not 2 <= size <= max_size:
+                raise ValueError("LUT_3D_SIZE is outside the supported range")
+            continue
+        if directive in ("DOMAIN_MIN", "DOMAIN_MAX"):
+            if len(parts) != 4:
+                raise ValueError(f"{directive} requires three values")
+            try:
+                values = [float(value) for value in parts[1:]]
+            except ValueError as exc:
+                raise ValueError(f"Invalid {directive} values") from exc
+            if not all(math.isfinite(value) for value in values):
+                raise ValueError(f"{directive} values must be finite")
+            if directive == "DOMAIN_MIN":
+                domain_min = values
+            else:
+                domain_max = values
+            continue
+        if len(parts) != 3:
+            raise ValueError("Each LUT row must contain exactly three numbers")
+        try:
+            values = [float(value) for value in parts]
+        except ValueError as exc:
+            raise ValueError("Invalid LUT RGB table value") from exc
+        if not all(math.isfinite(value) for value in values):
+            raise ValueError("LUT RGB values must be finite")
+        entries += 1
+        if size is not None and entries > size ** 3:
+            raise ValueError("The LUT contains too many RGB rows")
+    if size is None:
+        raise ValueError("Missing LUT_3D_SIZE declaration")
+    if entries != size ** 3:
+        raise ValueError(f"Expected {size ** 3} LUT rows, found {entries}")
+    if any(low >= high for low, high in zip(domain_min, domain_max)):
+        raise ValueError("Each DOMAIN_MAX value must exceed DOMAIN_MIN")
+    return {"size": size, "entries": entries, "domain_min": domain_min, "domain_max": domain_max}
+
+
+def build_lut3d_filter(path: str) -> str:
+    """Build an FFmpeg lut3d filter for a safely quoted local .cube path."""
+    if not isinstance(path, str) or not path.strip():
+        raise ValueError("A LUT file path is required")
+    normalized = path.replace("\\", "/")
+    if any(char in normalized for char in ("'", "\n", "\r", ",", "[", "]", ";")):
+        raise ValueError("The LUT path contains unsupported filter characters")
+    escaped = normalized.replace(":", "\\:")
+    return f"lut3d=file='{escaped}'"
+
 def build_clip_video_filter(
     base_filter: str,
     global_adjustment: str | None = None,
