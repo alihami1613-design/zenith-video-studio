@@ -1958,3 +1958,33 @@ def test_multitrack_audio_mix_renders_with_gain_fade_and_offset(tmp_path):
         capture_output=True, timeout=30,
     )
     assert probe.returncode == 0
+
+
+
+def test_audio_bus_effect_chain_executes_in_ffmpeg(tmp_path):
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import (
+        build_audio_bus_space_filter,
+        build_audio_bus_stereo_width_filter,
+        build_audio_bus_balance_filter,
+        build_audio_bus_mono_compatibility_filter,
+    )
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    output = tmp_path / "audio bus effects.wav"
+    effects = [
+        build_audio_bus_space_filter(True, 90, 0.25, 0.2),
+        build_audio_bus_stereo_width_filter(True, 1.1),
+        build_audio_bus_balance_filter(True, 0.1),
+        build_audio_bus_mono_compatibility_filter(True),
+    ]
+    graph = "[0:a]" + ",".join(effects) + "[out]"
+    result = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+         "sine=frequency=440:duration=1.2:sample_rate=44100", "-filter_complex", graph,
+         "-map", "[out]", "-t", "1.2", "-c:a", "pcm_s16le", "-y", str(output)],
+        capture_output=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 10000
