@@ -2061,3 +2061,28 @@ def test_ffmpeg_rendered_stereo_pcm_is_analyzed_for_phase_risk():
     assert analysis["correlation"] < -0.999
     assert analysis["mono_loss_db"] < -100
     assert analysis["risk"] == "high"
+
+def test_two_pass_loudness_normalization_executes_in_ffmpeg(tmp_path):
+    import subprocess
+    import imageio_ffmpeg
+    from timeline import parse_loudnorm_stats, build_two_pass_loudnorm_filter
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    source = "sine=frequency=440:duration=2:sample_rate=44100"
+    measured = subprocess.run(
+        [ffmpeg, "-hide_banner", "-nostats", "-f", "lavfi", "-i", source,
+         "-af", "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json",
+         "-f", "null", "-"],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert measured.returncode == 0, measured.stderr
+    stats = parse_loudnorm_stats(measured.stderr)
+    second_pass = build_two_pass_loudnorm_filter(stats, -16.0, -1.5, 11.0)
+    output = tmp_path / "normalized two pass.wav"
+    rendered = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", source,
+         "-af", second_pass, "-c:a", "pcm_s16le", "-y", str(output)],
+        capture_output=True, timeout=60,
+    )
+    assert rendered.returncode == 0, rendered.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 10000
