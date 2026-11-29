@@ -349,7 +349,8 @@ def validate_audio_tracks(tracks: list[dict], timeline_duration: float) -> list[
                 raise ValueError(f"Audio track {position + 1} envelope contains non-finite values.")
             points.append({"time": min(track_duration, max(0.0, point_time)),
                            "gain": min(2.0, max(0.0, point_gain))})
-        values["volume_expression"] = build_volume_expression(points, track_duration)
+        if "volume_points" in track:
+            values["volume_expression"] = build_volume_expression(points, track_duration)
         validated.append(values)
     return validated
 
