@@ -3070,3 +3070,39 @@ def test_timeline_history_copies_nested_volume_points_but_keeps_media_reference(
     assert restored["audio"][0]["volume_points"] == [{"time": 1.0, "gain": 0.5}]
     assert restored["audio"][0]["source"] is media
     assert restored["audio"][0]["source"] is state["audio"][0]["source"]
+
+
+
+def test_prune_track_widget_state_removes_only_deleted_track_keys():
+    from timeline import prune_track_widget_state
+
+    state = {
+        "aud_gain_audio_a": 0.5,
+        "aud_fi_audio_a": 1.0,
+        "aud_gain_audio_b": 0.8,
+        "visual_position_visual_a": "بالا راست",
+        "visual_fade_visual_b": 0.4,
+        "unrelated_setting": True,
+    }
+
+    removed = prune_track_widget_state(
+        state,
+        active_audio_ids={"audio_a"},
+        active_visual_ids={"visual_a"},
+    )
+
+    assert removed == 3
+    assert state == {
+        "aud_gain_audio_a": 0.5,
+        "aud_fi_audio_a": 1.0,
+        "visual_position_visual_a": "بالا راست",
+        "unrelated_setting": True,
+    }
+
+
+def test_prune_track_widget_state_handles_empty_timeline():
+    from timeline import prune_track_widget_state
+
+    state = {"aud_gain_audio_a": 0.5, "visual_position_visual_a": "بالا راست"}
+    assert prune_track_widget_state(state, set(), set()) == 2
+    assert state == {}
