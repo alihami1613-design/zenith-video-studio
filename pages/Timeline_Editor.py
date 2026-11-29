@@ -4,7 +4,7 @@ from studio_i18n import setup_language, tr
 import subprocess
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
 from streamlit_sortables import sort_items
 from timeline_drag_component import timeline_drag
 
@@ -471,7 +471,8 @@ for audio_idx, audio_item in enumerate(st.session_state.timeline_audio):
         fade_out=fade_cols[1].number_input(tr("Fade Out (ثانیه)", "Fade Out (seconds)"),min_value=0.0,max_value=10.0,value=float(audio_item.get("fade_out",0.0)),step=0.1,key=f"aud_fo_{audio_idx}")
         audio_item.update({"enabled":enabled,"gain":gain,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out})
         if enabled:
-            audio_tracks.append({"index":audio_idx,"gain":gain,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out})
+            audio_tracks.append({"index":audio_idx,"gain":gain,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out,
+                                 "volume_points": list(audio_item.get("volume_points", []))})
 if [{k:v for k,v in x.items() if k != "source"} for x in st.session_state.timeline_audio] != [{k:v for k,v in x.items() if k != "source"} for x in audio_state_before["audio"]]:
     record_timeline_snapshot(audio_state_before)
 
@@ -674,7 +675,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         fade_parts.append(f"afade=t=out:st={max(0,track_duration-min(track['fade_out'],track_duration)):.3f}:d={min(track['fade_out'],track_duration):.3f}")
                     chain=(f"[{input_no}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,"
                            f"asetpts=PTS-STARTPTS,atrim=duration={track_duration:.3f},"
-                           f"volume={track['gain']},")
+                           f"volume='{track['gain']:.6f}*({track['volume_expression']})':eval=frame,")
                     if fade_parts:
                         chain += ",".join(fade_parts)+","
                     chain += f"adelay={int(round(track['start']*1000))}:all=1,apad,atrim=duration={timeline_duration:.3f}[{label}]"
@@ -752,7 +753,8 @@ if ordered:
                 "duration": min(total, audio_end) - float(item.get("start", 0.0)),
                 "waveform": st.session_state.timeline_waveform_cache.get(cache_key, []),
                 "gain": float(item.get("gain", 0.35)), "fade_in": float(item.get("fade_in", 0.0)),
-                "fade_out": float(item.get("fade_out", 0.0))})
+                "fade_out": float(item.get("fade_out", 0.0)),
+                 "volume_points": list(item.get("volume_points", []))})
     drag_event = timeline_drag(drag_clips, drag_scale, key="timeline_multitrack_drag")
     if isinstance(drag_event, dict) and drag_event.get("event_id") != st.session_state.get("timeline_last_drag_event"):
         st.session_state["timeline_last_drag_event"] = drag_event.get("event_id")
@@ -773,7 +775,26 @@ if ordered:
                     if str(item.get("clip_id")) == moved_id), 0)
             elif kind == "audio":
                 track_index = int(drag_event.get("index", -1))
-                if mode in {"fade_in", "fade_out"}:
+                if mode == "envelope_point":
+                    item = dict(st.session_state.timeline_audio[track_index])
+                    item.setdefault("volume_points", [])
+                    point_time = round(float(drag_event.get("point_time", 0.0)) * 30) / 30
+                    point_gain = min(2.0, max(0.0, float(drag_event.get("point_gain", 1.0))))
+                    duration = max(1.0 / 30.0, float(item.get("end", 0.0) or total) - float(item.get("start", 0.0)))
+                    point_time = min(duration, max(0.0, point_time))
+                    points = list(item["volume_points"])
+                    nearest = next((i for i, point in enumerate(points)
+                                    if abs(float(point.get("time", 0.0)) - point_time) <= 0.12), None)
+                    point = {"time": point_time, "gain": round(point_gain, 3)}
+                    if nearest is None:
+                        points.append(point)
+                    else:
+                        points[nearest] = point
+                    item["volume_points"] = sorted(points, key=lambda value: float(value["time"]))
+                    build_volume_expression(item["volume_points"], duration)
+                    st.session_state.timeline_audio[track_index] = item
+                    notice_fa, notice_en = "نقطه اتوماسیون بلندی صدا اضافه یا ویرایش شد.", "Volume automation point added or edited."
+                elif mode in {"fade_in", "fade_out"}:
                     item = dict(st.session_state.timeline_audio[track_index])
                     span = max(1.0 / 30.0, float(item.get("end", 0.0) or total) - float(item.get("start", 0.0)))
                     field = "fade_in" if mode == "fade_in" else "fade_out"
