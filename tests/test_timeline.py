@@ -2542,5 +2542,9 @@ def test_portrait_and_square_visual_overlays_render_at_canvas_relative_width(tmp
             capture_output=True, text=True, timeout=30,
         )
         metadata = probe.stderr
-        expected_height = int(expected_width * 360 / 640 + 0.5)
-        assert f"{expected_width}x{expected_height}" in metadata, metadata
+        import re
+        dimensions = re.search(r"Video: png,.*?, (\d+)x(\d+)", metadata)
+        assert dimensions, metadata
+        rendered_width, rendered_height = map(int, dimensions.groups())
+        assert rendered_width == expected_width, metadata
+        assert abs(rendered_height - (expected_width * 360 / 640)) <= 0.5, metadata
