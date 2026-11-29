@@ -687,7 +687,7 @@ def test_build_volume_expression_interpolates_and_holds_endpoints():
     assert expression.startswith("if(lt(t,0.000000),0.500000,")
     assert "if(lt(t,2.000000)" in expression
     assert "(0.500000+(1.000000)*(t-0.000000)/2.000000)" in expression
-    assert expression.endswith("0.250000))")
+    assert expression.endswith("0.250000)))")
 
 
 def test_build_volume_expression_empty_single_and_invalid_points():
