@@ -4,7 +4,8 @@ from studio_i18n import setup_language, tr
 import subprocess
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, parse_ffmpeg_duration, validate_trim_range, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, parse_ffmpeg_duration, validate_trim_range, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
+from streamlit_sortables import sort_items
 
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
 locale = setup_language()
@@ -233,6 +234,34 @@ st.markdown('<div class="zenith-status"><span>● '+tr("وضعیت: آماده",
 
 st.divider()
 st.subheader(tr("۲ — تنظیمات کلیپ و ابزارهای تدوین", "2 — Clip controls and editing tools"))
+if st.session_state.timeline_video:
+    st.markdown("#### " + tr("جابجایی مستقیم کلیپ‌ها با Drag & Drop", "Drag & Drop clip ordering"))
+    st.caption(tr("کلیپ‌ها را با ماوس بکش و در ترتیب جدید رها کن. جایگاه زمانی و فاصله‌های بین کلیپ‌ها به‌صورت امن دوباره محاسبه می‌شوند؛ برش فایل اصلی تغییر نمی‌کند.", "Drag clips into a new order. Timeline positions and existing gaps are recalculated safely; source trims remain unchanged."))
+    drag_items = [
+        f"{clip['clip_id']} :: {clip['name']}"
+        for clip in sorted(st.session_state.timeline_video, key=lambda item: (float(item.get('start', 0.0)), str(item.get('clip_id', ''))))
+    ]
+    drag_style = """
+    .sortable-component { background:#111214; border:1px solid #55462a; border-radius:9px; padding:9px; }
+    .sortable-container { display:flex; flex-direction:row; flex-wrap:nowrap; gap:8px; overflow-x:auto; min-height:62px; }
+    .sortable-container-body { display:flex; flex-direction:row; flex-wrap:nowrap; gap:8px; }
+    .sortable-item { background:linear-gradient(110deg,#315f87,#477fae); color:#fff; border:1px solid #8eafd0; border-radius:6px; min-width:150px; padding:12px 14px; cursor:grab; font-weight:650; }
+    .sortable-item:hover { border-color:#f0d48b; }
+    .sortable-item.sortable-chosen { background:linear-gradient(110deg,#79602f,#b08b45); }
+    """
+    dragged_items = sort_items(drag_items, direction="horizontal", custom_style=drag_style, key="timeline_drag_drop_lane")
+    dragged_ids = [str(item).split(" :: ", 1)[0] for item in dragged_items]
+    current_ids = [str(item).split(" :: ", 1)[0] for item in drag_items]
+    if dragged_ids != current_ids:
+        try:
+            checkpoint_timeline()
+            st.session_state.timeline_video = reorder_timeline_clips_by_ids(st.session_state.timeline_video, dragged_ids)
+            st.session_state["monitor_clip"] = next((i for i, item in enumerate(st.session_state.timeline_video) if item.get("clip_id") == dragged_ids[0]), 0)
+            st.session_state["timeline_notice"] = tr("ترتیب کلیپ‌ها با Drag & Drop تغییر کرد؛ می‌توانی با Undo برگردانی.", "Clip order changed by drag & drop. Use Undo to revert.")
+            st.rerun()
+        except (ValueError, KeyError) as exc:
+            st.error(tr("تغییر ترتیب انجام نشد: ", "Drag reorder was rejected: ") + str(exc))
+
 history_cols = st.columns([1, 1, 4])
 if history_cols[0].button("↶ Undo", key="timeline_undo_button", disabled=not st.session_state.timeline_undo):
     restore_timeline_edit_state(undo_timeline_history(st.session_state.timeline_undo, st.session_state.timeline_redo, timeline_edit_state()))
