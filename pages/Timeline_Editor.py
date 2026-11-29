@@ -158,7 +158,10 @@ if st.button(tr("افزودن رسانه", "Add media")):
             import imageio_ffmpeg
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
             with tempfile.TemporaryDirectory() as probe_dir:
-                probe_path = Path(probe_dir) / (f"probe{Path(f.name).suffix or '.mp4'}")
+                probe_suffix = Path(f.name).suffix.lower()
+                if probe_suffix not in {".mp4", ".mov", ".mkv", ".avi", ".webm"}:
+                    probe_suffix = ".mp4"
+                probe_path = Path(probe_dir) / f"probe{probe_suffix}"
                 save_bounded_fileobj(f, probe_path, MAX_TIMELINE_MEDIA_BYTES)
                 probe = subprocess.run([ffmpeg, "-i", str(probe_path)], capture_output=True, text=True, timeout=45)
                 source_duration = parse_ffmpeg_duration(probe.stderr or probe.stdout or "")
