@@ -2675,3 +2675,58 @@ def test_external_audio_mix_succeeds_when_video_source_has_no_audio(tmp_path):
     assert decoded_audio.returncode == 0, decoded_audio.stderr.decode("utf-8", "replace")
     assert len(decoded_audio.stdout) > 100000
     assert any(decoded_audio.stdout)
+
+def test_save_streaming_response_enforces_size_limit_and_cleans_partial_file(tmp_path):
+    from download_utils import DownloadTooLargeError, save_streaming_response
+
+    class FakeResponse:
+        def __init__(self, chunks):
+            self.chunks = chunks
+
+        def iter_content(self, chunk_size):
+            yield from self.chunks
+
+    destination = tmp_path / "oversized.mp4"
+    try:
+        save_streaming_response(
+            FakeResponse([b"a" * 4, b"b" * 4, b"c" * 4]),
+            destination,
+            max_bytes=10,
+            chunk_size=4,
+        )
+        assert False, "Expected oversized download to be rejected"
+    except DownloadTooLargeError:
+        pass
+    assert not destination.exists()
+
+
+def test_save_streaming_response_writes_bounded_download(tmp_path):
+    from download_utils import save_streaming_response
+
+    class FakeResponse:
+        def iter_content(self, chunk_size):
+            yield b"video"
+            yield b""
+            yield b"data"
+
+    destination = tmp_path / "clip.mp4"
+    total = save_streaming_response(FakeResponse(), destination, max_bytes=20)
+    assert total == 9
+    assert destination.read_bytes() == b"videodata"
+
+
+def test_save_streaming_response_rejects_empty_response(tmp_path):
+    from download_utils import save_streaming_response
+
+    class FakeResponse:
+        def iter_content(self, chunk_size):
+            yield b""
+            yield b""
+
+    destination = tmp_path / "empty.mp4"
+    try:
+        save_streaming_response(FakeResponse(), destination, max_bytes=20)
+        assert False, "Expected empty download to be rejected"
+    except ValueError as exc:
+        assert "empty" in str(exc).lower()
+    assert not destination.exists()
