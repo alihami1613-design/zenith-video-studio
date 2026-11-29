@@ -2,6 +2,16 @@
 from pathlib import Path
 
 
+def safe_file_suffix(filename, allowed_suffixes, default_suffix):
+    """Return a known-safe extension for a user-supplied filename."""
+    suffix = Path(str(filename)).suffix.lower()
+    allowed = {str(item).lower() for item in allowed_suffixes}
+    fallback = str(default_suffix).lower()
+    if fallback not in allowed:
+        raise ValueError("default_suffix must be included in allowed_suffixes")
+    return suffix if suffix in allowed else fallback
+
+
 def save_bounded_fileobj(source, destination, max_bytes, chunk_size=1024 * 1024):
     """Copy a seekable uploaded file in bounded chunks and remove partial output on failure."""
     if max_bytes <= 0 or chunk_size <= 0:
