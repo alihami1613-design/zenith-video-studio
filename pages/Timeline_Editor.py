@@ -359,6 +359,18 @@ with right_panel:
             active["motion_end_pan_x"] = motion_pan[1].slider(tr("X پایان", "End X"), -1.0, 1.0, float(active.get("motion_end_pan_x", 0.0)), 0.05, key=f"motion_ex_{active_id}")
             active["motion_start_pan_y"] = motion_pan[2].slider(tr("Y شروع", "Start Y"), -1.0, 1.0, float(active.get("motion_start_pan_y", 0.0)), 0.05, key=f"motion_sy_{active_id}")
             active["motion_end_pan_y"] = motion_pan[3].slider(tr("Y پایان", "End Y"), -1.0, 1.0, float(active.get("motion_end_pan_y", 0.0)), 0.05, key=f"motion_ey_{active_id}")
+            active["motion_easing"] = st.selectbox(
+                tr("نرمی حرکت", "Motion easing"),
+                ["linear", "ease-in", "ease-out", "ease-in-out"],
+                index=["linear", "ease-in", "ease-out", "ease-in-out"].index(active.get("motion_easing", "linear")),
+                format_func=lambda value: {
+                    "linear": tr("خطی", "Linear"),
+                    "ease-in": tr("شروع آرام", "Ease in"),
+                    "ease-out": tr("پایان آرام", "Ease out"),
+                    "ease-in-out": tr("شروع و پایان آرام", "Ease in-out"),
+                }[value],
+                key=f"motion_easing_{active_id}",
+            )
             st.caption(tr("حرکت در خروجی نهایی اعمال می‌شود، پیش‌نمایش مانیتور ثابت است.", "Animation applies during export; monitor preview is a still frame."))
         fade_cols = st.columns(2)
         max_fade = max(0.1, min(5.0, float(active.get("duration", 5.0))/2))
@@ -1258,6 +1270,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                             float(c.get("motion_start_pan_x", 0.0)), float(c.get("motion_end_pan_x", 0.0)),
                             float(c.get("motion_start_pan_y", 0.0)), float(c.get("motion_end_pan_y", 0.0)),
                             output_width, output_height, length, 30,
+                            str(c.get("motion_easing", "linear")),
                         )
                     else:
                         clip_reframe_filter = build_video_reframe_filter(
