@@ -141,7 +141,7 @@ else:
   unlocked=stage_is_unlocked(obj["approved"],index)
   with st.expander(("✓ " if obj["approved"].get(key,False) else ("🔒 " if not unlocked else ""))+label,expanded=unlocked and not obj["approved"].get(key,False)):
    st.write(f'{T("status")}: **{T("approved") if obj["approved"].get(key,False) else T("pending")}**')
-   note=st.text_area(T("notes"),value=obj["notes"].get(key,""),key=f"note_{key}",height=150)
+   note=st.text_area(T("notes"),value=obj["notes"].get(key,""),key=f"note_{obj['id']}_{key}",height=150)
    col1,col2=st.columns([1,2])
    with col1:
     if st.button(T("save"),key=f"save_{key}"):
