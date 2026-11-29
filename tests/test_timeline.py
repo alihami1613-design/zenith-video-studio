@@ -258,8 +258,8 @@ def test_reorder_timeline_clip_preserves_gaps_and_swaps_timeline_slots():
     assert [clip["start"] for clip in reordered] == [0, 12, 5]
     assert [clip["start"] for clip in clips] == [0, 5, 12]
     assert [(item["kind"], item.get("name"), item["duration"]) for item in build_timeline_plan(reordered)] == [
-        ("clip", "A", 2), ("gap", None, 10), ("clip", "C", 2),
-        ("gap", None, 3), ("clip", "B", 3)
+        ("clip", "A", 2), ("gap", None, 3), ("clip", "C", 2),
+        ("gap", None, 5), ("clip", "B", 3)
     ]
 
 
@@ -267,8 +267,8 @@ def test_reorder_timeline_clip_rejects_swap_that_would_overlap():
     from timeline import reorder_timeline_clip
 
     clips = [
-        {"name": "long", "start": 0, "trim_in": 0, "trim_out": 8},
-        {"name": "short", "start": 10, "trim_in": 0, "trim_out": 2},
+        {"name": "short", "start": 0, "trim_in": 0, "trim_out": 2},
+        {"name": "long", "start": 5, "trim_in": 0, "trim_out": 15},
     ]
     try:
         reorder_timeline_clip(clips, 0, 1)
