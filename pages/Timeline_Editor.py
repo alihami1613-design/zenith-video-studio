@@ -1119,6 +1119,12 @@ title_plate = st.checkbox(tr("پس‌زمینه نیمه‌شفاف زیر عن�
 title_plate_opacity = st.slider(tr("شفافیت پس‌زمینه (%)", "Background opacity (%)"), 10, 90, 45, key="tl_title_plate_opacity") if title_plate else 0
 title_enabled = st.checkbox(tr("افزودن این عنوان به خروجی", "Include this title in render"), value=False, key="tl_title_enabled")
 
+st.markdown("#### " + tr("زیرنویس SRT", "SRT subtitles"))
+subtitle_file = st.file_uploader(tr("فایل زیرنویس .srt", "Subtitle file (.srt)"), type=["srt"], key="timeline_srt_file")
+subtitle_enabled = st.checkbox(tr("افزودن زیرنویس به خروجی", "Burn subtitles into render"), value=False, key="tl_srt_enabled")
+subtitle_size = st.slider(tr("اندازه زیرنویس", "Subtitle size"), 8, 120, 36, key="tl_srt_size")
+subtitle_position = st.selectbox(tr("جایگاه زیرنویس", "Subtitle position"), ["bottom", "center", "top"], format_func=lambda v: {"bottom":tr("پایین","Bottom"),"center":tr("وسط","Center"),"top":tr("بالا","Top")}[v], key="tl_srt_position")
+
 st.markdown("#### " + tr("لایه‌های تصویری مستقل (V2، V3، ...)", "Independent visual layers (V2, V3, ...)"))
 overlay_media = st.file_uploader(
     tr("فایل‌های لایه تصویری (تصویر یا ویدئو)", "Visual layer files (images or videos)"),
@@ -1486,6 +1492,17 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 rr=subprocess.run([ffmpeg,"-y","-i",str(final),"-loop","1","-i",str(title_png),"-filter_complex",title_filters[0],"-map","[v]","-map","0:a?","-t",f"{timeline_duration:.3f}","-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",str(title_render)],capture_output=True,text=True,timeout=600)
                 if rr.returncode or not title_render.exists(): raise RuntimeError("Title overlay render failed: "+(rr.stderr or "unknown")[-1500:])
                 final=title_render
+            if subtitle_enabled and subtitle_file:
+                from timeline import srt_to_ass_content
+                timeline_duration=float(transition_plan["total_duration"])
+                ass_content=srt_to_ass_content(subtitle_file.getvalue().decode("utf-8-sig"),subtitle_size,subtitle_position,timeline_duration)
+                ass_path=td/"zenith_subtitles.ass"
+                ass_path.write_text(ass_content,encoding="utf-8")
+                ass_escaped=str(ass_path).replace("\\\\","/").replace(":","\\\\:").replace("'","\\\\'")
+                subtitle_render=td/"subtitle_render.mp4"
+                rr=subprocess.run([ffmpeg,"-y","-i",str(final),"-vf",f"subtitles=filename='{ass_escaped}'","-map","0:v","-map","0:a?","-t",f"{timeline_duration:.3f}","-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",str(subtitle_render)],capture_output=True,text=True,timeout=600)
+                if rr.returncode or not subtitle_render.exists(): raise RuntimeError("Subtitle render failed: "+(rr.stderr or "unknown")[-1500:])
+                final=subtitle_render
             if audio_tracks:
                 timeline_duration=float(transition_plan["total_duration"])
                 from timeline import validate_audio_tracks
