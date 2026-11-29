@@ -731,3 +731,18 @@ def test_validate_audio_tracks_rejects_invalid_pan_values():
             pass
         else:
             raise AssertionError(f"Invalid pan value was accepted: {pan}")
+
+
+def test_build_limiter_filter_enabled_disabled_and_validation():
+    from timeline import build_limiter_filter
+
+    assert build_limiter_filter(True, 0.95) == "alimiter=limit=0.950000:level=false"
+    assert build_limiter_filter(False, 0.95) is None
+    assert build_limiter_filter(True, 1.0) == "alimiter=limit=1.000000:level=false"
+    for value in (0.09, 1.01, float("nan"), float("inf")):
+        try:
+            build_limiter_filter(True, value)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Invalid limiter ceiling was accepted: {value}")
