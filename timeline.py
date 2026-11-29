@@ -1103,6 +1103,47 @@ def analyze_stereo_phase_history_pcm(pcm_bytes: bytes, sample_rate: float = 1200
 
 
 
+
+def build_exposure_false_color_preview(
+    image_bytes: bytes, shadow_threshold: int = 24, highlight_threshold: int = 235
+) -> bytes:
+    """Create a false-color exposure preview with zebra stripes on bright highlights."""
+    import io
+    import numpy as np
+    from PIL import Image
+
+    if not isinstance(shadow_threshold, (int, np.integer)) or not isinstance(highlight_threshold, (int, np.integer)):
+        raise ValueError("Exposure thresholds must be integers")
+    if not 0 <= shadow_threshold <= 253 or not 1 <= highlight_threshold <= 255:
+        raise ValueError("Exposure thresholds must be within 0..255")
+    if shadow_threshold >= highlight_threshold:
+        raise ValueError("Shadow threshold must be lower than highlight threshold")
+    if not isinstance(image_bytes, (bytes, bytearray)) or not image_bytes:
+        raise ValueError("A non-empty encoded image is required")
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as source:
+            rgb = np.asarray(source.convert("RGB"), dtype=np.uint8)
+    except Exception as exc:
+        raise ValueError("Could not decode the video frame image") from exc
+
+    luma = (
+        0.2126 * rgb[:, :, 0].astype(np.float32)
+        + 0.7152 * rgb[:, :, 1].astype(np.float32)
+        + 0.0722 * rgb[:, :, 2].astype(np.float32)
+    )
+    preview = np.empty_like(rgb)
+    preview[:] = (40, 190, 130)  # midtones: green
+    preview[luma < shadow_threshold] = (35, 95, 235)  # deep shadows: blue
+    preview[luma >= max(shadow_threshold, highlight_threshold - 35)] = (245, 205, 45)  # bright: yellow
+    clipped = luma >= highlight_threshold
+    preview[clipped] = (235, 65, 55)  # near-clipped highlights: red
+    yy, xx = np.indices(luma.shape)
+    zebra = clipped & (((xx + yy) % 8) < 3)
+    preview[zebra] = (255, 255, 255)
+    output = io.BytesIO()
+    Image.fromarray(preview, mode="RGB").save(output, format="PNG")
+    return output.getvalue()
+
 def analyze_video_frame_scopes(image_bytes: bytes) -> dict:
     """Return RGB/luma histograms and clipping statistics for one decoded frame."""
     import io
