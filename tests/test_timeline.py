@@ -2969,3 +2969,42 @@ def test_validate_image_file_rejects_invalid_image(tmp_path):
         assert False, "Expected invalid image to be rejected"
     except ValueError as exc:
         assert "invalid" in str(exc).lower()
+
+
+def test_validate_image_fileobj_preserves_stream_position_and_checks_dimensions():
+    import io
+    from PIL import Image
+    from download_utils import validate_image_fileobj
+
+    encoded = io.BytesIO()
+    Image.new("RGB", (160, 90), "white").save(encoded, format="PNG")
+    encoded.seek(7)
+    assert validate_image_fileobj(encoded) == (160, 90)
+    assert encoded.tell() == 7
+
+
+def test_validate_image_fileobj_rejects_excessive_dimensions_without_consuming_stream():
+    import io
+    from PIL import Image
+    from download_utils import validate_image_fileobj
+
+    encoded = io.BytesIO()
+    Image.new("RGB", (100, 80), "white").save(encoded, format="PNG")
+    encoded.seek(3)
+    try:
+        validate_image_fileobj(encoded, max_pixels=5000)
+        assert False, "Expected excessive pixel dimensions to be rejected"
+    except ValueError as exc:
+        assert "pixel" in str(exc).lower()
+    assert encoded.tell() == 3
+
+
+def test_validate_image_fileobj_rejects_invalid_stream():
+    import io
+    from download_utils import validate_image_fileobj
+
+    try:
+        validate_image_fileobj(io.BytesIO(b"not an image"))
+        assert False, "Expected invalid image stream to be rejected"
+    except ValueError as exc:
+        assert "invalid" in str(exc).lower()
