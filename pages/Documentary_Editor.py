@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import imageio_ffmpeg
-from download_utils import DownloadTooLargeError, save_streaming_response, save_bounded_fileobj, safe_file_suffix, validate_output_file
+from download_utils import DownloadTooLargeError, save_streaming_response, save_bounded_fileobj, safe_file_suffix, validate_output_file, should_inline_preview, MAX_INLINE_VIDEO_PREVIEW_BYTES
 
 
 import requests
