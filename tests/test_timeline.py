@@ -1227,3 +1227,54 @@ def test_audio_bus_phase_and_mono_filters_execute_with_ffmpeg():
         capture_output=True, text=True, timeout=30,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_stereo_phase_analyzer_detects_in_phase_and_anti_phase_audio():
+    import numpy as np
+    from timeline import analyze_stereo_phase_pcm
+
+    t = np.arange(1200, dtype=np.float64) / 12000.0
+    tone = (np.sin(2 * np.pi * 440 * t) * 12000).astype("<i2")
+    in_phase = np.column_stack((tone, tone)).astype("<i2").tobytes()
+    anti_phase = np.column_stack((tone, -tone)).astype("<i2").tobytes()
+
+    good = analyze_stereo_phase_pcm(in_phase, 12000)
+    bad = analyze_stereo_phase_pcm(anti_phase, 12000)
+    assert good["correlation"] > 0.999
+    assert abs(good["mono_loss_db"]) < 0.01
+    assert good["risk"] == "low"
+    assert bad["correlation"] < -0.999
+    assert bad["mono_loss_db"] < -100
+    assert bad["risk"] == "high"
+
+
+def test_stereo_phase_analyzer_flags_uncorrelated_fold_down_loss():
+    import numpy as np
+    from timeline import analyze_stereo_phase_pcm
+
+    t = np.arange(1200, dtype=np.float64) / 12000.0
+    left = (np.sin(2 * np.pi * 440 * t) * 12000).astype("<i2")
+    right = (np.cos(2 * np.pi * 440 * t) * 12000).astype("<i2")
+    pcm = np.column_stack((left, right)).astype("<i2").tobytes()
+
+    result = analyze_stereo_phase_pcm(pcm, 12000)
+    assert abs(result["correlation"]) < 0.01
+    assert -3.2 < result["mono_loss_db"] < -2.8
+    assert result["risk"] == "watch"
+
+
+def test_stereo_phase_analyzer_handles_silence_and_rejects_bad_pcm():
+    import numpy as np
+    from timeline import analyze_stereo_phase_pcm
+
+    silent = np.zeros((16, 2), dtype="<i2").tobytes()
+    result = analyze_stereo_phase_pcm(silent, 12000)
+    assert result["risk"] == "silent"
+    assert result["correlation"] is None
+    for payload, rate in ((b"abc", 12000), (b"\\x00\\x00\\x00\\x00", 0), (b"", 12000)):
+        try:
+            analyze_stereo_phase_pcm(payload, rate)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid PCM or sample rate must be rejected")
