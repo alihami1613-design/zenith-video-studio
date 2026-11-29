@@ -1487,7 +1487,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     if title_align=="left": x0=text_left
                     elif title_align=="right": x0=text_left+max(widths)-w
                     else: x0=(output_width-w)//2
-                    if title_shadow and title_shadow_strength>0: draw.text((x0+max(2,int(title_cfg["font_size"]*0.06)),y0-b[1]+max(2,int(title_cfg["font_size"]*0.06)),line,font=title_font,fill=(0,0,0,int(title_shadow_strength*2.55)))
+                    if title_shadow and title_shadow_strength>0: draw.text((x0+max(2,int(title_cfg["font_size"]*0.06)),y0-b[1]+max(2,int(title_cfg["font_size"]*0.06))),line,font=title_font,fill=(0,0,0,int(title_shadow_strength*2.55)))
                     draw.text((x0,y0-b[1]),line,font=title_font,fill=(255,255,255,int(title_cfg["opacity"]*2.55)),stroke_width=2,stroke_fill=(0,0,0,int(title_cfg["opacity"]*1.7)))
                     y0+=h+12
                 title_png=td/"title_overlay.png"; title_img.save(title_png)
