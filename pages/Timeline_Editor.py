@@ -759,6 +759,8 @@ if st.session_state.timeline_video:
                     st.video(str(out))
                     with out.open("rb") as download_file:
                         st.download_button(tr("دانلود کلیپ برش‌خورده", "Download trimmed clip"),data=download_file,file_name=Path(clip["name"]).stem+"_trim.mp4",mime="video/mp4")
+        except subprocess.TimeoutExpired:
+            st.error(tr("زمان مجاز برش تمام شد؛ فایل کوتاه‌تر یا سبک‌تری انتخاب کن.", "Clip trimming timed out; try a shorter or smaller source file."))
         except Exception as e: st.error(tr("خطا", "Error") + f": {e}")
 
 st.subheader(tr("۵ — میکس چندلایه صدا", "5 — Multitrack audio mix"))
@@ -1860,6 +1862,8 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     status.success(tr("گزارش صوتی میکس نهایی آماده شد.", "Final mix audio report is ready."))
                 except Exception as analysis_error:
                     st.warning(tr("ویدئو با موفقیت رندر شد، اما تحلیل صوتی کامل نشد: ", "The video rendered successfully, but audio analysis did not complete: ") + str(analysis_error))
+    except subprocess.TimeoutExpired:
+        st.error(tr("زمان مجاز رندر یا پردازش تمام شد. پروژه را سبک‌تر کن و دوباره تلاش کن؛ فایل‌های موقت به‌صورت خودکار پاک می‌شوند.", "Rendering or processing timed out. Reduce the project workload and try again; temporary files are cleaned up automatically."))
     except Exception as e: st.error(f"خطا در رندر: {e}")
 elif st.session_state.timeline_video and len(st.session_state.timeline_video)<2:
     st.info(tr("برای رندر ترکیبی، حداقل دو کلیپ وارد کنید.", "Add at least two clips to render a combined video."))
