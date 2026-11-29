@@ -8,7 +8,7 @@ import streamlit as st
 from studio_theme import apply_theme
 from studio_i18n import setup_language, tr
 import imageio_ffmpeg
-from download_utils import save_bounded_fileobj, safe_file_suffix, validate_output_file, probe_media_duration
+from download_utils import save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_audio_input, probe_media_duration
 
 st.set_page_config(page_title="LUNAVERA Auto Studio", page_icon="🌙", layout="wide")
 locale = setup_language()
@@ -136,6 +136,7 @@ else:
                 music_suffix = safe_file_suffix(music.name, {".mp3", ".wav", ".m4a", ".aac", ".ogg"}, ".mp3")
                 music_path = work / ("music" + music_suffix)
                 save_bounded_fileobj(music, music_path, MAX_MUSIC_BYTES)
+                validate_audio_input(ffmpeg, music_path)
                 audio_duration = get_duration(ffmpeg, music_path)
                 if audio_duration < 3500:
                     raise ValueError(f"مدت موسیقی فقط {audio_duration/60:.1f} دقیقه است؛ فایل باید نزدیک به ۶۰ دقیقه باشد.")
