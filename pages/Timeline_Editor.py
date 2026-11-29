@@ -566,10 +566,12 @@ for audio_idx, audio_item in enumerate(st.session_state.timeline_audio):
         fade_cols=st.columns(2)
         fade_in=fade_cols[0].number_input(tr("Fade In (ثانیه)", "Fade In (seconds)"),min_value=0.0,max_value=10.0,value=float(audio_item.get("fade_in",0.0)),step=0.1,key=f"aud_fi_{audio_idx}")
         fade_out=fade_cols[1].number_input(tr("Fade Out (ثانیه)", "Fade Out (seconds)"),min_value=0.0,max_value=10.0,value=float(audio_item.get("fade_out",0.0)),step=0.1,key=f"aud_fo_{audio_idx}")
-        audio_item.update({"enabled":enabled,"solo":solo,"gain":gain,"pan":pan,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out})
+        duck_strength=st.slider(tr("میزان کاهش زیر صدای گوینده", "Ducking amount under narration"),0,100,int(audio_item.get("duck_strength",100)),5,key=f"aud_duck_strength_{audio_idx}",disabled=not voice_ducking_enabled)
+        st.caption(tr("صفر = بدون کاهش خودکار؛ ۱۰۰٪ = شدت کامل تنظیم عمومی Voice Ducking.", "0 = no automatic ducking; 100% = full global Voice Ducking strength."))
+        audio_item.update({"enabled":enabled,"solo":solo,"gain":gain,"pan":pan,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out,"duck_strength":duck_strength})
         if enabled:
             audio_tracks.append({"index":audio_idx,"gain":gain,"pan":pan,"solo":solo,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out,
-                                 "volume_points": list(audio_item.get("volume_points", []))})
+                                 "duck_strength":duck_strength,"volume_points": list(audio_item.get("volume_points", []))})
 if any(track.get("solo") for track in audio_tracks):
     audio_tracks = [track for track in audio_tracks if track.get("solo")]
 if [{k:v for k,v in x.items() if k != "source"} for x in st.session_state.timeline_audio] != [{k:v for k,v in x.items() if k != "source"} for x in audio_state_before["audio"]]:
@@ -852,8 +854,11 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     for track_no, sidechain_label in enumerate(sidechain_labels):
                         source_label=f"track{track_no}"
                         ducked_label=f"ducked{track_no}"
-                        filter_parts.append(f"[{source_label}][{sidechain_label}]{duck_filter}[{ducked_label}]")
-                        mix_labels[track_no+1]=ducked_label
+                        strength=max(0.0,min(1.0,float(track.get("duck_strength",100))/100.0))
+                        track_duck_filter=build_voice_ducking_filter(voice_ducking_enabled and strength>0,duck_threshold,1.0+(duck_ratio-1.0)*strength,duck_attack,duck_release,duck_makeup)
+                        if track_duck_filter:
+                            filter_parts.append(f"[{source_label}][{sidechain_label}]{track_duck_filter}[{ducked_label}]")
+                            mix_labels[track_no+1]=ducked_label
                 mix_inputs="".join(f"[{label}]" for label in mix_labels)
                 from timeline import build_compressor_filter, build_limiter_filter
                 compressor_filter=build_compressor_filter(compressor_enabled,compressor_threshold,compressor_ratio,compressor_attack,compressor_release,compressor_makeup,compressor_knee)
