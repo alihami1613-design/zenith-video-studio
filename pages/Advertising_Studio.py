@@ -254,7 +254,7 @@ if st.button(tr("✨ ساخت تیزر تبلیغاتی", "✨ Render advertisin
                         music_path.unlink(missing_ok=True)
                         raise RuntimeError("فایل موسیقی پیش‌فرض معتبر دریافت نشد.")
                     music_ready = True
-                except (requests.RequestException, RuntimeError) as audio_error:
+                except (requests.RequestException, RuntimeError, DownloadTooLargeError) as audio_error:
                     st.warning("موسیقی پیش‌فرض در دسترس نیست (احتمالاً محدودیت موقت سرور). رندر ادامه پیدا می‌کند؛ برای داشتن صدا، فایل موسیقی خودت را بارگذاری کن. جزئیات: " + str(audio_error)[:240])
             assets = [(item, "video") for item in (videos or [])] + [(item, "photo") for item in (photos or [])]
 
