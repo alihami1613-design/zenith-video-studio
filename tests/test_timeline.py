@@ -171,3 +171,48 @@ def test_visual_track_validation_rejects_bad_settings():
             pass
         else:
             raise AssertionError(f"Invalid visual track was accepted: {track}")
+
+
+
+def test_split_clip_at_playhead_preserves_source_and_exact_trim_ranges():
+    from timeline import split_clip_at_playhead
+
+    source = object()
+    original = {"id": "clip-1", "name": "scene.mp4", "source": source,
+                "start": 10.0, "trim_in": 2.0, "trim_out": 12.0, "duration": 10.0}
+    left, right = split_clip_at_playhead(original, 14.5)
+    assert left["start"] == 10.0
+    assert left["trim_in"] == 2.0
+    assert left["trim_out"] == 6.5
+    assert left["duration"] == 4.5
+    assert right["start"] == 14.5
+    assert right["trim_in"] == 6.5
+    assert right["trim_out"] == 12.0
+    assert right["duration"] == 5.5
+    assert left["source"] is source and right["source"] is source
+    assert left["id"] == "clip-1" and right["id"] != left["id"]
+
+
+def test_split_clip_rejects_playhead_outside_or_on_clip_edges():
+    from timeline import split_clip_at_playhead
+
+    clip = {"name": "scene.mp4", "start": 3, "trim_in": 1, "trim_out": 6}
+    for playhead in (2, 3, 8, 9):
+        try:
+            split_clip_at_playhead(clip, playhead)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("A split outside the clip interior must be rejected")
+
+
+def test_split_clip_rejects_non_finite_times():
+    from timeline import split_clip_at_playhead
+
+    clip = {"name": "scene.mp4", "start": 0, "trim_in": 0, "trim_out": 5}
+    try:
+        split_clip_at_playhead(clip, float("nan"))
+    except ValueError as exc:
+        assert "finite" in str(exc)
+    else:
+        raise AssertionError("Non-finite playhead must be rejected")
