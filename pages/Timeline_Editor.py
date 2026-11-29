@@ -1115,6 +1115,7 @@ title_end = title_cols[1].number_input(tr("پایان عنوان (ثانیه)", 
 title_size = title_cols[2].slider(tr("اندازه فونت", "Font size"), 8, 200, 48, key="tl_title_size")
 title_opacity = title_cols[3].slider(tr("شفافیت عنوان (%)", "Title opacity (%)"), 0, 100, 100, key="tl_title_opacity")
 title_color_hex = st.color_picker(tr("رنگ متن عنوان", "Title text color"), "#FFFFFF", key="tl_title_color")
+title_font_family = st.selectbox(tr("فونت عنوان", "Title font"), ["sans","serif","mono"], format_func=lambda v: {"sans":tr("ساده","Sans"),"serif":tr("سریف","Serif"),"mono":tr("تک‌فاصله","Monospace")}[v], key="tl_title_font_family")
 title_rgb = tuple(int(title_color_hex[i:i+2],16) for i in (1,3,5))
 title_position = st.selectbox(tr("جایگاه عنوان", "Title position"), ["center", "top", "bottom"], format_func=lambda v: {"center":tr("وسط","Center"),"top":tr("بالا","Top"),"bottom":tr("پایین","Bottom")}[v], key="tl_title_position")
 title_align = st.selectbox(tr("تراز متن", "Text alignment"), ["center", "left", "right"], format_func=lambda v: {"center":tr("وسط","Center"),"left":tr("چپ","Left"),"right":tr("راست","Right")}[v], key="tl_title_align")
@@ -1464,7 +1465,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 from PIL import Image, ImageDraw, ImageFont
                 title_img=Image.new("RGBA",(output_width,output_height),(0,0,0,0))
                 draw=ImageDraw.Draw(title_img)
-                font_candidates=["DejaVuSans.ttf","Arial.ttf","LiberationSans-Regular.ttf"]
+                font_candidates={"sans":["DejaVuSans.ttf","Arial.ttf","LiberationSans-Regular.ttf"],"serif":["DejaVuSerif.ttf","Times New Roman.ttf","LiberationSerif-Regular.ttf"],"mono":["DejaVuSansMono.ttf","Consolas.ttf","LiberationMono-Regular.ttf"]}.get(title_font_family,["DejaVuSans.ttf"])
                 title_font=None
                 for candidate in font_candidates:
                     try:
