@@ -65,6 +65,7 @@ h1 { letter-spacing:.2px; }
 st.title(tr("میز تدوین حرفه‌ای", "Professional Editing Workspace"))
 st.caption(tr("چیدمان الهام‌گرفته از Premiere Pro با فضای اصلاح رنگ به سبک DaVinci؛ سبک، مستقل و سازگار با سیستم‌های معمولی.", "Premiere-inspired editing layout with DaVinci-style finishing space — lightweight and independent."))
 st.info(tr("این محیط مستقل است و به پروژه‌های Documentary Editor و Auto Studio دست نمی‌زند.", "This workspace is independent and does not modify Documentary Editor or Auto Studio."))
+st.warning(tr("توجه: تایم‌لاین فعلاً فقط در نشست فعلی نگهداری می‌شود؛ کلیپ‌ها، تنظیمات و فایل‌های منبع به‌صورت پروژه دائمی ذخیره نمی‌شوند. پیش از بستن یا تازه‌سازی صفحه، خروجی MP4 را دانلود کن و فایل‌های اصلی را جداگانه نگه دار.", "Important: this timeline is currently session-based. Clips, edits and source uploads are not saved as a persistent project. Download the MP4 export before closing or refreshing, and keep your original media separately."))
 if st.session_state.get("timeline_notice"):
     st.success(st.session_state.pop("timeline_notice"))
 
