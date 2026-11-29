@@ -2635,3 +2635,43 @@ def test_full_picture_titles_subtitles_and_multitrack_audio_render_together(tmp_
     assert decoded_audio.returncode == 0, decoded_audio.stderr.decode("utf-8", "replace")
     audio_samples = len(decoded_audio.stdout) // (2 * 2)
     assert 86000 <= audio_samples <= 89000
+
+def test_external_audio_mix_succeeds_when_video_source_has_no_audio(tmp_path):
+    """The renderer's silent-base fallback must preserve externally supplied audio."""
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    output = tmp_path / "silent-video-with-music.mp4"
+
+    result = subprocess.run(
+        [
+            ffmpeg, "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=30:duration=2",
+            "-f", "lavfi", "-t", "2", "-i",
+            "anullsrc=channel_layout=stereo:sample_rate=44100",
+            "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=44100:duration=1.2",
+            "-filter_complex",
+            "[1:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[base];"
+            "[2:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+            "volume=0.35,adelay=500:all=1,apad,atrim=duration=2[track];"
+            "[base][track]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[aout]",
+            "-map", "0:v:0", "-map", "[aout]", "-t", "2",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
+            "-y", str(output),
+        ],
+        capture_output=True, timeout=90,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 10000
+
+    decoded_audio = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(output),
+         "-map", "0:a:0", "-ac", "2", "-ar", "44100",
+         "-f", "s16le", "-acodec", "pcm_s16le", "-"],
+        capture_output=True, timeout=30,
+    )
+    assert decoded_audio.returncode == 0, decoded_audio.stderr.decode("utf-8", "replace")
+    assert len(decoded_audio.stdout) > 100000
+    assert any(decoded_audio.stdout)
