@@ -13,6 +13,7 @@ from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_fil
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
 
 MAX_TIMELINE_MEDIA_BYTES = 200 * 1024 * 1024
+MAX_TIMELINE_TOTAL_MEDIA_BYTES = 1024 * 1024 * 1024
 MAX_TEXT_ASSET_BYTES = 10 * 1024 * 1024
 locale = setup_language()
 apply_theme(direction="rtl" if locale == "fa" else "ltr")
@@ -137,9 +138,23 @@ if st.button(tr("افزودن رسانه", "Add media")):
     existing_audio_names = {x["name"] for x in st.session_state.timeline_audio}
     pending_videos = [f for f in (videos or []) if f.name not in existing_video_names]
     pending_audios = [f for f in (audios or []) if f.name not in existing_audio_names]
-    accepted_videos = [f for f in pending_videos if int(f.size) <= MAX_TIMELINE_MEDIA_BYTES]
-    accepted_audios = [f for f in pending_audios if int(f.size) <= MAX_TIMELINE_MEDIA_BYTES]
+    accepted_videos = []
+    accepted_audios = []
     rejected = [f for f in pending_videos + pending_audios if int(f.size) > MAX_TIMELINE_MEDIA_BYTES]
+    current_media_bytes = sum(int(item.get("size", 0)) for item in st.session_state.timeline_video + st.session_state.timeline_audio)
+    remaining_media_bytes = max(0, MAX_TIMELINE_TOTAL_MEDIA_BYTES - current_media_bytes)
+    for asset in pending_videos + pending_audios:
+        asset_size = int(asset.size)
+        if asset_size > MAX_TIMELINE_MEDIA_BYTES:
+            continue
+        if asset_size > remaining_media_bytes:
+            st.error(tr(
+                f"افزودن {asset.name} از سقف مجموع ۱ گیگابایت رسانه تایم‌لاین عبور می‌کند.",
+                f"Adding {asset.name} would exceed the 1 GiB total timeline media limit."
+            ))
+            continue
+        (accepted_videos if asset in pending_videos else accepted_audios).append(asset)
+        remaining_media_bytes -= asset_size
     for f in rejected:
         st.error(tr(
             f"فایل {f.name} از سقف ۲۰۰ مگابایت بیشتر است و اضافه نشد.",
@@ -1185,13 +1200,22 @@ visual_state_before = timeline_edit_state()
 visual_tracks=[]
 position_values=["بالا راست", "بالا چپ", "مرکز", "پایین راست", "پایین چپ"]
 position_labels={"بالا راست":"Top right","بالا چپ":"Top left","مرکز":"Center","پایین راست":"Bottom right","پایین چپ":"Bottom left"}
+visual_total_bytes = sum(int(item.get("size", 0)) for item in st.session_state.timeline_video + st.session_state.timeline_audio)
 for visual_idx, visual_file in enumerate(overlay_media or []):
-    if int(visual_file.size) > MAX_TIMELINE_MEDIA_BYTES:
+    visual_size = int(visual_file.size)
+    if visual_size > MAX_TIMELINE_MEDIA_BYTES:
         st.error(tr(
             f"فایل لایه {visual_file.name} از سقف ۲۰۰ مگابایت بیشتر است و نادیده گرفته شد.",
             f"Visual layer {visual_file.name} exceeds the 200 MiB per-file limit and was skipped."
         ))
         continue
+    if visual_total_bytes + visual_size > MAX_TIMELINE_TOTAL_MEDIA_BYTES:
+        st.error(tr(
+            f"افزودن لایه {visual_file.name} از سقف مجموع ۱ گیگابایت رسانه تایم‌لاین عبور می‌کند.",
+            f"Adding visual layer {visual_file.name} would exceed the 1 GiB total timeline media limit."
+        ))
+        continue
+    visual_total_bytes += visual_size
     previous_visual = st.session_state.timeline_visual[visual_idx] if visual_idx < len(st.session_state.timeline_visual) and st.session_state.timeline_visual[visual_idx].get("name") == visual_file.name else {}
     with st.expander(f"V{visual_idx+2} · {visual_file.name}", expanded=(visual_idx==0)):
         track_cols=st.columns(3)
