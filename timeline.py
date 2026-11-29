@@ -1563,8 +1563,8 @@ def analyze_video_frame_scopes(image_bytes: bytes) -> dict:
     }
 
 
-def build_animated_reframe_filter(start_zoom=1.0, end_zoom=1.2, start_pan_x=0.0, end_pan_x=0.0, start_pan_y=0.0, end_pan_y=0.0, width=1280, height=720, duration=5.0, fps=30):
-    """Create a frame-count based smooth zoompan motion across one clip."""
+def build_animated_reframe_filter(start_zoom=1.0, end_zoom=1.2, start_pan_x=0.0, end_pan_x=0.0, start_pan_y=0.0, end_pan_y=0.0, width=1280, height=720, duration=5.0, fps=30, easing="linear"):
+    """Create frame-accurate zoompan motion with selectable interpolation easing."""
     vals=(start_zoom,end_zoom,start_pan_x,end_pan_x,start_pan_y,end_pan_y,duration,fps)
     if any(not isinstance(v,(int,float)) or not math.isfinite(float(v)) for v in vals): raise ValueError("Animation parameters must be finite numbers.")
     start_zoom,end_zoom,start_pan_x,end_pan_x,start_pan_y,end_pan_y,duration,fps=map(float,vals)
@@ -1572,10 +1572,19 @@ def build_animated_reframe_filter(start_zoom=1.0, end_zoom=1.2, start_pan_x=0.0,
     if any(not -1<=v<=1 for v in (start_pan_x,end_pan_x,start_pan_y,end_pan_y)): raise ValueError("Animation pan must be between -1 and 1.")
     if not isinstance(width,int) or not isinstance(height,int) or width<64 or height<64 or width%2 or height%2: raise ValueError("Canvas dimensions must be even integers of at least 64.")
     if duration<=0 or fps<=0 or fps>120: raise ValueError("Duration and frame rate must be positive; frame rate max is 120.")
-    n=f'{duration*fps:.6f}'
-    z=f'{start_zoom:.5f}+({end_zoom-start_zoom:.5f})*on/{n}'
-    px=f'{start_pan_x:.5f}+({end_pan_x-start_pan_x:.5f})*on/{n}'
-    py=f'{start_pan_y:.5f}+({end_pan_y-start_pan_y:.5f})*on/{n}'
+    if easing not in {"linear", "ease-in", "ease-out", "ease-in-out"}:
+        raise ValueError("Animation easing must be linear, ease-in, ease-out, or ease-in-out.")
+    frame_count=max(2, round(duration*fps))
+    progress=f"min(max(on/{frame_count-1},0),1)"
+    if easing=="ease-in":
+        progress=f"({progress})*({progress})"
+    elif easing=="ease-out":
+        progress=f"(1-pow(1-({progress}),2))"
+    elif easing=="ease-in-out":
+        progress=f"if(lt(({progress}),0.5),2*({progress})*({progress}),1-pow(-2*({progress})+2,2)/2)"
+    z=f'{start_zoom:.5f}+({end_zoom-start_zoom:.5f})*({progress})'
+    px=f'{start_pan_x:.5f}+({end_pan_x-start_pan_x:.5f})*({progress})'
+    py=f'{start_pan_y:.5f}+({end_pan_y-start_pan_y:.5f})*({progress})'
     x=f'(iw-iw/zoom)*(0.5+({px})*0.5)'; y=f'(ih-ih/zoom)*(0.5+({py})*0.5)'
     return f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s={width}x{height}:fps={fps:g}"
 
