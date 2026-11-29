@@ -3,3 +3,4 @@ imageio-ffmpeg>=0.5.1
 requests>=2.31,<3
 pillow>=10.0,<13
 numpy>=1.26,<3
+streamlit-sortables==0.3.1
