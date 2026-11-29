@@ -1647,9 +1647,9 @@ def srt_to_ass_content(srt_text: str, font_size: int = 36, position: str = "bott
     import re
     font_size = int(font_size)
     if font_size < 8 or font_size > 120 or position not in {"bottom", "center", "top"}:
+        raise ValueError("Invalid subtitle style settings.")
     outline_width, shadow = int(outline_width), int(shadow)
     if outline_width < 0 or outline_width > 10 or shadow < 0 or shadow > 10: raise ValueError("Invalid subtitle outline or shadow setting.")
-        raise ValueError("Invalid subtitle style settings.")
     if duration is not None and (not math.isfinite(float(duration)) or float(duration) <= 0):
         raise ValueError("Timeline duration must be positive and finite.")
     def ass_color(hex_color):
