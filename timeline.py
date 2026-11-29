@@ -292,6 +292,23 @@ def build_parametric_eq_filter(enabled: bool = True,
         if abs(gain) > 1e-9
     ) or "anull"
 
+
+def build_voice_cleanup_filter(enabled: bool = True, rumble_cutoff_hz: float = 80.0,
+                               noise_reduction_db: float = 0.0) -> str | None:
+    """Build gentle voice cleanup: optional low-frequency rumble removal and FFT denoising."""
+    cutoff = float(rumble_cutoff_hz)
+    reduction = float(noise_reduction_db)
+    if not math.isfinite(cutoff) or not 40.0 <= cutoff <= 180.0:
+        raise ValueError("Voice rumble cutoff must be between 40 and 180 Hz.")
+    if not math.isfinite(reduction) or not 0.0 <= reduction <= 30.0:
+        raise ValueError("Voice noise reduction must be between 0 and 30 dB.")
+    if not enabled:
+        return None
+    filters = [f"highpass=f={cutoff:.2f}:p=2"]
+    if reduction > 0.0:
+        filters.append(f"afftdn=nr={reduction:.2f}:nf=-50:tn=1")
+    return ",".join(filters)
+
 def build_compressor_filter(enabled: bool = True, threshold_db: float = -18.0,
                             ratio: float = 3.0, attack_ms: float = 20.0,
                             release_ms: float = 250.0, makeup_db: float = 0.0,
