@@ -1689,11 +1689,23 @@ def test_build_export_canvas_filter_validates_portrait_landscape_and_square():
             build_export_canvas_filter(*args)
 
 
-def test_animated_reframe_filter_builds_valid_motion_expression():
+def test_animated_reframe_filter_builds_frame_accurate_motion_expression():
     from timeline import build_animated_reframe_filter
     filt=build_animated_reframe_filter(1.0,1.4,0.0,0.5,0.0,-0.25,1920,1080,4.0,30)
-    assert filt.startswith("zoompan=z='1.00000+(0.40000)*on/120.000000'")
+    assert filt.startswith("zoompan=z='1.00000+(0.40000)*(min(max(on/119,0),1))'")
     assert ":d=1:s=1920x1080:fps=30" in filt
+
+
+def test_animated_reframe_filter_supports_easing_curves():
+    from timeline import build_animated_reframe_filter
+    linear=build_animated_reframe_filter(duration=2, fps=30, easing="linear")
+    ease_in=build_animated_reframe_filter(duration=2, fps=30, easing="ease-in")
+    ease_out=build_animated_reframe_filter(duration=2, fps=30, easing="ease-out")
+    ease_both=build_animated_reframe_filter(duration=2, fps=30, easing="ease-in-out")
+    assert "min(max(on/59,0),1)" in linear
+    assert "pow(1-" in ease_out
+    assert "if(lt(" in ease_both
+    assert "*(" in ease_in
 
 def test_animated_reframe_filter_validates_ranges():
     import pytest
