@@ -1561,3 +1561,20 @@ def analyze_video_frame_scopes(image_bytes: bytes) -> dict:
         "shadow_clip_percent": round(float(np.count_nonzero(luma <= 2) * 100 / total), 3),
         "highlight_clip_percent": round(float(np.count_nonzero(np.any(rgb >= 254, axis=2)) * 100 / total), 3),
     }
+
+
+def build_animated_reframe_filter(start_zoom=1.0, end_zoom=1.2, start_pan_x=0.0, end_pan_x=0.0, start_pan_y=0.0, end_pan_y=0.0, width=1280, height=720, duration=5.0, fps=30):
+    """Create a frame-count based smooth zoompan motion across one clip."""
+    vals=(start_zoom,end_zoom,start_pan_x,end_pan_x,start_pan_y,end_pan_y,duration,fps)
+    if any(not isinstance(v,(int,float)) or not math.isfinite(float(v)) for v in vals): raise ValueError("Animation parameters must be finite numbers.")
+    start_zoom,end_zoom,start_pan_x,end_pan_x,start_pan_y,end_pan_y,duration,fps=map(float,vals)
+    if not (0.5<=start_zoom<=2.5 and 0.5<=end_zoom<=2.5): raise ValueError("Animation zoom values must be between 0.5 and 2.5.")
+    if any(not -1<=v<=1 for v in (start_pan_x,end_pan_x,start_pan_y,end_pan_y)): raise ValueError("Animation pan must be between -1 and 1.")
+    if not isinstance(width,int) or not isinstance(height,int) or width<64 or height<64 or width%2 or height%2: raise ValueError("Canvas dimensions must be even integers of at least 64.")
+    if duration<=0 or fps<=0 or fps>120: raise ValueError("Duration and frame rate must be positive; frame rate max is 120.")
+    n=f'{duration*fps:.6f}'
+    z=f'{start_zoom:.5f}+({end_zoom-start_zoom:.5f})*on/{n}'
+    px=f'{start_pan_x:.5f}+({end_pan_x-start_pan_x:.5f})*on/{n}'
+    py=f'{start_pan_y:.5f}+({end_pan_y-start_pan_y:.5f})*on/{n}'
+    x=f'(iw-iw/zoom)*(0.5+({px})*0.5)'; y=f'(ih-ih/zoom)*(0.5+({py})*0.5)'
+    return f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s={width}x{height}:fps={fps:g}"
