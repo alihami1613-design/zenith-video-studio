@@ -1632,3 +1632,19 @@ def test_video_color_filters_execute_in_ffmpeg(tmp_path):
         capture_output=True, timeout=30,
     )
     assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+
+
+def test_video_transform_filter_rotation_and_flips():
+    import pytest
+    from timeline import build_video_transform_filter
+
+    assert build_video_transform_filter() is None
+    assert build_video_transform_filter(90) == "transpose=clock"
+    assert build_video_transform_filter(180) == "hflip,vflip"
+    assert build_video_transform_filter(270, True) == "transpose=cclock,hflip"
+    assert build_video_transform_filter(0, False, True) == "vflip"
+    for rotation in (-90, 45, 360):
+        with pytest.raises(ValueError):
+            build_video_transform_filter(rotation)
+    with pytest.raises(ValueError):
+        build_video_transform_filter(0, 1, False)
