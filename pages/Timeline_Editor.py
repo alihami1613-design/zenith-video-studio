@@ -232,6 +232,66 @@ with right_panel:
     else:
         st.markdown('<div class="zenith-muted">'+tr("برای نمایش تنظیمات، رسانه وارد کن.","Import media to inspect clip settings.")+'</div>', unsafe_allow_html=True)
     st.markdown('</div>', unsafe_allow_html=True)
+
+st.subheader(tr("اسکوپ‌های تصویر و تحلیل فریم", "Video scopes & frame analysis"))
+st.caption(tr(
+    "هیستوگرام RGB و روشنایی فریم فعلیِ کلیپ انتخاب‌شده را بررسی کن. این ابزار یک فریم در زمان مکان‌نما را تحلیل می‌کند، نه کل ویدئو.",
+    "Inspect RGB and luma histograms for the selected clip at the current playhead. This analyzes one frame, not the entire video."
+))
+if st.session_state.timeline_video:
+    if st.button(tr("تحلیل فریم فعلی", "Analyze current frame"), key="analyze_video_frame_scopes"):
+        scope_clip = st.session_state.timeline_video[st.session_state.get("monitor_clip", 0)]
+        scope_local = max(0.0, playhead - float(scope_clip.get("start", 0)))
+        scope_source_time = float(scope_clip.get("trim_in", 0)) + scope_local
+        try:
+            import imageio_ffmpeg
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            with tempfile.TemporaryDirectory() as scope_dir:
+                scope_path = Path(scope_dir) / (Path(scope_clip["name"]).stem + (Path(scope_clip["name"]).suffix or ".mp4"))
+                scope_path.write_bytes(scope_clip["source"].getvalue())
+                frame_run = subprocess.run(
+                    [ffmpeg, "-hide_banner", "-loglevel", "error", "-ss", f"{scope_source_time:.4f}",
+                     "-i", str(scope_path), "-frames:v", "1", "-vf", "scale=640:-2",
+                     "-f", "image2pipe", "-vcodec", "png", "pipe:1"],
+                    capture_output=True, timeout=45,
+                )
+                if frame_run.returncode != 0 or not frame_run.stdout:
+                    raise RuntimeError((frame_run.stderr or b"Frame extraction failed").decode("utf-8", "replace")[-1000:])
+                from timeline import analyze_video_frame_scopes
+                scope_result = analyze_video_frame_scopes(frame_run.stdout)
+                st.session_state["video_scope_result"] = {
+                    "clip_id": scope_clip.get("clip_id"), "time": scope_source_time,
+                    "frame": frame_run.stdout, "analysis": scope_result,
+                }
+        except Exception as exc:
+            st.error(tr("تحلیل فریم ناموفق بود: ", "Frame analysis failed: ") + str(exc))
+    scope_saved = st.session_state.get("video_scope_result")
+    if scope_saved and scope_saved.get("clip_id") == st.session_state.timeline_video[st.session_state.get("monitor_clip", 0)].get("clip_id"):
+        scope_data = scope_saved["analysis"]
+        scope_cols = st.columns([1, 1, 1, 1])
+        scope_cols[0].metric(tr("میانگین روشنایی", "Mean luma"), f'{scope_data["mean_luma"]:.1f}/255')
+        scope_cols[1].metric(tr("صدک ۹۵ روشنایی", "Luma 95th percentile"), f'{scope_data["p95_luma"]:.1f}')
+        scope_cols[2].metric(tr("سایه‌های بریده", "Crushed shadows"), f'{scope_data["shadow_clip_percent"]:.2f}%')
+        scope_cols[3].metric(tr("هایلایت‌های بریده", "Clipped highlights"), f'{scope_data["highlight_clip_percent"]:.2f}%')
+        scope_left, scope_right = st.columns([1, 2])
+        with scope_left:
+            st.image(scope_saved["frame"], caption=tr("فریم تحلیل‌شده", "Analyzed frame"), use_container_width=True)
+            st.caption(tr(f'اندازه: {scope_data["width"]}×{scope_data["height"]} · زمان منبع: {scope_saved["time"]:.2f}s',
+                          f'Frame: {scope_data["width"]}×{scope_data["height"]} · source time: {scope_saved["time"]:.2f}s'))
+        with scope_right:
+            st.markdown("**RGB Parade / Histogram**")
+            st.line_chart({
+                "Red": scope_data["rgb_histogram"]["red"],
+                "Green": scope_data["rgb_histogram"]["green"],
+                "Blue": scope_data["rgb_histogram"]["blue"],
+            }, height=230)
+            st.markdown("**Luma Histogram**")
+            st.area_chart({"Luma": scope_data["luma_histogram"]}, height=150)
+        st.caption(tr("این نمودارها ابزار کمکی‌اند؛ تشخیص نوردهی و رنگ نهایی همچنان به نمایشگر کالیبره و بررسی چشمی نیاز دارد.",
+                      "These scopes are assistive; final exposure and color decisions still require a calibrated display and visual review."))
+else:
+    st.info(tr("برای تحلیل، ابتدا یک کلیپ ویدئویی وارد کن.", "Import a video clip to analyze a frame."))
+
 st.markdown('<div class="zenith-status"><span>● '+tr("وضعیت: آماده","STATUS: READY")+'</span><span>V1 · VIDEO &nbsp; | &nbsp; A1 · AUDIO &nbsp; | &nbsp; 30 FPS</span><span>ZENITH ENGINE</span></div>', unsafe_allow_html=True)
 
 st.divider()
