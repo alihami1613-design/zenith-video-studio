@@ -5,7 +5,7 @@ import subprocess
 import json
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history, set_bounded_cache_item
 from streamlit_sortables import sort_items
 from timeline_drag_component import timeline_drag
 from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_fileobj
@@ -1904,7 +1904,8 @@ if ordered:
     mix_peak_contributors = []
     solo_peak_mode = any(item.get("enabled", True) and item.get("solo", False) for item in st.session_state.timeline_audio)
     for audio_idx, item in enumerate(st.session_state.timeline_audio):
-        cache_key = str(item.get("name", "")) + ":" + str(item.get("size", 0))
+        source_file_id = str(getattr(item.get("source"), "file_id", "") or "")
+        cache_key = source_file_id + ":" + str(item.get("name", "")) + ":" + str(item.get("size", 0))
         if cache_key not in st.session_state.timeline_waveform_cache:
             peaks = []
             try:
@@ -1922,7 +1923,7 @@ if ordered:
                             peaks.append(round(max((abs(v) for v in chunk), default=0) / 32768, 3))
             except Exception:
                 peaks = []
-            st.session_state.timeline_waveform_cache[cache_key] = peaks
+            set_bounded_cache_item(st.session_state.timeline_waveform_cache, cache_key, peaks, max_entries=32)
         audio_end = float(item.get("end", 0.0)) or total
         if audio_end > float(item.get("start", 0.0)):
             drag_clips.append({"id": f"audio-{audio_idx}", "index": audio_idx, "kind": "audio",
