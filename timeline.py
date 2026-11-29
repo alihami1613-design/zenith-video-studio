@@ -1618,3 +1618,25 @@ def build_video_fade_filter(duration, fade_in=0.0, fade_out=0.0):
     if fade_in>0: filters.append(f"fade=t=in:st=0:d={fade_in:.5f}")
     if fade_out>0: filters.append(f"fade=t=out:st={duration-fade_out:.5f}:d={fade_out:.5f}:alpha=0")
     return ",".join(filters)
+
+
+def validate_title_overlay(title: str, start: float, end: float, timeline_duration: float,
+                          font_size: int = 48, opacity: float = 100.0, position: str = "center") -> dict:
+    """Validate a timed text/title overlay configuration."""
+    title = str(title)
+    start, end, timeline_duration, opacity = map(float, (start, end, timeline_duration, opacity))
+    if not title.strip() or len(title) > 500:
+        raise ValueError("Title text must contain 1–500 non-whitespace characters.")
+    if not all(math.isfinite(v) for v in (start, end, timeline_duration, opacity)):
+        raise ValueError("Title overlay values must be finite.")
+    if timeline_duration <= 0 or start < 0 or end <= start or end > timeline_duration:
+        raise ValueError("Title timing must be within the timeline and have positive duration.")
+    if isinstance(font_size, bool) or not isinstance(font_size, int) or not 8 <= font_size <= 200:
+        raise ValueError("Title font size must be an integer from 8 to 200.")
+    if not 0 <= opacity <= 100:
+        raise ValueError("Title opacity must be from 0 to 100.")
+    positions = {"center", "top", "bottom"}
+    if position not in positions:
+        raise ValueError("Unsupported title position.")
+    return {"text": title, "start": start, "end": end, "font_size": font_size,
+            "opacity": opacity, "position": position}
