@@ -4,7 +4,7 @@ from studio_i18n import setup_language, tr
 import subprocess
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, parse_ffmpeg_duration, validate_trim_range, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, parse_ffmpeg_duration, validate_trim_range, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
 from streamlit_sortables import sort_items
 from timeline_drag_component import timeline_drag
 
@@ -717,17 +717,23 @@ if ordered:
         st.session_state["timeline_last_drag_event"] = drag_event.get("event_id")
         try:
             checkpoint_timeline()
-            st.session_state.timeline_video = move_timeline_clip_to_start(
-                st.session_state.timeline_video, drag_event.get("id"), drag_event.get("start")
-            )
             moved_id = str(drag_event.get("id"))
+            if drag_event.get("mode") in {"trim_left", "trim_right"}:
+                st.session_state.timeline_video = trim_timeline_clip(
+                    st.session_state.timeline_video, moved_id,
+                    "left" if drag_event.get("mode") == "trim_left" else "right",
+                    drag_event.get("delta", 0.0)
+                )
+                notice_fa, notice_en = "لبه کلیپ برش خورد؛ برای بازگردانی از Undo استفاده کن.", "Clip edge trimmed. Use Undo to revert."
+            else:
+                st.session_state.timeline_video = move_timeline_clip_to_start(
+                    st.session_state.timeline_video, moved_id, drag_event.get("start")
+                )
+                notice_fa, notice_en = "موقعیت کلیپ جابه‌جا شد؛ برای بازگردانی از Undo استفاده کن.", "Clip position updated. Use Undo to revert."
             st.session_state["monitor_clip"] = next(
                 (i for i, item in enumerate(st.session_state.timeline_video) if str(item.get("clip_id")) == moved_id), 0
             )
-            st.session_state["timeline_notice"] = tr(
-                "موقعیت کلیپ جابه‌جا شد؛ برای بازگردانی از Undo استفاده کن.",
-                "Clip position updated. Use Undo to revert."
-            )
+            st.session_state["timeline_notice"] = tr(notice_fa, notice_en)
             st.rerun()
         except (ValueError, TypeError) as exc:
             st.warning(tr("این موقعیت قابل قبول نیست؛ احتمال هم‌پوشانی کلیپ‌ها وجود دارد: ",
