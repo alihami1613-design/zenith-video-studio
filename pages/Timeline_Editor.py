@@ -1098,8 +1098,10 @@ video_color_filter = build_video_color_filter(
     grade_brightness, grade_contrast, grade_saturation, grade_gamma
 )
 aspect_presets = {
-    "16:9 · Landscape 1280×720": (1280, 720),
-    "9:16 · Portrait 720×1280": (720, 1280),
+    "16:9 · HD 1280×720": (1280, 720),
+    "16:9 · Full HD 1920×1080": (1920, 1080),
+    "9:16 · HD 720×1280": (720, 1280),
+    "9:16 · Full HD 1080×1920": (1080, 1920),
     "1:1 · Square 1080×1080": (1080, 1080),
     "4:5 · Portrait 1080×1350": (1080, 1350),
 }
