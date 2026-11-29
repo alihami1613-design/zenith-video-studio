@@ -2417,3 +2417,38 @@ def test_final_audio_mix_loudness_and_true_peak_are_measured_after_encoding(tmp_
     true_peak = float(stats["input_tp"])
     assert -40.0 < integrated < -5.0
     assert -20.0 < true_peak < 0.0
+
+
+
+def test_final_mp4_contains_expected_video_and_stereo_audio_streams(tmp_path):
+    """Probe a rendered delivery file and verify its essential video/audio streams."""
+    import re
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    output = tmp_path / "delivery validation.mp4"
+    rendered = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error",
+         "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=2",
+         "-f", "lavfi", "-i",
+         "aevalsrc=0.08*sin(2*PI*440*t)|0.08*sin(2*PI*660*t):s=48000:d=2",
+         "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+         "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
+         "-movflags", "+faststart", "-y", str(output)],
+        capture_output=True, timeout=60,
+    )
+    assert rendered.returncode == 0, rendered.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 20000
+
+    probe = subprocess.run(
+        [ffmpeg, "-hide_banner", "-i", str(output), "-f", "null", "-"],
+        capture_output=True, text=True, timeout=30,
+    )
+    metadata = probe.stderr
+    assert "Video: h264" in metadata, metadata
+    assert re.search(r"640x360", metadata), metadata
+    assert "Audio: aac" in metadata, metadata
+    assert re.search(r"48000 Hz, stereo", metadata), metadata
+    assert re.search(r"Duration: 00:00:02", metadata), metadata
