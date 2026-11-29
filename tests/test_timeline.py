@@ -435,7 +435,7 @@ def test_snap_clip_start_does_not_snap_outside_threshold_or_create_overlap():
 
     # The nearest edge is A's end at 4; snapping there would overlap A,
     # so the helper must leave the proposed position untouched.
-    no_overlap = snap_clip_start(clips, 1, 4.08, threshold=0.15)
+    no_overlap = snap_clip_start(clips, 1, 0.08, threshold=0.15)
     assert no_overlap["start"] == 4.08
 
 
