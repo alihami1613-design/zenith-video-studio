@@ -1623,7 +1623,7 @@ def test_video_color_filters_execute_in_ffmpeg(tmp_path):
         build_video_color_filter(0.05, 1.1, 1.2, 0.95),
         build_video_color_balance_filter(25, -10),
         build_video_transform_filter(90, True, False),
-        build_video_reframe_filter(1.25, 0.2, -0.2),
+        build_video_reframe_filter(0.8, 0.2, -0.2),
         build_lut3d_filter(str(cube_path)),
     ]
     filter_chain = ",".join(item for item in filters if item)
@@ -1662,6 +1662,6 @@ def test_video_reframe_filter_zoom_and_pan():
     crop = build_video_reframe_filter(1.5, 0.5, -0.5)
     assert crop.startswith("scale=trunc(iw*1.50000/2)*2:trunc(ih*1.50000/2)*2,crop=1280:720:")
     assert "0.5+0.50000*0.5" in crop
-    for args in ((0.9, 0, 0), (2.6, 0, 0), (1.2, 1.1, 0), (1.2, 0, -1.1), (1.2, 0, 0, 0, 720)):
+    assert "pad=1280:720" in build_video_reframe_filter(0.75, -0.5, 0.5)\n    for args in ((0.4, 0, 0), (2.6, 0, 0), (1.2, 1.1, 0), (1.2, 0, -1.1), (1.2, 0, 0, 0, 720)):
         with pytest.raises(ValueError):
             build_video_reframe_filter(*args)
