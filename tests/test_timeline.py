@@ -3212,3 +3212,33 @@ def test_prune_clip_widget_state_handles_empty_timeline():
     state = {f"delete{removed_id}": True, f"tin{removed_id}": 0.0, "unrelated_setting": 1}
     assert prune_clip_widget_state(state, set()) == 2
     assert state == {"unrelated_setting": 1}
+
+def test_ffmpeg_has_audio_stream_detects_audio_stream_metadata():
+    from timeline import ffmpeg_has_audio_stream
+
+    assert ffmpeg_has_audio_stream(
+        "Input #0, mp3: Duration: 00:00:10.00\\n"
+        "  Stream #0:0: Audio: mp3, 44100 Hz, stereo"
+    )
+
+
+def test_ffmpeg_has_audio_stream_rejects_video_only_input():
+    from timeline import ffmpeg_has_audio_stream
+
+    assert not ffmpeg_has_audio_stream(
+        "Input #0, mp4: Duration: 00:00:10.00\\n"
+        "  Stream #0:0: Video: h264, yuv420p, 1920x1080"
+    )
+
+
+def test_ffmpeg_has_audio_stream_ignores_unrelated_audio_word():
+    from timeline import ffmpeg_has_audio_stream
+
+    assert not ffmpeg_has_audio_stream("Audio: mp3 is mentioned in an error summary")
+
+
+def test_ffmpeg_has_audio_stream_handles_empty_diagnostics():
+    from timeline import ffmpeg_has_audio_stream
+
+    assert not ffmpeg_has_audio_stream("")
+
