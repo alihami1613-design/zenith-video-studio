@@ -1010,3 +1010,22 @@ def test_voice_ducking_filter_rejects_invalid_values():
             pass
         else:
             raise AssertionError(f"Invalid voice ducking setting was accepted: {kwargs}")
+
+
+def test_validate_audio_tracks_preserves_and_validates_per_track_ducking_strength():
+    from timeline import validate_audio_tracks
+
+    base = {"index": 0, "gain": 0.5, "start": 0, "end": 8, "fade_in": 0,
+            "fade_out": 0, "duck_strength": 35}
+    result = validate_audio_tracks([base], 10)
+    assert result[0]["duck_strength"] == 35
+    assert validate_audio_tracks([{**base, "duck_strength": 0}], 10)[0]["duck_strength"] == 0
+    assert validate_audio_tracks([{k: v for k, v in base.items() if k != "duck_strength"}], 10)[0]["duck_strength"] == 100
+
+    for invalid in (-1, 101, float("nan"), float("inf")):
+        try:
+            validate_audio_tracks([{**base, "duck_strength": invalid}], 10)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Invalid per-track ducking strength was accepted: {invalid}")
