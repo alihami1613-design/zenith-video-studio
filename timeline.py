@@ -1781,6 +1781,11 @@ def prune_clip_widget_state(session_state, active_clip_ids) -> int:
         candidate_id = key_text[-32:]
         if len(candidate_id) != 32 or any(char not in "0123456789abcdef" for char in candidate_id):
             continue
+        # These compact widget keys have no separator; require an exact
+        # prefix+UUID shape rather than matching unrelated page keys.
+        if key_text.startswith(("up", "down", "split", "delete", "tin", "tout", "vstart")):
+            if key_text not in {prefix + candidate_id for prefix in ("up", "down", "split", "delete", "tin", "tout", "vstart")}:
+                continue
         if candidate_id not in active_ids:
             session_state.pop(key, None)
             removed += 1
