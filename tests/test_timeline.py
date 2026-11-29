@@ -1831,7 +1831,7 @@ def test_srt_outline_shadow_controls():
 
 def test_srt_text_escapes_ass_override_sequences():
     from timeline import srt_to_ass_content
-    srt = "1\\n00:00:00,000 --> 00:00:01,000\\n\\\\N {\\\\an7} safe"
+    srt = "1\n00:00:00,000 --> 00:00:01,000\n\\N {\\an7} safe"
     ass = srt_to_ass_content(srt, duration=2)
     assert "\\\\N" in ass
     assert "\\{\\\\an7\\}" in ass
