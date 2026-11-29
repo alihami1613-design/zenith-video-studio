@@ -456,6 +456,45 @@ if st.session_state.timeline_video:
         except Exception as e: st.error(tr("خطا", "Error") + f": {e}")
 
 st.subheader(tr("۵ — میکس چندلایه صدا", "5 — Multitrack audio mix"))
+st.subheader(tr("تنظیمات آماده صدای گوینده", "Voice processing presets"))
+preset_options={
+    "manual": tr("دستی / بدون تغییر", "Manual / no changes"),
+    "documentary": tr("گویندگی مستند", "Documentary narration"),
+    "podcast": tr("پادکست گرم", "Warm podcast"),
+    "dialogue": tr("گفتار شفاف", "Clean dialogue"),
+}
+selected_preset=st.selectbox(tr("انتخاب پروفایل صدا", "Choose a voice preset"),list(preset_options),format_func=lambda key:preset_options[key],key="voice_preset_choice")
+if selected_preset != "manual" and st.session_state.get("_voice_preset_applied") != selected_preset:
+    preset_values={
+        "documentary": {
+            "mix_voice_cleanup_enabled":True,"mix_voice_rumble":80,"mix_voice_noise":8.0,
+            "mix_deesser_enabled":True,"mix_deesser_intensity":0.35,"mix_deesser_ducking":0.45,"mix_deesser_content":0.55,
+            "mix_noise_gate_enabled":True,"mix_gate_threshold":-48.0,"mix_gate_ratio":2.5,"mix_gate_attack":8.0,"mix_gate_release":350.0,"mix_gate_range":-30.0,
+            "mix_parametric_eq_enabled":True,"mix_eq_freq_0":120,"mix_eq_gain_0":-1.0,"mix_eq_q_0":1.0,"mix_eq_freq_1":1000,"mix_eq_gain_1":1.0,"mix_eq_q_1":1.0,"mix_eq_freq_2":8000,"mix_eq_gain_2":1.5,"mix_eq_q_2":1.0,
+            "mix_compressor_enabled":True,"mix_comp_threshold":-22.0,"mix_comp_ratio":2.5,"mix_comp_attack":15.0,"mix_comp_release":180.0,"mix_comp_makeup":1.5,"mix_comp_knee":3.0,"mix_limiter_enabled":True,"mix_limiter_ceiling":0.95,
+        },
+        "podcast": {
+            "mix_voice_cleanup_enabled":True,"mix_voice_rumble":70,"mix_voice_noise":5.0,
+            "mix_deesser_enabled":True,"mix_deesser_intensity":0.3,"mix_deesser_ducking":0.35,"mix_deesser_content":0.6,
+            "mix_noise_gate_enabled":True,"mix_gate_threshold":-50.0,"mix_gate_ratio":2.0,"mix_gate_attack":10.0,"mix_gate_release":400.0,"mix_gate_range":-24.0,
+            "mix_parametric_eq_enabled":True,"mix_eq_freq_0":120,"mix_eq_gain_0":1.0,"mix_eq_q_0":1.0,"mix_eq_freq_1":900,"mix_eq_gain_1":1.5,"mix_eq_q_1":1.0,"mix_eq_freq_2":7500,"mix_eq_gain_2":0.5,"mix_eq_q_2":1.0,
+            "mix_compressor_enabled":True,"mix_comp_threshold":-24.0,"mix_comp_ratio":2.2,"mix_comp_attack":20.0,"mix_comp_release":220.0,"mix_comp_makeup":2.0,"mix_comp_knee":3.5,"mix_limiter_enabled":True,"mix_limiter_ceiling":0.95,
+        },
+        "dialogue": {
+            "mix_voice_cleanup_enabled":True,"mix_voice_rumble":100,"mix_voice_noise":12.0,
+            "mix_deesser_enabled":True,"mix_deesser_intensity":0.5,"mix_deesser_ducking":0.55,"mix_deesser_content":0.45,
+            "mix_noise_gate_enabled":True,"mix_gate_threshold":-45.0,"mix_gate_ratio":3.0,"mix_gate_attack":5.0,"mix_gate_release":250.0,"mix_gate_range":-36.0,
+            "mix_parametric_eq_enabled":True,"mix_eq_freq_0":150,"mix_eq_gain_0":-2.0,"mix_eq_q_0":1.0,"mix_eq_freq_1":1500,"mix_eq_gain_1":1.0,"mix_eq_q_1":1.0,"mix_eq_freq_2":6500,"mix_eq_gain_2":1.0,"mix_eq_q_2":1.0,
+            "mix_compressor_enabled":True,"mix_comp_threshold":-20.0,"mix_comp_ratio":3.5,"mix_comp_attack":10.0,"mix_comp_release":160.0,"mix_comp_makeup":1.5,"mix_comp_knee":2.5,"mix_limiter_enabled":True,"mix_limiter_ceiling":0.95,
+        },
+    }
+    for setting,value in preset_values[selected_preset].items():
+        st.session_state[setting]=value
+    st.session_state["_voice_preset_applied"]=selected_preset
+    st.rerun()
+elif selected_preset == "manual":
+    st.session_state["_voice_preset_applied"]="manual"
+st.caption(tr("پروفایل‌ها نقطه شروع هستند؛ با توجه به صدای واقعی گوینده و هدفون، تنظیم نهایی را با گوش بررسی کن.", "Presets are starting points. Always audition the actual voice and fine-tune by ear."))
 audio_state_before = timeline_edit_state()
 video_gain=st.slider(tr("صدای کلیپ‌های اصلی", "Original clip volume"),0.0,2.0,1.0,.1,key="video_gain")
 gate_enabled=st.checkbox(tr("کاهش نویز بین گفتار (Noise Gate) روی صدای اصلی", "Noise gate on original clip audio"),value=False,key="mix_noise_gate_enabled")
@@ -485,10 +524,10 @@ voice_noise=voice_cols[1].slider(tr("کاهش نویز طیفی (dB)", "Spectral
 st.caption(tr("فیلتر High-pass برای حذف لرزش و صدای بم ناخواسته است؛ کاهش نویز طیفی اختیاری و با شدت صفر خاموش می‌ماند. ابتدا با مقدار کم آزمایش کن تا صدای گفتار مصنوعی نشود.", "High-pass removes low rumble; spectral denoising is optional. Start gently to avoid metallic or artificial-sounding speech."))
 deesser_enabled=st.checkbox(tr("کنترل صدای تیز حروف (De-Esser)", "Enable De-Esser for sibilance"),value=False,key="mix_deesser_enabled")
 deesser_cols=st.columns(3)
-deesser_frequency=deesser_cols[0].slider(tr("فرکانس هدف (Hz)", "Target frequency (Hz)"),2000,12000,6000,100,key="mix_deesser_frequency",disabled=not deesser_enabled)
-deesser_intensity=deesser_cols[1].slider(tr("شدت کنترل", "Intensity"),0.0,1.0,0.5,0.05,key="mix_deesser_intensity",disabled=not deesser_enabled)
-deesser_attenuation=deesser_cols[2].slider(tr("حداکثر کاهش (dB)", "Maximum reduction (dB)"),1.0,24.0,12.0,0.5,key="mix_deesser_attenuation",disabled=not deesser_enabled)
-st.caption(tr("برای کاهش صدای س و ش از شدت ملایم شروع کن؛ کنترل بیش از حد ممکن است گفتار را کدر کند.", "Start with gentle reduction; excessive de-essing can make speech sound dull."))
+deesser_intensity=deesser_cols[0].slider(tr("شدت تشخیص (Trigger)", "Detection intensity"),0.0,1.0,0.35,0.05,key="mix_deesser_intensity",disabled=not deesser_enabled)
+deesser_ducking=deesser_cols[1].slider(tr("کاهش تیزی صدا", "Treble ducking"),0.0,1.0,0.5,0.05,key="mix_deesser_ducking",disabled=not deesser_enabled)
+deesser_content=deesser_cols[2].slider(tr("حفظ جزئیات فرکانسی", "Retained frequency detail"),0.0,1.0,0.5,0.05,key="mix_deesser_content",disabled=not deesser_enabled)
+st.caption(tr("این کنترل‌ها مطابق گزینه‌های رسمی فیلتر De-Esser در FFmpeg هستند؛ شدت تشخیص و میزان کاهش تیزی را آرام تنظیم کن.", "Controls follow FFmpeg's documented De-Esser options. Adjust detection and treble reduction gently.",))
 compressor_enabled=st.checkbox(tr("فعال‌سازی کمپرسور خروجی", "Enable output compressor"),value=False,key="mix_compressor_enabled")
 comp_cols=st.columns(3)
 compressor_threshold=comp_cols[0].slider(tr("آستانه (dB)", "Threshold (dB)"),-60.0,0.0,-18.0,1.0,key="mix_comp_threshold",disabled=not compressor_enabled)
@@ -752,7 +791,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 validated_tracks=validate_audio_tracks(audio_tracks,timeline_duration)
                 audio_inputs=[]
                 from timeline import build_noise_gate_filter, build_parametric_eq_filter, build_voice_cleanup_filter, build_deesser_filter
-                deesser_filter=build_deesser_filter(deesser_enabled,deesser_frequency,deesser_intensity,deesser_attenuation)
+                deesser_filter=build_deesser_filter(deesser_enabled,deesser_intensity,deesser_ducking,deesser_content)
                 voice_filter=build_voice_cleanup_filter(voice_cleanup_enabled,voice_rumble,voice_noise)
                 gate_filter=build_noise_gate_filter(gate_enabled,gate_threshold,gate_ratio,gate_attack,gate_release,gate_range)
                 eq_filter=build_parametric_eq_filter(eq_enabled,*[value for band in eq_band_values for value in band])
