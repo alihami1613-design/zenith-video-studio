@@ -1231,6 +1231,64 @@ def build_vectorscope_preview(image_bytes: bytes, size: int = 320) -> bytes:
     output.save(buffer, format="PNG")
     return buffer.getvalue()
 
+def build_rgb_parade_preview(image_bytes: bytes, width: int = 640, height: int = 256) -> bytes:
+    """Render separate red, green, and blue channel waveforms."""
+    import io
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    if not isinstance(width, int) or not isinstance(height, int):
+        raise ValueError("RGB parade dimensions must be integers")
+    if not 192 <= width <= 1920 or not 64 <= height <= 1080:
+        raise ValueError("RGB parade dimensions are outside the supported range")
+    if not isinstance(image_bytes, (bytes, bytearray)) or not image_bytes:
+        raise ValueError("A non-empty encoded image is required")
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as source:
+            rgb = np.asarray(source.convert("RGB"), dtype=np.uint8)
+    except Exception as exc:
+        raise ValueError("Could not decode the video frame image") from exc
+
+    panel_width = width // 3
+    output = np.zeros((height, width, 3), dtype=np.uint8)
+    output[:] = (13, 16, 20)
+    colors = ((0, 0), (1, 1), (2, 2))
+    for channel, color_index in enumerate(colors):
+        values = rgb[:, :, channel]
+        x_idx = np.minimum(panel_width - 1, (np.arange(values.shape[1]) * panel_width / values.shape[1]).astype(np.int32))
+        y_idx = np.minimum(height - 1, ((255.0 - values.astype(np.float32)) * (height - 1) / 255.0).astype(np.int32))
+        x_grid = np.broadcast_to(x_idx[None, :], values.shape)
+        density = np.zeros((height, panel_width), dtype=np.float32)
+        np.add.at(density, (y_idx.ravel(), x_grid.ravel()), 1.0)
+        peak = float(density.max())
+        normalized = np.log1p(density) / np.log1p(peak) if peak > 0 else density
+        glow = (normalized * 230).astype(np.uint8)
+        active = density > 0
+        start = channel * panel_width
+        panel = output[:, start:start + panel_width, :]
+        if channel == 0:
+            panel[:, :, 0][active] = glow[active]
+            panel[:, :, 1][active] = glow[active] // 8
+            panel[:, :, 2][active] = glow[active] // 8
+        elif channel == 1:
+            panel[:, :, 0][active] = glow[active] // 8
+            panel[:, :, 1][active] = glow[active]
+            panel[:, :, 2][active] = glow[active] // 8
+        else:
+            panel[:, :, 0][active] = glow[active] // 8
+            panel[:, :, 1][active] = glow[active] // 8
+            panel[:, :, 2][active] = glow[active]
+    output_image = Image.fromarray(output, mode="RGB")
+    draw = ImageDraw.Draw(output_image)
+    for level in (0, 64, 128, 192, 255):
+        y = int((255 - level) * (height - 1) / 255)
+        draw.line((0, y, width - 1, y), fill=(42, 47, 53), width=1)
+    for x in (panel_width, panel_width * 2):
+        draw.line((x, 0, x, height - 1), fill=(90, 96, 103), width=2)
+    buffer = io.BytesIO()
+    output_image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
 def analyze_video_frame_scopes(image_bytes: bytes) -> dict:
     """Return RGB/luma histograms and clipping statistics for one decoded frame."""
     import io
