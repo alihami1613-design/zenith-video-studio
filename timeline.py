@@ -250,8 +250,8 @@ def build_compressor_filter(enabled: bool = True, threshold_db: float = -18.0,
         raise ValueError("Compressor attack must be between 0.1 and 200 ms.")
     if not 1.0 <= release_ms <= 2000.0:
         raise ValueError("Compressor release must be between 1 and 2000 ms.")
-    if not -12.0 <= makeup_db <= 24.0:
-        raise ValueError("Compressor makeup gain must be between -12 and 24 dB.")
+    if not 0.0 <= makeup_db <= 24.0:
+        raise ValueError("Compressor makeup gain must be between 0 and 24 dB.")
     if not 1.0 <= knee <= 8.0:
         raise ValueError("Compressor knee must be between 1 and 8.")
     if not enabled:
