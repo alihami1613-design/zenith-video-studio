@@ -1498,6 +1498,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 widths=[b[2]-b[0] for b in boxes]; heights=[b[3]-b[1] for b in boxes]
                 total_h=sum(heights)+max(0,len(lines)-1)*12
                 y0={"top":int(output_height*0.08),"center":(output_height-total_h)//2,"bottom":int(output_height*0.82)-total_h}[title_cfg["position"]]
+                if title_style_preset=="lower_third": y0=int(output_height*0.72)-total_h
                 if title_plate and widths:
                     pad=max(12,int(title_cfg["font_size"]*0.35))
                     plate_left=max(0,(output_width-max(widths))//2-pad)
