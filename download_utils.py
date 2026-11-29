@@ -69,3 +69,14 @@ def save_streaming_response(response, destination, max_bytes, chunk_size=1024 * 
     except Exception:
         path.unlink(missing_ok=True)
         raise
+
+
+def validate_output_file(path):
+    """Reject missing, non-regular, or empty render artifacts before preview/download."""
+    output = Path(path)
+    if not output.is_file():
+        raise FileNotFoundError(f"Render output was not created: {output.name}")
+    size = output.stat().st_size
+    if size <= 0:
+        raise ValueError("Render output is empty.")
+    return size
