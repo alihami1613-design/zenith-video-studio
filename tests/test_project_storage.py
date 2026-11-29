@@ -1,0 +1,53 @@
+from pathlib import Path
+
+import pytest
+
+from project_storage import (
+    MAX_PROJECT_FILE_BYTES,
+    load_projects,
+    project_path,
+    save_project,
+    validate_project_id,
+)
+
+
+def test_project_identifier_accepts_generated_ascii_and_unicode_ids():
+    assert validate_project_id("20261129-120000-my-project")
+    assert validate_project_id("20261129-120000-پروژه-من")
+
+
+@pytest.mark.parametrize("project_id", ["", ".", "..", "../escape", "a/b", r"a\\b", "bad id", None])
+def test_project_identifier_rejects_traversal_and_unsupported_values(project_id):
+    with pytest.raises(ValueError):
+        validate_project_id(project_id)
+
+
+def test_project_path_stays_inside_data_directory(tmp_path):
+    with pytest.raises(ValueError):
+        project_path(tmp_path, "../outside")
+    assert project_path(tmp_path, "safe-project") == tmp_path / "safe-project.json"
+
+
+def test_save_project_is_atomic_and_loads_back_unicode_data(tmp_path):
+    project = {"id": "project-1", "title": "مستند آزمایشی", "notes": {"script": "سلام"}}
+    saved = save_project(tmp_path, project)
+    assert saved == tmp_path / "project-1.json"
+    assert load_projects(tmp_path) == [project]
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_load_projects_skips_corrupt_mismatched_and_oversized_files(tmp_path):
+    (tmp_path / "broken.json").write_text("{", encoding="utf-8")
+    (tmp_path / "mismatch.json").write_text('{"id":"other"}', encoding="utf-8")
+    (tmp_path / "large.json").write_text("x" * (MAX_PROJECT_FILE_BYTES + 1), encoding="utf-8")
+    valid = {"id": "valid", "title": "Valid"}
+    save_project(tmp_path, valid)
+    assert load_projects(tmp_path) == [valid]
+
+
+def test_save_project_rejects_oversized_json_without_temp_file(tmp_path):
+    project = {"id": "too-large", "notes": "x" * MAX_PROJECT_FILE_BYTES}
+    with pytest.raises(ValueError, match="5 MiB"):
+        save_project(tmp_path, project)
+    assert not (tmp_path / "too-large.json").exists()
+    assert list(tmp_path.glob("*.tmp")) == []
