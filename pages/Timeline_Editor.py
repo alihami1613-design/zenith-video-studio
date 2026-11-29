@@ -328,6 +328,16 @@ if st.session_state.timeline_video:
                                "Color distribution in Cb/Cr space; the center represents neutral chroma."),
                     use_container_width=True,
                 )
+                st.markdown("**RGB Parade**")
+                from timeline import build_rgb_parade_preview
+                rgb_parade_png = build_rgb_parade_preview(scope_saved["frame"])
+                st.image(
+                    rgb_parade_png,
+                    caption=tr("سه نمودار مستقل قرمز، سبز و آبی؛ برای مقایسه تعادل کانال‌ها در سراسر عرض تصویر.",
+                               "Separate red, green, and blue waveforms for comparing channel balance across the image."),
+                    use_container_width=True,
+                )
+
 
 
 
