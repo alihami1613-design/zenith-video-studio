@@ -457,6 +457,9 @@ if st.session_state.timeline_video:
 st.subheader(tr("۵ — میکس چندلایه صدا", "5 — Multitrack audio mix"))
 audio_state_before = timeline_edit_state()
 video_gain=st.slider(tr("صدای کلیپ‌های اصلی", "Original clip volume"),0.0,2.0,1.0,.1,key="video_gain")
+limiter_enabled=st.checkbox(tr("محافظت از پیک خروجی (Limiter)", "Protect output peaks (Limiter)"),value=True,key="mix_limiter_enabled")
+limiter_ceiling=st.slider(tr("سقف پیک خروجی", "Output peak ceiling"),0.10,1.00,0.95,0.01,key="mix_limiter_ceiling",disabled=not limiter_enabled)
+st.caption(tr("Limiter پیک‌های لحظه‌ای را محدود می‌کند؛ جایگزین میکس و تنظیم صحیح Gain نیست.", "The limiter controls transient peaks; it does not replace proper gain staging."))
 audio_tracks=[]
 for audio_idx, audio_item in enumerate(st.session_state.timeline_audio):
     with st.expander(f"A{audio_idx+1} · {audio_item['name']}", expanded=(audio_idx==0)):
@@ -690,7 +693,12 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     filter_parts.append(chain)
                     mix_labels.append(label)
                 mix_inputs="".join(f"[{label}]" for label in mix_labels)
-                filter_parts.append(f"{mix_inputs}amix=inputs={len(mix_labels)}:duration=longest:dropout_transition=0:normalize=0,alimiter=limit=0.95[aout]")
+                from timeline import build_limiter_filter
+                limiter_filter=build_limiter_filter(limiter_enabled,limiter_ceiling)
+                mix_filter=f"{mix_inputs}amix=inputs={len(mix_labels)}:duration=longest:dropout_transition=0:normalize=0"
+                if limiter_filter:
+                    mix_filter += "," + limiter_filter
+                filter_parts.append(mix_filter+"[aout]")
                 mixed=td/"ZENITH_multitrack_mixed.mp4"
                 rr=subprocess.run(
                     [ffmpeg,"-y","-i",str(final),*audio_inputs,"-filter_complex",";".join(filter_parts),
@@ -703,6 +711,20 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     detail=(rr.stderr or "unknown")[-1600:]
                     raise RuntimeError(f"{tr('ترکیب چندلایه صدا ناموفق شد', 'Multitrack audio mix failed')}: {detail}")
                 final=mixed
+            elif limiter_enabled:
+                from timeline import build_limiter_filter
+                limiter_filter=build_limiter_filter(limiter_enabled,limiter_ceiling)
+                protected=td/"ZENITH_limited_output.mp4"
+                rr=subprocess.run(
+                    [ffmpeg,"-y","-i",str(final),"-map","0:v:0","-map","0:a:0?",
+                     "-af",limiter_filter,"-c:v","copy","-c:a","aac","-b:a","192k",
+                     "-ar","44100","-ac","2","-movflags","+faststart",str(protected)],
+                    capture_output=True,text=True,timeout=600,
+                )
+                if rr.returncode or not protected.exists():
+                    detail=(rr.stderr or "unknown")[-1600:]
+                    raise RuntimeError(f"{tr('محافظت از پیک خروجی ناموفق شد','Output peak protection failed')}: {detail}")
+                final=protected
             data=final.read_bytes(); status.success(tr("رندر آماده شد.", "Render complete."))
             st.video(data); st.download_button(tr("دانلود ویدئوی نهایی", "Download final video"),data=data,file_name="ZENITH_combined.mp4",mime="video/mp4")
     except Exception as e: st.error(f"خطا در رندر: {e}")
