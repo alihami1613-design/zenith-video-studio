@@ -1929,3 +1929,32 @@ def test_animated_title_overlay_executes_with_ffmpeg(tmp_path):
     )
     assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
     assert output.exists() and output.stat().st_size > 0
+
+
+
+def test_multitrack_audio_mix_renders_with_gain_fade_and_offset(tmp_path):
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    output = tmp_path / "audio mix integration.wav"
+    graph = (
+        "[0:a]volume=0.5,atrim=duration=1.5,asetpts=PTS-STARTPTS[a0];"
+        "[1:a]afade=t=in:st=0:d=0.25,volume=0.35,"
+        "adelay=500|500,apad,atrim=duration=1.5[a1];"
+        "[a0][a1]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[out]"
+    )
+    result = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+         "sine=frequency=440:duration=1.5:sample_rate=44100", "-f", "lavfi", "-i",
+         "sine=frequency=880:duration=1:sample_rate=44100", "-filter_complex", graph,
+         "-map", "[out]", "-t", "1.5", "-c:a", "pcm_s16le", "-y", str(output)],
+        capture_output=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 10000
+    probe = subprocess.run(
+        [ffmpeg, "-hide_banner", "-i", str(output), "-f", "null", "-"],
+        capture_output=True, timeout=30,
+    )
+    assert probe.returncode == 0
