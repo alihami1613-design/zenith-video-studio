@@ -938,3 +938,20 @@ def build_audio_bus_space_filter(enabled: bool = True, delay_ms: float = 90.0,
         f"{delay_ms:.1f}|{second_delay:.1f}:"
         f"{decay:.4f}|{decay * 0.5:.4f}"
     )
+
+
+
+def build_audio_bus_stereo_width_filter(enabled: bool = True, width: float = 1.0) -> str | None:
+    """Build a mid/side stereo-width control for a summed stereo audio bus.
+
+    width=0 collapses the side channel (mono-compatible center), 1 preserves
+    the original width, and values above 1 increase the side level.
+    """
+    width = float(width)
+    if not math.isfinite(width):
+        raise ValueError("Audio bus stereo width must be finite.")
+    if not 0.0 <= width <= 2.0:
+        raise ValueError("Audio bus stereo width must be between 0 and 2.")
+    if not enabled:
+        return None
+    return f"stereotools=mlev=1.000000:slev={width:.6f}"
