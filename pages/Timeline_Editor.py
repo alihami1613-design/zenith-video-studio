@@ -744,7 +744,12 @@ if clip_state_after_controls != clip_state_before_controls:
 st.subheader(tr("۳ — مانیتور صدا", "3 — Audio monitor"))
 if st.session_state.timeline_audio:
     ai = st.selectbox(tr("انتخاب فایل صوتی", "Select audio file"),range(len(st.session_state.timeline_audio)),format_func=lambda n:st.session_state.timeline_audio[n]["name"],key="preview_a")
-    st.audio(st.session_state.timeline_audio[ai]["source"])
+    audio_item = st.session_state.timeline_audio[ai]
+    if should_inline_preview(audio_item.get("size", 0), MAX_INLINE_AUDIO_PREVIEW_BYTES):
+        st.audio(audio_item["source"])
+    else:
+        st.caption(tr("پیش‌نمایش صوتی فایل‌های بالای ۳۲ مگابایت غیرفعال است؛ فایل همچنان قابل تدوین و خروجی است.",
+                      "Inline audio preview is disabled for files over 32 MiB; the source remains available for editing and export."))
 
 st.subheader(tr("۴ — برش و خروجی مستقل", "4 — Trim and export"))
 st.caption(tr("فایل اصلی تغییر نمی‌کند؛ یک فایل جدید ساخته می‌شود.", "The source file remains unchanged; a new file is created."))
@@ -763,7 +768,11 @@ if st.session_state.timeline_video:
                 if result.returncode or not out.exists(): st.error(tr("برش ناموفق بود؛ احتمالاً کدک یا فرمت پشتیبانی نشده.", "Trim failed. The codec or format may be unsupported."))
                 else:
                     validate_output_file(out, ffmpeg=ffmpeg)
-                    st.video(str(out))
+                    if should_inline_preview(out.stat().st_size, MAX_INLINE_VIDEO_PREVIEW_BYTES):
+                        st.video(str(out))
+                    else:
+                        st.info(tr("پیش‌نمایش غیرفعال شد تا حافظه حفظ شود؛ فایل کامل برای دانلود آماده است.",
+                                   "Preview skipped to conserve memory; the full file is ready to download."))
                     with out.open("rb") as download_file:
                         st.download_button(tr("دانلود کلیپ برش‌خورده", "Download trimmed clip"),data=download_file,file_name=Path(clip["name"]).stem+"_trim.mp4",mime="video/mp4")
         except subprocess.TimeoutExpired:
@@ -1821,7 +1830,11 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 final=protected
             validate_output_file(final, ffmpeg=ffmpeg)
             status.success(tr("رندر آماده شد.", "Render complete."))
-            st.video(str(final))
+            if should_inline_preview(final.stat().st_size, MAX_INLINE_VIDEO_PREVIEW_BYTES):
+                st.video(str(final))
+            else:
+                st.info(tr("پیش‌نمایش فایل حجیم برای حفظ حافظه غیرفعال شد؛ خروجی کامل قابل دانلود است.",
+                           "Inline preview skipped for this large file to conserve memory; the full export is available to download."))
             with final.open("rb") as download_file:
                 st.download_button(tr("دانلود ویدئوی نهایی", "Download final video"),data=download_file,file_name="ZENITH_combined.mp4",mime="video/mp4")
             if analyze_rendered_mix:
