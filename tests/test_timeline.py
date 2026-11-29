@@ -2710,6 +2710,15 @@ def test_external_audio_mix_succeeds_when_video_source_has_no_audio(tmp_path):
     assert len(decoded_audio.stdout) > 100000
     assert any(decoded_audio.stdout)
 
+def test_safe_file_suffix_only_returns_allowed_extensions():
+    from download_utils import safe_file_suffix
+
+    allowed = {".mp4", ".mov", ".mkv"}
+    assert safe_file_suffix("clip.MOV", allowed, ".mp4") == ".mov"
+    assert safe_file_suffix("../../outside.txt", allowed, ".mp4") == ".mp4"
+    assert safe_file_suffix("bad.name/../../x", allowed, ".mp4") == ".mp4"
+
+
 def test_save_bounded_fileobj_copies_in_chunks_and_restores_position(tmp_path):
     import io
     from download_utils import save_bounded_fileobj
