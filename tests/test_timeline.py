@@ -983,3 +983,30 @@ def test_deesser_filter_rejects_invalid_settings():
             pass
         else:
             raise AssertionError(f"Invalid De-Esser setting was accepted: {kwargs}")
+
+
+def test_voice_ducking_filter_builds_sidechain_settings_and_supports_disabled():
+    from timeline import build_voice_ducking_filter
+
+    assert build_voice_ducking_filter(enabled=False) is None
+    result = build_voice_ducking_filter(True, -24, 5, 12, 300, 2)
+    assert result.startswith("sidechaincompress=threshold=0.06309573:ratio=5.0000")
+    assert ":attack=12.000:release=300.000:" in result
+    assert ":makeup=1.25892541:link=average:detection=rms" in result
+
+
+def test_voice_ducking_filter_rejects_invalid_values():
+    from timeline import build_voice_ducking_filter
+
+    invalid = (
+        {"threshold_db": 1}, {"ratio": 0.5}, {"attack_ms": 0},
+        {"release_ms": 2001}, {"makeup_db": 13},
+        {"threshold_db": float("nan")},
+    )
+    for kwargs in invalid:
+        try:
+            build_voice_ducking_filter(**kwargs)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Invalid voice ducking setting was accepted: {kwargs}")
