@@ -125,6 +125,35 @@ def adjust_timed_track(tracks: list[dict], index: int, mode: str, delta: float,
         raise ValueError("A track must retain at least one frame.")
     return updated
 
+def build_volume_expression(points: list[dict], duration: float) -> str:
+    """Build a safe FFmpeg time-based gain expression from local-time envelope points."""
+    duration = float(duration)
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError("Audio envelope duration must be finite and positive.")
+    normalized = []
+    for point in points or []:
+        time_value = float(point.get("time", 0.0))
+        gain_value = float(point.get("gain", 1.0))
+        if not math.isfinite(time_value) or not math.isfinite(gain_value):
+            raise ValueError("Audio envelope points must contain finite values.")
+        if not 0 <= time_value <= duration or not 0 <= gain_value <= 2:
+            raise ValueError("Audio envelope time or gain is outside the allowed range.")
+        normalized.append((time_value, gain_value))
+    normalized.sort(key=lambda pair: pair[0])
+    if not normalized:
+        return "1"
+    if len(normalized) == 1:
+        return f"{normalized[0][1]:.6f}"
+    expression = f"{normalized[-1][1]:.6f}"
+    for (t0, g0), (t1, g1) in reversed(list(zip(normalized, normalized[1:]))):
+        if t1 <= t0:
+            raise ValueError("Audio envelope points must have distinct times.")
+        interpolation = f"({g0:.6f}+({g1-g0:.6f})*(t-{t0:.6f})/{t1-t0:.6f})"
+        expression = f"if(lt(t,{t1:.6f}),{interpolation},{expression})"
+    expression = f"if(lt(t,{normalized[0][0]:.6f}),{normalized[0][1]:.6f},{expression})"
+    return expression
+
+
 def build_timeline_plan(clips: list[dict]) -> list[dict]:
     """Return clip/gap segments in timeline order; reject overlaps and invalid trims."""
     ordered = sorted(
