@@ -95,3 +95,11 @@ def test_lunavera_auto_studio_reports_render_timeouts_clearly():
     assert "except subprocess.TimeoutExpired:" in source
     assert "Video generation timed out" in source
     assert "Temporary files are cleaned up" in source
+
+
+def test_render_pages_use_scoped_temp_storage_and_handle_timeouts():
+    for page in ("Auto_Studio.py", "Documentary_Editor.py", "Advertising_Studio.py", "Timeline_Editor.py"):
+        source = read(f"pages/{page}")
+        assert "with tempfile.TemporaryDirectory()" in source, page
+        assert "except subprocess.TimeoutExpired" in source, page
+        assert "subprocess.Popen(" not in source, page
