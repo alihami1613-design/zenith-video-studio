@@ -3047,3 +3047,26 @@ def test_prune_cache_items_handles_empty_active_media_set():
     cache = {"deleted": [0.5]}
     prune_cache_items(cache, set())
     assert cache == {}
+
+
+def test_timeline_history_copies_nested_volume_points_but_keeps_media_reference():
+    from timeline import push_timeline_history, undo_timeline_history
+
+    media = object()
+    state = {
+        "audio": [{
+            "name": "music.mp3",
+            "source": media,
+            "volume_points": [{"time": 1.0, "gain": 0.5}],
+        }]
+    }
+    undo, redo = [], []
+    push_timeline_history(undo, redo, state)
+
+    # Mutating nested automation after the checkpoint must not rewrite history.
+    state["audio"][0]["volume_points"][0]["gain"] = 1.8
+    restored = undo_timeline_history(undo, redo, state)
+
+    assert restored["audio"][0]["volume_points"] == [{"time": 1.0, "gain": 0.5}]
+    assert restored["audio"][0]["source"] is media
+    assert restored["audio"][0]["source"] is state["audio"][0]["source"]
