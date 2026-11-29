@@ -1029,7 +1029,7 @@ def analyze_stereo_phase_pcm(pcm_bytes: bytes, sample_rate: float = 12000.0) -> 
     if samples.size < 4:
         raise ValueError("At least two stereo sample frames are required.")
 
-    stereo = samples.astype(np.float64).reshape(-1, 2) / 32768.0
+    stereo = samples.astype(np.float32).reshape(-1, 2) / 32768.0
     left, right = stereo[:, 0], stereo[:, 1]
     left_rms = float(np.sqrt(np.mean(left * left)))
     right_rms = float(np.sqrt(np.mean(right * right)))
