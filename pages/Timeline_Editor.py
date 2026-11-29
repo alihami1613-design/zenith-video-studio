@@ -1120,6 +1120,8 @@ title_exit_animation = st.selectbox(tr("انیمیشن خروج عنوان", "Ti
 title_anim_duration = st.slider(tr("مدت انیمیشن ورود (ثانیه)", "Entrance duration (s)"), 0.1, 2.0, 0.5, 0.1, key="tl_title_anim_duration")
 title_exit_duration = st.slider(tr("مدت انیمیشن خروج (ثانیه)", "Exit duration (s)"), 0.1, 2.0, 0.5, 0.1, key="tl_title_exit_duration")
 title_plate = st.checkbox(tr("پس‌زمینه نیمه‌شفاف زیر عنوان", "Add translucent title background"), value=False, key="tl_title_plate")
+title_shadow = st.checkbox(tr("سایه حرفه‌ای زیر متن", "Add title text shadow"), value=True, key="tl_title_shadow")
+title_shadow_strength = st.slider(tr("قدرت سایه", "Shadow strength"), 0, 100, 65, key="tl_title_shadow_strength") if title_shadow else 0
 title_plate_opacity = st.slider(tr("شفافیت پس‌زمینه (%)", "Background opacity (%)"), 10, 90, 45, key="tl_title_plate_opacity") if title_plate else 0
 title_enabled = st.checkbox(tr("افزودن این عنوان به خروجی", "Include this title in render"), value=False, key="tl_title_enabled")
 
@@ -1485,6 +1487,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     if title_align=="left": x0=text_left
                     elif title_align=="right": x0=text_left+max(widths)-w
                     else: x0=(output_width-w)//2
+                    if title_shadow and title_shadow_strength>0: draw.text((x0+max(2,int(title_cfg["font_size"]*0.06)),y0-b[1]+max(2,int(title_cfg["font_size"]*0.06)),line,font=title_font,fill=(0,0,0,int(title_shadow_strength*2.55)))
                     draw.text((x0,y0-b[1]),line,font=title_font,fill=(255,255,255,int(title_cfg["opacity"]*2.55)),stroke_width=2,stroke_fill=(0,0,0,int(title_cfg["opacity"]*1.7)))
                     y0+=h+12
                 title_png=td/"title_overlay.png"; title_img.save(title_png)
