@@ -312,6 +312,28 @@ with right_panel:
             int(active.get("color_tint", 0)), 1,
             key=f"clip_grade_tint_{active_id}"
         )
+        st.markdown("**" + tr("تبدیل تصویر", "Transform") + "**")
+        rotation_options = {
+            "0°": 0, "90° ↻": 90, "180°": 180, "270° ↺": 270
+        }
+        rotation_label = st.selectbox(
+            tr("چرخش", "Rotation"), list(rotation_options),
+            index=list(rotation_options.values()).index(int(active.get("rotation", 0))),
+            key=f"clip_rotation_{active_id}",
+        )
+        active["rotation"] = rotation_options[rotation_label]
+        transform_cols = st.columns(2)
+        active["flip_horizontal"] = transform_cols[0].checkbox(
+            tr("وارونگی افقی", "Flip horizontal"),
+            value=bool(active.get("flip_horizontal", False)),
+            key=f"clip_flip_h_{active_id}",
+        )
+        active["flip_vertical"] = transform_cols[1].checkbox(
+            tr("وارونگی عمودی", "Flip vertical"),
+            value=bool(active.get("flip_vertical", False)),
+            key=f"clip_flip_v_{active_id}",
+        )
+
 
 
     else:
@@ -1081,7 +1103,14 @@ if st.button(tr("پیش‌نمایش اصلاح رنگ روی فریم فعلی"
                 )
                 preview_filters = [video_color_filter] if video_color_filter else []
                 if preview_clip is not None:
-                    from timeline import build_video_color_filter, build_video_color_balance_filter
+                    from timeline import build_video_transform_filter, build_video_color_filter, build_video_color_balance_filter
+                    preview_transform = build_video_transform_filter(
+                        int(preview_clip.get("rotation", 0)),
+                        bool(preview_clip.get("flip_horizontal", False)),
+                        bool(preview_clip.get("flip_vertical", False)),
+                    )
+                    if preview_transform:
+                        preview_filters.insert(0, preview_transform)
                     preview_clip_eq = build_video_color_filter(
                         float(preview_clip.get("color_brightness", 0.0)),
                         float(preview_clip.get("color_contrast", 1.0)),
@@ -1156,8 +1185,18 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         float(c.get("color_temperature", 0)),
                         float(c.get("color_tint", 0)),
                     )
+                    from timeline import build_video_transform_filter
+                    clip_transform_filter = build_video_transform_filter(
+                        int(c.get("rotation", 0)),
+                        bool(c.get("flip_horizontal", False)),
+                        bool(c.get("flip_vertical", False)),
+                    )
+                    clip_base_filter = (
+                        clip_transform_filter + "," + base_video_filter
+                        if clip_transform_filter else base_video_filter
+                    )
                     clip_export_filter = build_clip_video_filter(
-                        base_video_filter, video_color_filter, clip_color_filter
+                        clip_base_filter, video_color_filter, clip_color_filter
                     )
                     if clip_balance_filter:
                         clip_export_filter += "," + clip_balance_filter
