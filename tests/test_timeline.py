@@ -2846,3 +2846,61 @@ def test_validate_output_file_rejects_missing_file(tmp_path):
         pass
     else:
         raise AssertionError("Missing render output must be rejected")
+
+
+def test_validate_output_file_decodes_render_with_ffmpeg(tmp_path, monkeypatch):
+    import subprocess
+    from download_utils import validate_output_file
+
+    output = tmp_path / "render.mp4"
+    output.write_bytes(b"nonempty")
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append((command, kwargs))
+        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert validate_output_file(output, ffmpeg="/usr/bin/ffmpeg") == len(b"nonempty")
+    assert calls[0][0][0] == "/usr/bin/ffmpeg"
+    assert "-xerror" in calls[0][0]
+    assert "-map" in calls[0][0] and "0:v:0" in calls[0][0]
+    assert calls[0][1]["timeout"] == 300
+
+
+def test_validate_output_file_rejects_ffmpeg_decode_errors(tmp_path, monkeypatch):
+    import subprocess
+    from download_utils import validate_output_file
+
+    output = tmp_path / "broken.mp4"
+    output.write_bytes(b"not-a-real-video")
+
+    def fake_run(command, **kwargs):
+        return subprocess.CompletedProcess(command, 1, stdout="", stderr="moov atom not found")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    try:
+        validate_output_file(output, ffmpeg="ffmpeg")
+    except ValueError as exc:
+        assert "moov atom not found" in str(exc)
+    else:
+        raise AssertionError("Undecodable render output must be rejected")
+
+
+def test_validate_output_file_reports_decode_timeout(tmp_path, monkeypatch):
+    import subprocess
+    from download_utils import validate_output_file
+
+    output = tmp_path / "slow.mp4"
+    output.write_bytes(b"nonempty")
+
+    def fake_run(command, **kwargs):
+        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    try:
+        validate_output_file(output, ffmpeg="ffmpeg", timeout=12)
+    except RuntimeError as exc:
+        assert "validation timed out" in str(exc)
+    else:
+        raise AssertionError("A decode timeout must prevent output approval")
