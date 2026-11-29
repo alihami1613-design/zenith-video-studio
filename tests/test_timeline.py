@@ -1549,3 +1549,17 @@ def test_video_color_presets_return_independent_valid_values():
     assert get_video_color_preset("Vivid")["saturation"] == 1.35
     with pytest.raises(ValueError):
         get_video_color_preset("Unknown")
+
+
+def test_video_color_balance_filter_builds_temperature_and_tint():
+    import pytest
+    from timeline import build_video_color_balance_filter
+
+    assert build_video_color_balance_filter() is None
+    warm = build_video_color_balance_filter(40, 0)
+    assert warm.startswith("colorbalance=") and "rs=0.10000" in warm and "bs=-0.10000" in warm
+    magenta = build_video_color_balance_filter(0, 40)
+    assert "gs=-0.10000" in magenta
+    for values in ((101, 0), (0, -101), (float("nan"), 0), (0, float("inf"))):
+        with pytest.raises(ValueError):
+            build_video_color_balance_filter(*values)
