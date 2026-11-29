@@ -12,6 +12,29 @@ def calculate_visual_overlay_width(output_width: int, scale_percent: float) -> i
         raise ValueError("Output width and visual scale must be finite positive values.")
     return max(1, int(width * scale / 100))
 
+
+def calculate_unique_media_bytes(*track_groups: list[dict]) -> int:
+    """Count each imported media asset once across video, audio and visual tracks."""
+    total = 0
+    seen = set()
+    for group in track_groups:
+        for item in group or []:
+            identity = item.get("upload_id")
+            if identity is None:
+                source = item.get("source")
+                identity = (
+                    "fallback",
+                    str(item.get("name", "")),
+                    int(item.get("size", 0) or 0),
+                    id(source) if source is not None else id(item),
+                )
+            if identity in seen:
+                continue
+            seen.add(identity)
+            total += max(0, int(item.get("size", 0) or 0))
+    return total
+
+
 def ffmpeg_has_video_stream(diagnostic: str) -> bool:
     """Return whether FFmpeg input diagnostics describe at least one video stream."""
     import re
