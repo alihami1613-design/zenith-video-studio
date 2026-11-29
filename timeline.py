@@ -92,6 +92,39 @@ def trim_timeline_clip(clips: list[dict], clip_id: str, edge: str, delta: float,
     build_timeline_plan(updated)
     return updated
 
+
+def adjust_timed_track(tracks: list[dict], index: int, mode: str, delta: float,
+                       timeline_duration: float, fps: float = 30.0) -> list[dict]:
+    """Move or trim one audio/visual lane item using frame-snapped timeline seconds."""
+    delta, duration, fps = float(delta), float(timeline_duration), float(fps)
+    if not all(math.isfinite(v) for v in (delta, duration, fps)) or duration <= 0 or fps <= 0:
+        raise ValueError("Timeline edit values must be finite and positive.")
+    if isinstance(index, bool) or int(index) != index or not 0 <= int(index) < len(tracks):
+        raise ValueError("Track index is outside the available tracks.")
+    if mode not in {"move", "trim_left", "trim_right"}:
+        raise ValueError("Unsupported track edit mode.")
+    updated = [dict(item) for item in tracks]
+    item = updated[int(index)]
+    start, raw_end = float(item.get("start", 0.0)), float(item.get("end", 0.0))
+    end = raw_end if raw_end > 0 else duration
+    if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start:
+        raise ValueError("Track has an invalid time range.")
+    step, frame = round(delta * fps) / fps, 1.0 / fps
+    if mode == "move":
+        new_start = min(max(0.0, start + step), max(0.0, duration - (end - start)))
+        shift = round((new_start - start) * fps) / fps
+        item["start"] = round(new_start * fps) / fps
+        item["end"] = round(min(duration, end + shift) * fps) / fps
+    elif mode == "trim_left":
+        item["start"] = round(min(max(0.0, start + step), end - frame) * fps) / fps
+        item["end"] = round(end * fps) / fps
+    else:
+        item["start"] = round(start * fps) / fps
+        item["end"] = round(min(max(start + frame, end + step), duration) * fps) / fps
+    if item["end"] - item["start"] < frame - 1e-9:
+        raise ValueError("A track must retain at least one frame.")
+    return updated
+
 def build_timeline_plan(clips: list[dict]) -> list[dict]:
     """Return clip/gap segments in timeline order; reject overlaps and invalid trims."""
     ordered = sorted(
