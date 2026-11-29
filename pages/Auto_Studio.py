@@ -8,6 +8,7 @@ import streamlit as st
 from studio_theme import apply_theme
 from studio_i18n import setup_language, tr
 import imageio_ffmpeg
+from download_utils import save_bounded_fileobj, safe_file_suffix, validate_output_file
 
 st.set_page_config(page_title="LUNAVERA Auto Studio", page_icon="🌙", layout="wide")
 locale = setup_language()
@@ -72,6 +73,7 @@ class OversizeVideoError(Exception):
     pass
 
 MAX_VIDEO_BYTES = 100 * 1024 * 1024
+MAX_MUSIC_BYTES = 200 * 1024 * 1024
 
 def download_video(url, path):
     # Wikimedia may temporarily throttle cloud-hosted apps (HTTP 429).
@@ -117,6 +119,9 @@ if not music:
     st.warning(tr("فقط فایل موسیقی یک‌ساعته را انتخاب کن؛ بقیه مراحل خودکار انجام می‌شود.", "Select only the one-hour music file; the remaining steps run automatically."))
 else:
     st.success(tr("فایل انتخاب شد", "Selected file") + f": {music.name}")
+    if music.size > MAX_MUSIC_BYTES:
+        st.error(tr("حجم فایل موسیقی نباید از ۲۰۰ مگابایت بیشتر باشد.", "The music file must not exceed 200 MiB."))
+        st.stop()
     if st.button(tr("✨ ساخت خودکار ویدئوی ۱۵ دقیقه‌ای", "✨ Generate 15-minute sleep video"), type="primary", use_container_width=True):
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
         progress = st.progress(0)
@@ -124,8 +129,9 @@ else:
         try:
             with tempfile.TemporaryDirectory() as td:
                 work = Path(td)
-                music_path = work / ("music." + music.name.rsplit(".", 1)[-1])
-                music_path.write_bytes(music.getbuffer())
+                music_suffix = safe_file_suffix(music.name, {".mp3", ".wav", ".m4a", ".aac", ".ogg"}, ".mp3")
+                music_path = work / ("music" + music_suffix)
+                save_bounded_fileobj(music, music_path, MAX_MUSIC_BYTES)
                 audio_duration = get_duration(ffmpeg, music_path)
                 if audio_duration < 3500:
                     raise ValueError(f"مدت موسیقی فقط {audio_duration/60:.1f} دقیقه است؛ فایل باید نزدیک به ۶۰ دقیقه باشد.")
@@ -242,6 +248,7 @@ else:
                     "-movflags", "+faststart", str(final)
                 ]
                 subprocess.run(final_cmd, check=True, capture_output=True, text=True, timeout=1800)
+                validate_output_file(final)
                 progress.progress(100)
                 status.success(tr("ویدئوی ۱۵ دقیقه‌ای LUNAVERA آماده شد.", "Your 15-minute LUNAVERA video is ready."))
                 # Avoid loading a huge one-hour MP4 twice into server memory.
