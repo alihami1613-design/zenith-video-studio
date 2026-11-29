@@ -2167,3 +2167,31 @@ def test_animated_reframe_easing_modes_render_with_ffmpeg(tmp_path):
             + result.stderr.decode("utf-8", "replace")
         )
         assert output.exists() and output.stat().st_size > 0
+
+def test_video_color_grading_chain_executes_in_ffmpeg(tmp_path):
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import (
+        build_video_color_filter, build_video_color_balance_filter,
+        build_clip_video_filter, build_export_canvas_filter,
+    )
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    eq = build_video_color_filter(
+        brightness=0.03, contrast=1.12, saturation=1.18, gamma=0.96,
+    )
+    balance = build_video_color_balance_filter(temperature=18, tint=-8)
+    graph = build_clip_video_filter(
+        build_export_canvas_filter(160, 120, 25), eq, balance,
+    )
+    output = tmp_path / "graded video.mp4"
+    result = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error",
+         "-f", "lavfi", "-i", "testsrc2=s=320x240:r=25:d=1",
+         "-vf", graph, "-frames:v", "25", "-pix_fmt", "yuv420p",
+         "-c:v", "libx264", "-y", str(output)],
+        capture_output=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 0
