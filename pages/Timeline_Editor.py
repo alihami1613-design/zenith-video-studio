@@ -755,6 +755,7 @@ if ordered:
     import array
     if "timeline_waveform_cache" not in st.session_state:
         st.session_state.timeline_waveform_cache = {}
+    mix_peak_contributors = []
     for audio_idx, item in enumerate(st.session_state.timeline_audio):
         cache_key = str(item.get("name", "")) + ":" + str(item.get("size", 0))
         if cache_key not in st.session_state.timeline_waveform_cache:
@@ -788,6 +789,8 @@ if ordered:
         cached_peaks = st.session_state.timeline_waveform_cache.get(cache_key, [])
         source_peak = max(cached_peaks, default=0.0)
         estimated_peak = min(1.0, source_peak * float(item.get("gain", 0.35)))
+        if item.get("enabled", True):
+            mix_peak_contributors.append({"peak": source_peak, "gain": float(item.get("gain", 0.35))})
         peak_db = 20 * __import__("math").log10(max(estimated_peak, 1e-6))
         meter_width = round(estimated_peak * 100, 1)
         meter_color = "#d65b50" if estimated_peak >= 0.95 else ("#d5ad53" if estimated_peak >= 0.70 else "#55a783")
@@ -795,6 +798,24 @@ if ordered:
             f'<div style="margin:3px 0 9px 116px;padding:5px 8px;background:#17191b;border:1px solid #303236;border-radius:5px">'
             f'<div style="display:flex;justify-content:space-between;color:#aaa;font:10px sans-serif"><span>PEAK ESTIMATE · {__import__("html").escape(str(item.get("name","Audio")))}</span><b>{peak_db:.1f} dBFS</b></div>'
             f'<div style="height:7px;background:#292c2f;border-radius:5px;margin-top:5px;overflow:hidden"><div style="height:100%;width:{meter_width}%;background:{meter_color};border-radius:5px"></div></div></div>',
+            unsafe_allow_html=True,
+        )
+    if mix_peak_contributors:
+        from timeline import estimate_audio_mix_peak
+        mix_estimate = estimate_audio_mix_peak(mix_peak_contributors)
+        mix_db = mix_estimate["dbfs"]
+        mix_status = mix_estimate["risk"]
+        status_color = {"low": "#55a783", "watch": "#d5ad53", "high": "#d65b50"}[mix_status]
+        status_label = {
+            "low": tr("ریسک پایین", "LOW RISK"),
+            "watch": tr("احتیاط: احتمال پیک بالا", "CAUTION: HIGH PEAK POSSIBLE"),
+            "high": tr("هشدار: احتمال کلیپ‌شدن", "WARNING: CLIPPING POSSIBLE"),
+        }[mix_status]
+        st.markdown(
+            f'<div style="margin:8px 0;padding:10px 12px;background:#17191b;border:1px solid {status_color};border-radius:7px">'
+            f'<b style="color:{status_color}">{status_label}</b>'
+            f'<span style="float:right;color:#ddd">{mix_db:.1f} dBFS · {mix_estimate["contributors"]} {tr("ترک فعال","active tracks")}</span>'
+            f'<div style="color:#999;font-size:11px;margin-top:5px">{tr("برآورد محافظه‌کارانه از جمع پیک ترک‌های فعال؛ اندازه‌گیری واقعی هم‌زمانی موج‌ها نیست.", "Conservative sum of active-track peaks; not a measurement of waveform alignment or the final rendered mix.")}</div></div>',
             unsafe_allow_html=True,
         )
     drag_event = timeline_drag(drag_clips, drag_scale, key="timeline_multitrack_drag")
