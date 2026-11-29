@@ -214,9 +214,9 @@ for i, clip in enumerate(st.session_state.timeline_video):
         trim_in_key, trim_out_key = f"tin{clip['clip_id']}", f"tout{clip['clip_id']}"
         st.session_state.setdefault(trim_in_key, float(clip.get("trim_in", 0)))
         st.session_state.setdefault(trim_out_key, float(clip.get("trim_out", 5)))
-        nudge_cols = st.columns([1.2, 1, 1, 1, 1, 1])
+        nudge_cols = st.columns([1.2, 1, 1, 1, 1, 1, 1])
         nudge_cols[0].markdown("**FRAME NUDGE · 30 FPS**")
-        nudge_actions = [("trim_in", -1, "IN −1f"), ("trim_in", 1, "IN +1f"), ("trim_out", -1, "OUT −1f"), ("trim_out", 1, "OUT +1f"), ("start", 1, "START +1f")]
+        nudge_actions = [("trim_in", -1, "IN −1f"), ("trim_in", 1, "IN +1f"), ("trim_out", -1, "OUT −1f"), ("trim_out", 1, "OUT +1f"), ("start", -1, "START −1f"), ("start", 1, "START +1f")]
         for nudge_col, (field, delta, label) in zip(nudge_cols[1:], nudge_actions):
             if nudge_col.button(label, key=f"nudge_{field}_{delta}_{clip['clip_id']}"):
                 from timeline import adjust_clip_edit
