@@ -43,3 +43,19 @@ def test_all_studio_pages_use_shared_bilingual_controls():
         source = read(f"pages/{page}")
         assert "setup_language" in source
         assert "apply_theme(direction=" in source
+
+def test_gitignore_protects_local_secrets_and_user_project_data():
+    rules = read(".gitignore")
+    assert ".streamlit/secrets.toml" in rules
+    assert ".env" in rules
+    assert "projects/*.json" in rules
+    assert ".venv/" in rules
+    assert "outputs/" in rules
+    assert "!.env.example" in rules
+
+
+def test_readme_explains_local_project_backup_limitation():
+    guide = read("README_FA.md")
+    assert "پشتیبان‌گیری پروژه‌ها" in guide
+    assert "دانلود JSON" in guide
+    assert "Streamlit Cloud" in guide
