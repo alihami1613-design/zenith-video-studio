@@ -914,3 +914,27 @@ def move_timeline_clip_to_start(clips: list[dict], clip_id: str, start: float) -
     updated[matches[0]]["start"] = round(start * 30) / 30
     build_timeline_plan(updated)
     return updated
+
+
+def build_audio_bus_space_filter(enabled: bool = True, delay_ms: float = 90.0,
+                                 decay: float = 0.25, wet: float = 0.2) -> str | None:
+    """Build a subtle two-tap echo/room-space effect for a summed audio bus."""
+    delay_ms = float(delay_ms)
+    decay = float(decay)
+    wet = float(wet)
+    if not all(math.isfinite(value) for value in (delay_ms, decay, wet)):
+        raise ValueError("Audio bus space settings must be finite.")
+    if not 20.0 <= delay_ms <= 500.0:
+        raise ValueError("Audio bus delay must be between 20 and 500 ms.")
+    if not 0.05 <= decay <= 0.9:
+        raise ValueError("Audio bus echo decay must be between 0.05 and 0.9.")
+    if not 0.05 <= wet <= 1.0:
+        raise ValueError("Audio bus wet level must be between 0.05 and 1.")
+    if not enabled:
+        return None
+    second_delay = delay_ms * 2.0
+    return (
+        f"aecho=1.0:{wet:.4f}:"
+        f"{delay_ms:.1f}|{second_delay:.1f}:"
+        f"{decay:.4f}|{decay * 0.5:.4f}"
+    )
