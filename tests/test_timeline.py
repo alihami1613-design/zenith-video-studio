@@ -953,3 +953,32 @@ def test_voice_cleanup_filter_rejects_invalid_settings():
             pass
         else:
             raise AssertionError(f"Invalid voice cleanup setting was accepted: {kwargs}")
+
+
+
+def test_deesser_filter_builds_validated_sibilance_filter_and_supports_disabled():
+    from timeline import build_deesser_filter
+
+    assert build_deesser_filter(enabled=False) is None
+    assert build_deesser_filter(True, 6500, 0.7, 10) == (
+        "deesser=i=6500.0:m=0.700:f=10.00:s=o"
+    )
+    assert build_deesser_filter(True, 6000, 0, 12) is None
+
+
+def test_deesser_filter_rejects_invalid_settings():
+    from timeline import build_deesser_filter
+
+    invalid = (
+        {"frequency_hz": 1999}, {"frequency_hz": 12001},
+        {"frequency_hz": float("nan")}, {"intensity": -0.1},
+        {"intensity": 1.1}, {"max_attenuation_db": 0.9},
+        {"max_attenuation_db": 24.1}, {"intensity": float("inf")},
+    )
+    for kwargs in invalid:
+        try:
+            build_deesser_filter(**kwargs)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Invalid De-Esser setting was accepted: {kwargs}")
