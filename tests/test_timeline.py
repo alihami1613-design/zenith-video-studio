@@ -622,3 +622,28 @@ def test_free_drag_move_rejects_overlaps_and_invalid_positions():
             pass
         else:
             raise AssertionError("Invalid or overlapping drag position must be rejected")
+
+
+def test_drag_trim_left_and_right_edges_preserves_timeline_and_source():
+    from timeline import trim_timeline_clip
+    source = object()
+    clips = [{"clip_id":"a","name":"A","source":source,"start":5.0,
+              "trim_in":1.0,"trim_out":8.0,"duration":7.0,"source_duration":10.0}]
+    left = trim_timeline_clip(clips, "a", "left", 1.0 / 30)
+    assert left[0]["trim_in"] == 31.0 / 30
+    assert left[0]["start"] == 151.0 / 30
+    assert abs(left[0]["duration"] - (8.0 - 31.0 / 30)) < 1e-9
+    right = trim_timeline_clip(clips, "a", "right", -1.0 / 30)
+    assert right[0]["trim_out"] == 239.0 / 30
+    assert right[0]["start"] == 5.0
+    assert right[0]["source"] is source
+    assert clips[0]["trim_in"] == 1.0 and clips[0]["trim_out"] == 8.0
+
+
+def test_drag_trim_respects_source_and_one_frame_limits():
+    from timeline import trim_timeline_clip
+    clip = {"clip_id":"a","start":0,"trim_in":0,"trim_out":2,"duration":2,"source_duration":2}
+    assert trim_timeline_clip([clip], "a", "right", 5)[0]["trim_out"] == 2
+    assert trim_timeline_clip([clip], "a", "left", -5)[0]["trim_in"] == 0
+    shortened = trim_timeline_clip([clip], "a", "right", -5)[0]
+    assert abs(shortened["duration"] - 1.0 / 30) < 1e-9
