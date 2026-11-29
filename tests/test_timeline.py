@@ -537,3 +537,29 @@ def test_timeline_history_empty_operations_are_safe():
     clips = [{"name":"a", "start":0}]
     assert undo_timeline_history([], [], clips) == clips
     assert redo_timeline_history([], [], clips) == clips
+
+
+def test_timeline_history_snapshots_video_audio_and_visual_tracks():
+    from timeline import push_timeline_history, undo_timeline_history, redo_timeline_history
+    video_media, audio_media, visual_media = object(), object(), object()
+    state = {
+        "video": [{"name":"v.mp4", "start":0, "source":video_media}],
+        "audio": [{"name":"a.mp3", "gain":0.4, "source":audio_media}],
+        "visual": [{"name":"logo.png", "opacity":80, "source":visual_media}],
+    }
+    undo, redo = [], []
+    push_timeline_history(undo, redo, state)
+    state["video"][0]["start"] = 4
+    state["audio"][0]["gain"] = 0.9
+    state["visual"][0]["opacity"] = 30
+    restored = undo_timeline_history(undo, redo, state)
+    assert restored["video"][0]["start"] == 0
+    assert restored["audio"][0]["gain"] == 0.4
+    assert restored["visual"][0]["opacity"] == 80
+    assert restored["video"][0]["source"] is video_media
+    assert restored["audio"][0]["source"] is audio_media
+    assert restored["visual"][0]["source"] is visual_media
+    reapplied = redo_timeline_history(undo, redo, restored)
+    assert reapplied["video"][0]["start"] == 4
+    assert reapplied["audio"][0]["gain"] == 0.9
+    assert reapplied["visual"][0]["opacity"] == 30
