@@ -685,7 +685,14 @@ if st.session_state.timeline_audio:
         format_func=lambda n: st.session_state.timeline_audio[n]["name"],
         key="stereo_phase_source_select",
     )
-    if st.button(tr("تحلیل فاز و افت احتمالی در مونو", "Analyze phase and mono fold-down loss"), key="run_stereo_phase_analysis"):
+    phase_window = st.selectbox(
+        tr("اندازه هر پنجره نمودار", "History graph window size"),
+        [0.5, 1.0, 2.0, 5.0],
+        index=1,
+        format_func=lambda value: f"{value:g} " + tr("ثانیه", "seconds"),
+        key="stereo_phase_window_seconds",
+    )
+    if st.button(tr("تحلیل فاز و ساخت نمودار تاریخچه", "Analyze phase and build history graph"), key="run_stereo_phase_analysis"):
         try:
             import imageio_ffmpeg
             ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
@@ -702,10 +709,15 @@ if st.session_state.timeline_audio:
                 if measured.returncode:
                     detail = (measured.stderr or b"Stereo phase analysis failed").decode("utf-8", errors="replace")[-1200:]
                     raise RuntimeError(detail)
-                from timeline import analyze_stereo_phase_pcm
+                from timeline import analyze_stereo_phase_pcm, analyze_stereo_phase_history_pcm
                 phase_stats = analyze_stereo_phase_pcm(measured.stdout, 12000)
+                phase_history = analyze_stereo_phase_history_pcm(measured.stdout, 12000, phase_window)
                 st.session_state["stereo_phase_last_result"] = {
                     "name": selected_audio["name"], "index": phase_idx, **phase_stats
+                }
+                st.session_state["stereo_phase_history_result"] = {
+                    "name": selected_audio["name"], "index": phase_idx,
+                    "window_seconds": phase_window, "windows": phase_history,
                 }
         except Exception as exc:
             st.error(tr("تحلیل فاز ناموفق بود: ", "Phase analysis failed: ") + str(exc))
@@ -733,9 +745,55 @@ if st.session_state.timeline_audio:
             st.info(tr("فایل در بازه بررسی‌شده تقریباً بی‌صداست؛ نتیجه فاز قابل ارزیابی نیست.", "The analyzed section is nearly silent; phase cannot be meaningfully assessed."))
         else:
             st.success(tr("ریسک پایین: در این بازه نشانه مهمی از ناسازگاری فاز دیده نشد.", "LOW RISK: no major phase-compatibility warning was detected in this section."))
+        history_result = st.session_state.get("stereo_phase_history_result")
+        if history_result and history_result.get("index") == phase_idx:
+            windows = history_result["windows"]
+            st.markdown("#### " + tr("نمودار تغییرات فاز در طول زمان", "Phase history over time"))
+            import pandas as pd
+            phase_frame = pd.DataFrame([
+                {
+                    "Time (s)": round(item["mid_seconds"], 2),
+                    "L/R correlation": item["correlation"],
+                }
+                for item in windows
+            ]).set_index("Time (s)")
+            st.line_chart(phase_frame, y="L/R correlation", y_min=-1.0, y_max=1.0)
+            loss_frame = pd.DataFrame([
+                {"Time (s)": round(item["mid_seconds"], 2), "Mono loss (dB)": item["mono_loss_db"]}
+                for item in windows
+            ]).set_index("Time (s)")
+            st.line_chart(loss_frame, y="Mono loss (dB)")
+            risk_counts = {
+                "high": sum(item["risk"] == "high" for item in windows),
+                "watch": sum(item["risk"] == "watch" for item in windows),
+                "low": sum(item["risk"] == "low" for item in windows),
+                "silent": sum(item["risk"] == "silent" for item in windows),
+            }
+            risk_cols = st.columns(4)
+            for column, risk_key, label in zip(
+                risk_cols, ("high", "watch", "low", "silent"),
+                (tr("خطر زیاد", "High risk"), tr("احتیاط", "Watch"), tr("ریسک پایین", "Low risk"), tr("سکوت", "Silent")),
+            ):
+                column.metric(label, risk_counts[risk_key])
+            flagged = [item for item in windows if item["risk"] in {"high", "watch"}]
+            if flagged:
+                st.warning(
+                    tr("بازه‌های نیازمند بررسی: ", "Sections to review: ")
+                    + ", ".join(
+                        f'{item["start_seconds"]:.1f}–{item["end_seconds"]:.1f}s'
+                        for item in flagged[:12]
+                    )
+                    + (f' (+{len(flagged)-12})' if len(flagged) > 12 else "")
+                )
+            st.caption(
+                tr("هر نقطه نماینده یک پنجره زمانی مستقل است؛ پنجره‌های تقریباً بی‌صدا در نمودار همبستگی به‌صورت شکاف نمایش داده می‌شوند. ",
+                   "Each point represents an independent time window; near-silent windows appear as gaps in the correlation chart. ")
+                + tr("اندازه پنجره: ", "Window size: ")
+                + f'{history_result["window_seconds"]:g}s.'
+            )
         st.caption(tr(
-            "این تحلیل روی فایل انتخاب‌شده به‌تنهایی و حداکثر پنج دقیقه اول آن انجام می‌شود، نه روی میکس نهایی Audio Busها. همبستگی یک شاخص آماری است و جای بررسی شنیداری یا اندازه‌گیری خروجی نهایی را نمی‌گیرد.",
-            "This analyzes the selected source file alone, up to its first five minutes—not the final Audio Bus mix. Correlation is a statistical indicator and does not replace listening or measuring the final render."
+            "این تحلیل روی فایل انتخاب‌شده به‌تنهایی و حداکثر پنج دقیقه اول آن انجام می‌شود، نه روی میکس نهایی Audio Busها. نمودار تاریخچه نیز تحلیل آفلاین است و جای بررسی شنیداری یا اندازه‌گیری خروجی نهایی را نمی‌گیرد.",
+            "This analyzes the selected source file alone, up to its first five minutes—not the final Audio Bus mix. The history graph is offline analysis and does not replace listening or measuring the final render."
         ))
 else:
     st.info(tr("برای بررسی فاز ابتدا یک فایل صوتی وارد کن.", "Import an audio file to analyze stereo phase."))
