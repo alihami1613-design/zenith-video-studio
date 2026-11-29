@@ -44,6 +44,17 @@ def load_projects(data_dir):
             project_id = validate_project_id(project.get("id"))
             if path.stem != project_id:
                 continue
+            # Keep malformed optional workflow fields from crashing the UI.
+            stage_keys = ("idea", "research", "script", "storyboard", "assets", "edit", "export")
+            for field in ("notes", "approved", "stage_status"):
+                if field in project and not isinstance(project[field], dict):
+                    project[field] = {}
+            if isinstance(project.get("notes"), dict):
+                project["notes"] = {k: (v if isinstance(v, str) else "") for k, v in project["notes"].items() if k in stage_keys}
+            if isinstance(project.get("approved"), dict):
+                project["approved"] = {k: (v if isinstance(v, bool) else False) for k, v in project["approved"].items() if k in stage_keys}
+            if isinstance(project.get("stage_status"), dict):
+                project["stage_status"] = {k: (v if isinstance(v, str) else "Needs review") for k, v in project["stage_status"].items() if k in stage_keys}
             projects.append(project)
         except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError):
             continue
