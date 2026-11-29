@@ -4,7 +4,7 @@ from studio_i18n import setup_language, tr
 import subprocess
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, parse_ffmpeg_duration, validate_trim_range, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, parse_ffmpeg_duration, validate_trim_range, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history
 
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
 locale = setup_language()
@@ -64,11 +64,21 @@ if "timeline_video" not in st.session_state:
     st.session_state.timeline_video = []
 if "timeline_audio" not in st.session_state:
     st.session_state.timeline_audio = []
+if "timeline_undo" not in st.session_state:
+    st.session_state.timeline_undo = []
+if "timeline_redo" not in st.session_state:
+    st.session_state.timeline_redo = []
+
+def checkpoint_timeline():
+    push_timeline_history(st.session_state.timeline_undo, st.session_state.timeline_redo, st.session_state.timeline_video, 50)
+
+
 for legacy_index, legacy_clip in enumerate(st.session_state.timeline_video):
     legacy_clip.setdefault("clip_id", f"legacy-{legacy_index}-{legacy_clip.get('name', 'clip')}")
 
 def move_clip(index, direction):
     try:
+        checkpoint_timeline()
         st.session_state.timeline_video = reorder_timeline_clip(
             st.session_state.timeline_video, index, direction
         )
@@ -183,6 +193,18 @@ st.markdown('<div class="zenith-status"><span>● '+tr("وضعیت: آماده",
 
 st.divider()
 st.subheader(tr("۲ — تنظیمات کلیپ و ابزارهای تدوین", "2 — Clip controls and editing tools"))
+history_cols = st.columns([1, 1, 4])
+if history_cols[0].button("↶ Undo", key="timeline_undo_button", disabled=not st.session_state.timeline_undo):
+    st.session_state.timeline_video = undo_timeline_history(st.session_state.timeline_undo, st.session_state.timeline_redo, st.session_state.timeline_video)
+    st.session_state["monitor_clip"] = min(int(st.session_state.get("monitor_clip", 0)), max(0, len(st.session_state.timeline_video)-1))
+    st.session_state["timeline_notice"] = tr("آخرین تغییر تایم‌لاین برگردانده شد.", "Last timeline edit undone.")
+    st.rerun()
+if history_cols[1].button("↷ Redo", key="timeline_redo_button", disabled=not st.session_state.timeline_redo):
+    st.session_state.timeline_video = redo_timeline_history(st.session_state.timeline_undo, st.session_state.timeline_redo, st.session_state.timeline_video)
+    st.session_state["monitor_clip"] = min(int(st.session_state.get("monitor_clip", 0)), max(0, len(st.session_state.timeline_video)-1))
+    st.session_state["timeline_notice"] = tr("تغییر تایم‌لاین دوباره اعمال شد.", "Timeline edit redone.")
+    st.rerun()
+history_cols[2].caption(tr("Undo/Redo تا ۵۰ مرحله برای عملیات ویرایش کلیپ؛ فایل‌های رسانه‌ای اصلی بدون کپی‌کردن در تاریخچه نگه داشته می‌شوند.", "Up to 50 clip-edit history steps. Media objects are referenced, not duplicated."))
 if st.session_state.timeline_video:
     st.markdown('<div class="zenith-panel-title">✦ QUICK CLIP CONTROL / کنترل سریع کلیپ</div>', unsafe_allow_html=True)
     quick_idx = st.selectbox(
@@ -197,19 +219,24 @@ if st.session_state.timeline_video:
     quick_cols = st.columns([1.25, 1, 1, 1, 1, 1, 1])
     quick_cols[0].metric(tr("شروع فعلی", "Current start"), f'{current_start:.2f}s')
     if quick_cols[1].button("−0.5s", key="quick_move_half_left", help=tr("نیم ثانیه به عقب", "Move half a second earlier")):
+        checkpoint_timeline()
         quick_clip["start"] = max(0.0, current_start - 0.5)
         st.rerun()
     if quick_cols[2].button("+0.5s", key="quick_move_half_right", help=tr("نیم ثانیه به جلو", "Move half a second later")):
+        checkpoint_timeline()
         quick_clip["start"] = current_start + 0.5
         st.rerun()
     if quick_cols[3].button("−1f", key="quick_move_frame_left", help=tr("یک فریم به عقب", "Move one frame earlier")):
+        checkpoint_timeline()
         quick_clip["start"] = max(0.0, current_start - 1/30)
         st.rerun()
     if quick_cols[4].button("+1f", key="quick_move_frame_right", help=tr("یک فریم به جلو", "Move one frame later")):
+        checkpoint_timeline()
         quick_clip["start"] = current_start + 1/30
         st.rerun()
     if quick_cols[5].button(tr("روی نشانگر", "To playhead"), key="quick_move_to_playhead",
                             help=tr("ابتدای کلیپ را دقیقاً روی نشانگر پخش قرار بده", "Align the clip start exactly with the playhead")):
+        checkpoint_timeline()
         quick_clip["start"] = float(st.session_state.get("timeline_playhead", 0.0))
         st.rerun()
     if quick_cols[6].button(tr("مانیتور", "Monitor"), key="quick_load_monitor"):
@@ -229,6 +256,7 @@ for i, clip in enumerate(st.session_state.timeline_video):
         for nudge_col, (field, delta, label) in zip(nudge_cols[1:], nudge_actions):
             if nudge_col.button(label, key=f"nudge_{field}_{delta}_{clip['clip_id']}"):
                 from timeline import adjust_clip_edit
+                checkpoint_timeline()
                 adjusted = adjust_clip_edit(clip, field, delta, 30)
                 clip.update(adjusted)
                 st.session_state[trim_in_key] = adjusted["trim_in"]
@@ -254,6 +282,7 @@ for i, clip in enumerate(st.session_state.timeline_video):
         ):
             try:
                 proposed = float(st.session_state.get(start_key, clip.get("start", 0.0)))
+                checkpoint_timeline()
                 snapped = snap_clip_start(st.session_state.timeline_video, i, proposed, 0.15)
                 clip.update(snapped)
                 st.session_state[start_key] = float(snapped["start"])
@@ -283,6 +312,7 @@ for i, clip in enumerate(st.session_state.timeline_video):
             disabled=not can_split_here,
             help=tr("نشانگر پخش باید داخل همین کلیپ باشد.", "The playhead must be inside this clip."),
         ):
+            checkpoint_timeline()
             left_segment, right_segment = split_clip_at_playhead(clip, playhead)
             st.session_state.timeline_video[i:i+1] = [left_segment, right_segment]
             st.session_state["monitor_clip"] = i
@@ -299,6 +329,7 @@ for i, clip in enumerate(st.session_state.timeline_video):
                     "Create a separate clip instance using the same media and trim at the end of the timeline."),
         ):
             try:
+                checkpoint_timeline()
                 st.session_state.timeline_video = duplicate_timeline_clip(st.session_state.timeline_video, i)
                 st.session_state["pending_timeline_selection"] = len(st.session_state.timeline_video) - 1
                 st.session_state["timeline_notice"] = tr("کلیپ کپی شد و در انتهای تایم‌لاین قرار گرفت.", "Clip duplicated at the end of the timeline.")
@@ -307,6 +338,7 @@ for i, clip in enumerate(st.session_state.timeline_video):
                 st.error(tr("کپی کلیپ انجام نشد: ", "Clip duplication failed: ") + str(exc))
         delete_cols = st.columns(2)
         if delete_cols[0].button(tr("حذف معمولی", "Delete"), key=f"delete{clip['clip_id']}"):
+            checkpoint_timeline()
             st.session_state.timeline_video.pop(i)
             st.session_state["monitor_clip"] = max(0, min(i, len(st.session_state.timeline_video) - 1))
             st.rerun()
@@ -314,6 +346,7 @@ for i, clip in enumerate(st.session_state.timeline_video):
                                  help=tr("این کلیپ حذف می‌شود و کلیپ‌های بعدی به‌اندازه مدت آن به چپ می‌آیند؛ فاصله‌های دیگر حفظ می‌شوند.",
                                          "Remove this clip and shift later clips left by its duration, preserving other gaps.")):
             try:
+                checkpoint_timeline()
                 st.session_state.timeline_video = ripple_delete_timeline_clip(st.session_state.timeline_video, i)
                 st.session_state["monitor_clip"] = max(0, min(i, len(st.session_state.timeline_video) - 1))
                 st.rerun()
