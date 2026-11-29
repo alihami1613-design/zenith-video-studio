@@ -72,6 +72,31 @@ def save_streaming_response(response, destination, max_bytes, chunk_size=1024 * 
         raise
 
 
+def probe_media_duration(ffmpeg, path, timeout=90):
+    """Return media duration only when FFmpeg successfully probes the complete input."""
+    import math
+    import re
+
+    result = subprocess.run(
+        [ffmpeg, "-i", str(path), "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+    diagnostic = (result.stderr or "") + "\n" + (result.stdout or "")
+    if result.returncode != 0:
+        detail = diagnostic[-1200:].strip() or "FFmpeg returned a non-zero exit status."
+        raise ValueError(f"Media probe failed: {detail}")
+    match = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", diagnostic)
+    if not match:
+        raise ValueError("Media duration could not be detected.")
+    hours, minutes, seconds = match.groups()
+    duration = int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError("Media duration must be a positive finite value.")
+    return duration
+
+
 def validate_output_file(path, ffmpeg=None, timeout=900):
     """Reject missing, empty, or undecodable render artifacts before preview/download."""
     output = Path(path)
