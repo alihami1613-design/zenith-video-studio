@@ -28,7 +28,13 @@ def load_projects(data_dir):
     if not directory.exists():
         return []
     projects = []
-    for path in sorted(directory.glob("*.json"), key=lambda item: item.stat().st_mtime, reverse=True):
+    def modified_time(path):
+        try:
+            return path.stat().st_mtime
+        except OSError:
+            return 0
+
+    for path in sorted(directory.glob("*.json"), key=modified_time, reverse=True):
         try:
             if not path.is_file() or path.stat().st_size > MAX_PROJECT_FILE_BYTES:
                 continue
