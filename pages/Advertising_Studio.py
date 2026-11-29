@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 import imageio_ffmpeg
-from download_utils import DownloadTooLargeError, save_streaming_response, save_bounded_fileobj, safe_file_suffix, validate_output_file
+from download_utils import DownloadTooLargeError, save_streaming_response, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_file
 import streamlit as st
 from studio_theme import apply_theme
 from studio_i18n import setup_language, tr
@@ -285,6 +285,9 @@ if st.button(tr("✨ ساخت تیزر تبلیغاتی", "✨ Render advertisin
                 src = work / f"input_{i}{suffix}"
                 dst = work / f"clip_{i:02d}.mp4"
                 save_bounded_fileobj(uploaded, src, MAX_AD_MEDIA_BYTES)
+                if asset_type == "photo":
+                    image_width, image_height = validate_image_file(src)
+                    status.caption(f"تصویر معتبر: {image_width}×{image_height} پیکسل")
 
                 vf = f"scale={output_w}:{output_h}:force_original_aspect_ratio=increase,crop={output_w}:{output_h},setsar=1,fps=24,eq=contrast=1.06:saturation=1.10:brightness=0.005"
                 strength = vfx_strength / 100.0
