@@ -1769,14 +1769,19 @@ CLIP_WIDGET_KEY_PREFIXES = (
 
 
 def prune_clip_widget_state(session_state, active_clip_ids) -> int:
-    """Drop widget state belonging to video clips no longer in the timeline."""
+    """Drop widget state belonging to removed UUID-backed video clips only."""
     active_ids = {str(clip_id) for clip_id in active_clip_ids}
     removed = 0
     for key in list(session_state.keys()):
         key_text = str(key)
         if not key_text.startswith(CLIP_WIDGET_KEY_PREFIXES):
             continue
-        if not any(key_text.endswith(str(clip_id)) for clip_id in active_ids):
+        # Clip IDs are UUID hex strings. Requiring that exact suffix prevents
+        # broad prefixes such as "up" from deleting unrelated page state.
+        candidate_id = key_text[-32:]
+        if len(candidate_id) != 32 or any(char not in "0123456789abcdef" for char in candidate_id):
+            continue
+        if candidate_id not in active_ids:
             session_state.pop(key, None)
             removed += 1
     return removed
