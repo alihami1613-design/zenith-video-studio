@@ -1811,3 +1811,10 @@ def test_srt_ass_color_options_and_validation():
     ass=srt_to_ass_content(srt,duration=2,primary_color="#12AB34",outline_color="#FF0080")
     assert "&H0034AB12" in ass and "&H008000FF" in ass
     with pytest.raises(ValueError): srt_to_ass_content(srt,duration=2,primary_color="red")
+
+
+def test_srt_bold_style_option():
+    from timeline import srt_to_ass_content
+    srt = "1\n00:00:00,000 --> 00:00:01,000\nBold"
+    assert ",1,0,0,0,100,100" in srt_to_ass_content(srt,duration=2,bold=True)
+    assert ",0,0,0,0,100,100" in srt_to_ass_content(srt,duration=2,bold=False)
