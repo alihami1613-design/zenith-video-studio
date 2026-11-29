@@ -1668,3 +1668,18 @@ def test_video_reframe_filter_zoom_and_pan():
     for args in ((0.4, 0, 0), (2.6, 0, 0), (1.2, 1.1, 0), (1.2, 0, -1.1), (1.2, 0, 0, 0, 720)):
         with pytest.raises(ValueError):
             build_video_reframe_filter(*args)
+
+
+def test_build_export_canvas_filter_validates_portrait_landscape_and_square():
+    import pytest
+    from timeline import build_export_canvas_filter
+
+    assert build_export_canvas_filter(1280, 720) == (
+        "scale=1280:720:force_original_aspect_ratio=decrease,"
+        "pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30"
+    )
+    assert "scale=720:1280" in build_export_canvas_filter(720, 1280)
+    assert "scale=1080:1080" in build_export_canvas_filter(1080, 1080)
+    for args in ((63, 720), (1280, 4097), (1279, 720), (1280, 720, 0), (1280, 720, 121)):
+        with pytest.raises(ValueError):
+            build_export_canvas_filter(*args)
