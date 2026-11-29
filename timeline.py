@@ -968,3 +968,20 @@ def build_audio_bus_balance_filter(enabled: bool = True, balance: float = 0.0) -
     if not enabled:
         return None
     return f"stereotools=balance={balance:.6f}"
+
+
+def build_audio_bus_polarity_filter(enabled: bool = True, invert_left: bool = False,
+                                    invert_right: bool = False) -> str | None:
+    """Invert the polarity of selected channels on a summed stereo audio bus."""
+    if not enabled or not (invert_left or invert_right):
+        return None
+    left = "-1*c0" if invert_left else "c0"
+    right = "-1*c1" if invert_right else "c1"
+    return f"pan=stereo|c0={left}|c1={right}"
+
+
+def build_audio_bus_mono_compatibility_filter(enabled: bool = True) -> str | None:
+    """Fold stereo to a centered dual-mono signal for mono-compatibility output."""
+    if not enabled:
+        return None
+    return "pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1"
