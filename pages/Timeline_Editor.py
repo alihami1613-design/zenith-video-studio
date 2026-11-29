@@ -458,9 +458,19 @@ if st.session_state.timeline_video:
 st.subheader(tr("۵ — میکس چندلایه صدا", "5 — Multitrack audio mix"))
 audio_state_before = timeline_edit_state()
 video_gain=st.slider(tr("صدای کلیپ‌های اصلی", "Original clip volume"),0.0,2.0,1.0,.1,key="video_gain")
+compressor_enabled=st.checkbox(tr("فعال‌سازی کمپرسور خروجی", "Enable output compressor"),value=False,key="mix_compressor_enabled")
+comp_cols=st.columns(3)
+compressor_threshold=comp_cols[0].slider(tr("آستانه (dB)", "Threshold (dB)"),-60.0,0.0,-18.0,1.0,key="mix_comp_threshold",disabled=not compressor_enabled)
+compressor_ratio=comp_cols[1].slider(tr("نسبت فشرده‌سازی", "Compression ratio"),1.0,20.0,3.0,0.5,key="mix_comp_ratio",disabled=not compressor_enabled)
+compressor_attack=comp_cols[2].slider(tr("حمله (ms)", "Attack (ms)"),0.1,200.0,20.0,0.1,key="mix_comp_attack",disabled=not compressor_enabled)
+comp_cols2=st.columns(3)
+compressor_release=comp_cols2[0].slider(tr("رهاسازی (ms)", "Release (ms)"),1.0,2000.0,250.0,1.0,key="mix_comp_release",disabled=not compressor_enabled)
+compressor_makeup=comp_cols2[1].slider(tr("جبران Gain (dB)", "Makeup gain (dB)"),-12.0,24.0,0.0,0.5,key="mix_comp_makeup",disabled=not compressor_enabled)
+compressor_knee=comp_cols2[2].slider(tr("نرمی زانو", "Knee softness"),1.0,8.0,2.0,0.5,key="mix_comp_knee",disabled=not compressor_enabled)
+st.caption(tr("کمپرسور فقط هنگام فعال‌سازی روی میکس نهایی اعمال می‌شود؛ برای جلوگیری از تغییر ناخواسته صدا، پیش‌فرض خاموش است.", "The compressor is applied to the final mix only when enabled; it is off by default to avoid unintended sound changes."))
 limiter_enabled=st.checkbox(tr("محافظت از پیک خروجی (Limiter)", "Protect output peaks (Limiter)"),value=True,key="mix_limiter_enabled")
 limiter_ceiling=st.slider(tr("سقف پیک خروجی", "Output peak ceiling"),0.10,1.00,0.95,0.01,key="mix_limiter_ceiling",disabled=not limiter_enabled)
-st.caption(tr("Limiter پیک‌های لحظه‌ای را محدود می‌کند؛ جایگزین میکس و تنظیم صحیح Gain نیست.", "The limiter controls transient peaks; it does not replace proper gain staging."))
+st.caption(tr("Limiter پس از کمپرسور قرار می‌گیرد و پیک‌های باقی‌مانده را محدود می‌کند.", "The limiter follows compression and controls remaining peaks."))
 audio_tracks=[]
 for audio_idx, audio_item in enumerate(st.session_state.timeline_audio):
     with st.expander(f"A{audio_idx+1} · {audio_item['name']}", expanded=(audio_idx==0)):
@@ -739,9 +749,12 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     filter_parts.append(chain)
                     mix_labels.append(label)
                 mix_inputs="".join(f"[{label}]" for label in mix_labels)
-                from timeline import build_limiter_filter
+                from timeline import build_compressor_filter, build_limiter_filter
+                compressor_filter=build_compressor_filter(compressor_enabled,compressor_threshold,compressor_ratio,compressor_attack,compressor_release,compressor_makeup,compressor_knee)
                 limiter_filter=build_limiter_filter(limiter_enabled,limiter_ceiling)
                 mix_filter=f"{mix_inputs}amix=inputs={len(mix_labels)}:duration=longest:dropout_transition=0:normalize=0"
+                if compressor_filter:
+                    mix_filter += "," + compressor_filter
                 if limiter_filter:
                     mix_filter += "," + limiter_filter
                 filter_parts.append(mix_filter+"[aout]")
@@ -757,13 +770,16 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     detail=(rr.stderr or "unknown")[-1600:]
                     raise RuntimeError(f"{tr('ترکیب چندلایه صدا ناموفق شد', 'Multitrack audio mix failed')}: {detail}")
                 final=mixed
-            elif limiter_enabled:
-                from timeline import build_limiter_filter
+            elif compressor_enabled or limiter_enabled:
+                from timeline import build_compressor_filter, build_limiter_filter
+                compressor_filter=build_compressor_filter(compressor_enabled,compressor_threshold,compressor_ratio,compressor_attack,compressor_release,compressor_makeup,compressor_knee)
                 limiter_filter=build_limiter_filter(limiter_enabled,limiter_ceiling)
-                protected=td/"ZENITH_limited_output.mp4"
+                audio_filters=[item for item in (compressor_filter,limiter_filter) if item]
+                output_audio_filter=",".join(audio_filters)
+                protected=td/"ZENITH_audio_processed_output.mp4"
                 rr=subprocess.run(
                     [ffmpeg,"-y","-i",str(final),"-map","0:v:0","-map","0:a:0?",
-                     "-af",limiter_filter,"-c:v","copy","-c:a","aac","-b:a","192k",
+                     "-af",output_audio_filter,"-c:v","copy","-c:a","aac","-b:a","192k",
                      "-ar","44100","-ac","2","-movflags","+faststart",str(protected)],
                     capture_output=True,text=True,timeout=600,
                 )
