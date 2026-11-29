@@ -1860,10 +1860,10 @@ def test_subtitle_ass_burn_in_executes_with_ffmpeg(tmp_path):
 
     ass_path = tmp_path / "ZENITH subtitle integration.ass"
     ass_path.write_text(
-        srt_to_ass_content("1\\n00:00:00,000 --> 00:00:00,800\\nSubtitle integration", duration=1),
+        srt_to_ass_content("1\n00:00:00,000 --> 00:00:00,800\nSubtitle integration", duration=1),
         encoding="utf-8",
     )
-    escaped_path = str(ass_path).replace("\\\\", "/").replace(":", "\\\\:").replace("'", "\\\\'")
+    escaped_path = str(ass_path).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
     result = subprocess.run(
         [
             ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
