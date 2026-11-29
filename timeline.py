@@ -192,12 +192,44 @@ def parse_loudnorm_stats(stderr: str) -> dict:
             "true_peak_dbtp": float(payload["input_tp"]),
             "loudness_range_lu": float(payload["input_lra"]),
             "threshold_lufs": float(payload["input_thresh"]),
+            "target_offset_lu": float(payload["target_offset"]),
         }
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         raise ValueError("FFmpeg loudnorm measurement data is incomplete or invalid.") from exc
     if not all(math.isfinite(value) for value in values.values()):
         raise ValueError("FFmpeg loudnorm measurement values must be finite.")
     return values
+
+
+def build_two_pass_loudnorm_filter(stats: dict, target_lufs: float = -14.0,
+                                    target_true_peak: float = -1.0,
+                                    target_lra: float = 11.0) -> str:
+    """Build FFmpeg's second-pass loudnorm filter from a prior measurement."""
+    targets = [float(target_lufs), float(target_true_peak), float(target_lra)]
+    if not all(math.isfinite(value) for value in targets):
+        raise ValueError("Loudness targets must be finite.")
+    if not -36.0 <= targets[0] <= -5.0:
+        raise ValueError("Target integrated loudness must be between -36 and -5 LUFS.")
+    if not -9.0 <= targets[1] <= 0.0:
+        raise ValueError("Target true peak must be between -9 and 0 dBTP.")
+    if not 1.0 <= targets[2] <= 20.0:
+        raise ValueError("Target loudness range must be between 1 and 20 LU.")
+    required = ("integrated_lufs", "true_peak_dbtp", "loudness_range_lu",
+                "threshold_lufs", "target_offset_lu")
+    try:
+        measured = {key: float(stats[key]) for key in required}
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("Complete first-pass loudness measurements are required.") from exc
+    if not all(math.isfinite(value) for value in measured.values()):
+        raise ValueError("Measured loudness values must be finite.")
+    return (
+        f"loudnorm=I={targets[0]:.2f}:TP={targets[1]:.2f}:LRA={targets[2]:.2f}:"
+        f"measured_I={measured['integrated_lufs']:.6f}:"
+        f"measured_TP={measured['true_peak_dbtp']:.6f}:"
+        f"measured_LRA={measured['loudness_range_lu']:.6f}:"
+        f"measured_thresh={measured['threshold_lufs']:.6f}:"
+        f"offset={measured['target_offset_lu']:.6f}:linear=true:print_format=summary"
+    )
 
 def build_limiter_filter(enabled: bool = True, ceiling: float = 0.95) -> str | None:
     """Return a validated FFmpeg limiter filter, or None when protection is disabled."""
