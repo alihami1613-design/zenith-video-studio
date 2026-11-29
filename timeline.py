@@ -22,6 +22,17 @@ def ffmpeg_has_video_stream(diagnostic: str) -> bool:
     )
 
 
+
+def ffmpeg_has_audio_stream(diagnostic: str) -> bool:
+    """Return whether FFmpeg input diagnostics describe at least one audio stream."""
+    import re
+
+    return any(
+        "Stream #" in line and re.search(r"\\bAudio:", line, re.IGNORECASE)
+        for line in (diagnostic or "").splitlines()
+    )
+
+
 def parse_ffmpeg_duration(stderr: str) -> float | None:
     """Extract the container duration reported by ffmpeg, or return None."""
     import re
