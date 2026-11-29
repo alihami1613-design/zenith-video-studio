@@ -887,3 +887,40 @@ def test_build_noise_gate_filter_rejects_invalid_values():
             pass
         else:
             raise AssertionError(f"Invalid noise gate setting was accepted: {kwargs}")
+
+
+
+def test_parametric_eq_builds_three_peaking_bands_and_supports_disabled():
+    from timeline import build_parametric_eq_filter
+
+    assert build_parametric_eq_filter(enabled=False) is None
+    assert build_parametric_eq_filter(True, 100, 3, 1.2, 1200, -2.5, 0.8, 9000, 1, 2) == (
+        "equalizer=f=100.00:t=q:w=1.200:g=3.00,"
+        "equalizer=f=1200.00:t=q:w=0.800:g=-2.50,"
+        "equalizer=f=9000.00:t=q:w=2.000:g=1.00"
+    )
+
+
+def test_parametric_eq_omits_zero_gain_bands_without_changing_audio():
+    from timeline import build_parametric_eq_filter
+
+    assert build_parametric_eq_filter(True) == "anull"
+    result = build_parametric_eq_filter(True, 100, 0, 1, 1000, 4, 1, 8000, 0, 1)
+    assert result == "equalizer=f=1000.00:t=q:w=1.000:g=4.00"
+
+
+def test_parametric_eq_rejects_invalid_frequency_gain_and_q():
+    from timeline import build_parametric_eq_filter
+
+    invalid = (
+        {"low_freq": 19}, {"mid_freq": 20001}, {"high_freq": float("nan")},
+        {"low_gain_db": -18.1}, {"mid_gain_db": 18.1},
+        {"high_q": 0.09}, {"low_q": 10.1}, {"mid_gain_db": float("inf")},
+    )
+    for kwargs in invalid:
+        try:
+            build_parametric_eq_filter(**kwargs)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Invalid parametric EQ setting was accepted: {kwargs}")
