@@ -4,7 +4,7 @@ from studio_i18n import setup_language, tr
 import subprocess
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip
 
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
 locale = setup_language()
@@ -66,16 +66,12 @@ for legacy_index, legacy_clip in enumerate(st.session_state.timeline_video):
     legacy_clip.setdefault("clip_id", f"legacy-{legacy_index}-{legacy_clip.get('name', 'clip')}")
 
 def move_clip(index, direction):
-    clips = st.session_state.timeline_video
-    target = index + direction
-    if 0 <= target < len(clips):
-        clips[index], clips[target] = clips[target], clips[index]
-        # Keep a simple sequential timeline after reordering.
-        cursor = 0.0
-        for item in clips:
-            item["start"] = cursor
-            item["duration"] = max(.1, float(item.get("trim_out", 5))-float(item.get("trim_in", 0)))
-            cursor += item["duration"]
+    try:
+        st.session_state.timeline_video = reorder_timeline_clip(
+            st.session_state.timeline_video, index, direction
+        )
+    except ValueError as exc:
+        st.warning(tr("جابه‌جایی انجام نشد: ", "Clip move blocked: ") + str(exc))
 
 st.subheader(tr("۱ — وارد کردن رسانه", "1 — Import media"))
 videos = st.file_uploader(tr("ویدئوها (V1)", "Videos (V1)"), type=["mp4","mov","mkv","avi","webm"], accept_multiple_files=True, key="tl_v")
