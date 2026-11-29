@@ -1642,7 +1642,7 @@ def validate_title_overlay(title: str, start: float, end: float, timeline_durati
             "opacity": opacity, "position": position}
 
 
-def srt_to_ass_content(srt_text: str, font_size: int = 36, position: str = "bottom", duration: float | None = None, offset: float = 0.0, play_res_x: int = 1920, play_res_y: int = 1080) -> str:
+def srt_to_ass_content(srt_text: str, font_size: int = 36, position: str = "bottom", duration: float | None = None, offset: float = 0.0, play_res_x: int = 1920, play_res_y: int = 1080, primary_color: str = "#FFFFFF", outline_color: str = "#000000") -> str:
     """Convert basic SRT cues into a styled ASS subtitle file, validating cue timing."""
     import re
     font_size = int(font_size)
@@ -1650,6 +1650,11 @@ def srt_to_ass_content(srt_text: str, font_size: int = 36, position: str = "bott
         raise ValueError("Invalid subtitle style settings.")
     if duration is not None and (not math.isfinite(float(duration)) or float(duration) <= 0):
         raise ValueError("Timeline duration must be positive and finite.")
+    def ass_color(hex_color):
+        if not isinstance(hex_color,str) or not re.fullmatch(r"#[0-9A-Fa-f]{6}",hex_color): raise ValueError("Invalid subtitle color.")
+        rr,gg,bb=(int(hex_color[i:i+2],16) for i in (1,3,5))
+        return f"&H00{bb:02X}{gg:02X}{rr:02X}"
+    primary_ass=ass_color(primary_color); outline_ass=ass_color(outline_color)
     play_res_x, play_res_y = int(play_res_x), int(play_res_y)
     if play_res_x < 1 or play_res_y < 1 or play_res_x > 8192 or play_res_y > 8192:
         raise ValueError("Invalid subtitle resolution.")
@@ -1678,5 +1683,5 @@ def srt_to_ass_content(srt_text: str, font_size: int = 36, position: str = "bott
     align={"bottom":2,"center":5,"top":8}[position]
     def fmt(t):
         cs=int(round(t*100)); return f"{int(cs//360000):01d}:{int((cs//6000)%60):02d}:{int((cs//100)%60):02d}.{cs%100:02d}"
-    header=f"""[Script Info]\nScriptType: v4.00+\nPlayResX: {play_res_x}\nPlayResY: {play_res_y}\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,{font_size},&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,2,1,{align},60,60,45,1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"""
+    header=f"""[Script Info]\nScriptType: v4.00+\nPlayResX: {play_res_x}\nPlayResY: {play_res_y}\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,{font_size},{primary_ass},&H000000FF,{outline_ass},&H64000000,0,0,0,0,100,100,0,0,1,2,1,{align},60,60,45,1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"""
     return header+"".join(f"Dialogue: 0,{fmt(a)},{fmt(b)},Default,,0,0,0,,{t}\n" for a,b,t in cues)
