@@ -349,6 +349,21 @@ with right_panel:
             float(active.get("reframe_pan_y", 0.0)), 0.05,
             key=f"clip_reframe_pan_y_{active_id}"
         )
+        active["motion_enabled"] = st.checkbox(tr("حرکت تدریجی تصویر", "Animate motion"), bool(active.get("motion_enabled", False)), key=f"motion_enabled_{active_id}")
+        if active["motion_enabled"]:
+            motion_cols = st.columns(2)
+            active["motion_start_zoom"] = motion_cols[0].slider(tr("زوم شروع", "Start zoom"), 0.5, 2.5, float(active.get("motion_start_zoom", 1.0)), 0.05, key=f"motion_sz_{active_id}")
+            active["motion_end_zoom"] = motion_cols[1].slider(tr("زوم پایان", "End zoom"), 0.5, 2.5, float(active.get("motion_end_zoom", 1.2)), 0.05, key=f"motion_ez_{active_id}")
+            motion_pan = st.columns(4)
+            active["motion_start_pan_x"] = motion_pan[0].slider(tr("X شروع", "Start X"), -1.0, 1.0, float(active.get("motion_start_pan_x", 0.0)), 0.05, key=f"motion_sx_{active_id}")
+            active["motion_end_pan_x"] = motion_pan[1].slider(tr("X پایان", "End X"), -1.0, 1.0, float(active.get("motion_end_pan_x", 0.0)), 0.05, key=f"motion_ex_{active_id}")
+            active["motion_start_pan_y"] = motion_pan[2].slider(tr("Y شروع", "Start Y"), -1.0, 1.0, float(active.get("motion_start_pan_y", 0.0)), 0.05, key=f"motion_sy_{active_id}")
+            active["motion_end_pan_y"] = motion_pan[3].slider(tr("Y پایان", "End Y"), -1.0, 1.0, float(active.get("motion_end_pan_y", 0.0)), 0.05, key=f"motion_ey_{active_id}")
+            st.caption(tr("حرکت در خروجی نهایی اعمال می‌شود، پیش‌نمایش مانیتور ثابت است.", "Animation applies during export; monitor preview is a still frame."))
+        fade_cols = st.columns(2)
+        max_fade = max(0.1, min(5.0, float(active.get("duration", 5.0))/2))
+        active["fade_in_video"] = fade_cols[0].slider(tr("فید ورود (ثانیه)", "Video fade-in (sec)"), 0.0, max_fade, float(active.get("fade_in_video", 0.0)), 0.1, key=f"fade_in_video_{active_id}")
+        active["fade_out_video"] = fade_cols[1].slider(tr("فید خروج (ثانیه)", "Video fade-out (sec)"), 0.0, max_fade, float(active.get("fade_out_video", 0.0)), 0.1, key=f"fade_out_video_{active_id}")
 
 
 
@@ -1266,6 +1281,10 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         lut_path = td / f"clip_{i}_grade.cube"
                         lut_path.write_bytes(c["lut_data"])
                         clip_export_filter += "," + build_lut3d_filter(str(lut_path))
+                    from timeline import build_video_fade_filter
+                    clip_fade = build_video_fade_filter(length, float(c.get("fade_in_video", 0.0)), float(c.get("fade_out_video", 0.0)))
+                    if clip_fade:
+                        clip_export_filter += "," + clip_fade
                     cmd += ["-vf",clip_export_filter,"-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2","-shortest","-movflags","+faststart",str(seg)]
                 rr=subprocess.run(cmd,capture_output=True,text=True,timeout=300)
                 if rr.returncode or not seg.exists():
