@@ -264,6 +264,34 @@ def build_noise_gate_filter(enabled: bool = True, threshold_db: float = -42.0,
             f"range={range_gain:.10f}:knee={knee:.4f}:"
             "detection=rms:link=average")
 
+
+def build_parametric_eq_filter(enabled: bool = True,
+                               low_freq: float = 120.0, low_gain_db: float = 0.0, low_q: float = 1.0,
+                               mid_freq: float = 1000.0, mid_gain_db: float = 0.0, mid_q: float = 1.0,
+                               high_freq: float = 8000.0, high_gain_db: float = 0.0, high_q: float = 1.0) -> str | None:
+    """Build a three-band parametric peaking EQ for FFmpeg, with validated Hz/dB/Q controls."""
+    bands = [
+        (float(low_freq), float(low_gain_db), float(low_q)),
+        (float(mid_freq), float(mid_gain_db), float(mid_q)),
+        (float(high_freq), float(high_gain_db), float(high_q)),
+    ]
+    for frequency, gain, q_value in bands:
+        if not all(math.isfinite(value) for value in (frequency, gain, q_value)):
+            raise ValueError("Parametric EQ settings must be finite numbers.")
+        if not 20.0 <= frequency <= 20000.0:
+            raise ValueError("EQ frequency must be between 20 and 20000 Hz.")
+        if not -18.0 <= gain <= 18.0:
+            raise ValueError("EQ gain must be between -18 and 18 dB.")
+        if not 0.1 <= q_value <= 10.0:
+            raise ValueError("EQ Q must be between 0.1 and 10.")
+    if not enabled:
+        return None
+    return ",".join(
+        f"equalizer=f={frequency:.2f}:t=q:w={q_value:.3f}:g={gain:.2f}"
+        for frequency, gain, q_value in bands
+        if abs(gain) > 1e-9
+    ) or "anull"
+
 def build_compressor_filter(enabled: bool = True, threshold_db: float = -18.0,
                             ratio: float = 3.0, attack_ms: float = 20.0,
                             release_ms: float = 250.0, makeup_db: float = 0.0,
