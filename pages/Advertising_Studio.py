@@ -501,7 +501,7 @@ if st.button(tr("✨ ساخت تیزر تبلیغاتی", "✨ Render advertisin
 
             status.write("رندر نهایی تیزر در حال انجام است ...")
             run_ffmpeg(cmd, timeout=1200)
-            output_size = validate_output_file(final)
+            output_size = validate_output_file(final, ffmpeg=ffmpeg)
             progress.progress(100)
             status.success(f"تیزر آماده شد. حجم فایل: {output_size/(1024*1024):.1f} مگابایت")
             st.video(str(final))
