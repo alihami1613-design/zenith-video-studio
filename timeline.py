@@ -986,7 +986,7 @@ def build_audio_bus_balance_filter(enabled: bool = True, balance: float = 0.0) -
         raise ValueError("Audio bus balance must be between -1 and 1.")
     if not enabled:
         return None
-    return f"stereotools=balance={balance:.6f}"
+    return f"stereotools=balance_out={balance:.6f}"
 
 
 def build_audio_bus_polarity_filter(enabled: bool = True, invert_left: bool = False,
