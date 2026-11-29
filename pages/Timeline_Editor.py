@@ -1141,6 +1141,7 @@ subtitle_position = st.selectbox(tr("جایگاه زیرنویس", "Subtitle pos
 subtitle_offset = st.slider(tr("جابجایی زمانی زیرنویس (ثانیه)", "Subtitle timing offset (seconds)"), -10.0, 10.0, 0.0, 0.1, key="tl_srt_offset")
 subtitle_color = st.color_picker(tr("رنگ زیرنویس", "Subtitle text color"), "#FFFFFF", key="tl_srt_color")
 subtitle_outline_color = st.color_picker(tr("رنگ دورخط زیرنویس", "Subtitle outline color"), "#000000", key="tl_srt_outline_color")
+subtitle_bold = st.checkbox(tr("زیرنویس ضخیم", "Bold subtitles"), value=False, key="tl_srt_bold")
 
 st.markdown("#### " + tr("لایه‌های تصویری مستقل (V2، V3، ...)", "Independent visual layers (V2, V3, ...)"))
 overlay_media = st.file_uploader(
@@ -1549,7 +1550,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
             if subtitle_enabled and subtitle_file:
                 from timeline import srt_to_ass_content
                 timeline_duration=float(transition_plan["total_duration"])
-                ass_content=srt_to_ass_content(subtitle_file.getvalue().decode("utf-8-sig"),subtitle_size,subtitle_position,timeline_duration,subtitle_offset,output_width,output_height,subtitle_color,subtitle_outline_color)
+                ass_content=srt_to_ass_content(subtitle_file.getvalue().decode("utf-8-sig"),subtitle_size,subtitle_position,timeline_duration,subtitle_offset,output_width,output_height,subtitle_color,subtitle_outline_color,subtitle_bold)
                 ass_path=td/"zenith_subtitles.ass"
                 ass_path.write_text(ass_content,encoding="utf-8")
                 ass_escaped=str(ass_path).replace("\\\\","/").replace(":","\\\\:").replace("'","\\\\'")
