@@ -8,7 +8,7 @@ from pathlib import Path
 from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history, set_bounded_cache_item, prune_cache_items
 from streamlit_sortables import sort_items
 from timeline_drag_component import timeline_drag
-from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_fileobj
+from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_fileobj, should_inline_preview, MAX_INLINE_VIDEO_PREVIEW_BYTES, MAX_INLINE_AUDIO_PREVIEW_BYTES
 
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
 
@@ -257,7 +257,11 @@ with center_panel:
         monitor_clip = st.session_state.timeline_video[monitor_idx]
         monitor_local_time=max(0.0,playhead-float(monitor_clip.get("start",0)))
         monitor_source_time=float(monitor_clip.get("trim_in",0))+monitor_local_time
-        st.video(monitor_clip["source"], start_time=int(monitor_source_time))
+        if should_inline_preview(monitor_clip.get("size", 0), MAX_INLINE_VIDEO_PREVIEW_BYTES):
+            st.video(monitor_clip["source"], start_time=int(monitor_source_time))
+        else:
+            st.caption(tr("پیش‌نمایش درون‌صفحه‌ای برای فایل‌های بالای ۱۰۰ مگابایت غیرفعال است تا حافظه حفظ شود؛ فایل همچنان برای تدوین و خروجی در دسترس است.",
+                          "Inline preview is disabled for files over 100 MiB to conserve memory; the source remains available for editing and export."))
     else:
         st.markdown('<div style="height:230px;display:flex;align-items:center;justify-content:center;color:#777;font-size:14px">ZENITH · READY FOR MEDIA</div>', unsafe_allow_html=True)
     st.markdown('</div>', unsafe_allow_html=True)
