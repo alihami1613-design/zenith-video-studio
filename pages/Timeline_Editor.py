@@ -1124,6 +1124,7 @@ subtitle_file = st.file_uploader(tr("فایل زیرنویس .srt", "Subtitle fi
 subtitle_enabled = st.checkbox(tr("افزودن زیرنویس به خروجی", "Burn subtitles into render"), value=False, key="tl_srt_enabled")
 subtitle_size = st.slider(tr("اندازه زیرنویس", "Subtitle size"), 8, 120, 36, key="tl_srt_size")
 subtitle_position = st.selectbox(tr("جایگاه زیرنویس", "Subtitle position"), ["bottom", "center", "top"], format_func=lambda v: {"bottom":tr("پایین","Bottom"),"center":tr("وسط","Center"),"top":tr("بالا","Top")}[v], key="tl_srt_position")
+subtitle_offset = st.slider(tr("جابجایی زمانی زیرنویس (ثانیه)", "Subtitle timing offset (seconds)"), -10.0, 10.0, 0.0, 0.1, key="tl_srt_offset")
 
 st.markdown("#### " + tr("لایه‌های تصویری مستقل (V2، V3، ...)", "Independent visual layers (V2, V3, ...)"))
 overlay_media = st.file_uploader(
@@ -1495,7 +1496,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
             if subtitle_enabled and subtitle_file:
                 from timeline import srt_to_ass_content
                 timeline_duration=float(transition_plan["total_duration"])
-                ass_content=srt_to_ass_content(subtitle_file.getvalue().decode("utf-8-sig"),subtitle_size,subtitle_position,timeline_duration)
+                ass_content=srt_to_ass_content(subtitle_file.getvalue().decode("utf-8-sig"),subtitle_size,subtitle_position,timeline_duration,subtitle_offset)
                 ass_path=td/"zenith_subtitles.ass"
                 ass_path.write_text(ass_content,encoding="utf-8")
                 ass_escaped=str(ass_path).replace("\\\\","/").replace(":","\\\\:").replace("'","\\\\'")
