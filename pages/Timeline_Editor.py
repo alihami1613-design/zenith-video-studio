@@ -1106,6 +1106,16 @@ transition_effect = st.selectbox(
     disabled=(transition_mode == "برش مستقیم"),
 )
 
+st.markdown("#### " + tr("عنوان متنی روی ویدئو", "Text title overlay"))
+title_text = st.text_input(tr("متن عنوان", "Title text"), "", max_chars=500, key="tl_title_text")
+title_cols = st.columns(4)
+title_start = title_cols[0].number_input(tr("شروع عنوان (ثانیه)", "Title start (s)"), min_value=0.0, value=0.0, step=0.5, key="tl_title_start")
+title_end = title_cols[1].number_input(tr("پایان عنوان (ثانیه)", "Title end (s)"), min_value=0.0, value=5.0, step=0.5, key="tl_title_end")
+title_size = title_cols[2].slider(tr("اندازه فونت", "Font size"), 8, 200, 48, key="tl_title_size")
+title_opacity = title_cols[3].slider(tr("شفافیت عنوان (%)", "Title opacity (%)"), 0, 100, 100, key="tl_title_opacity")
+title_position = st.selectbox(tr("جایگاه عنوان", "Title position"), ["center", "top", "bottom"], format_func=lambda v: {"center":tr("وسط","Center"),"top":tr("بالا","Top"),"bottom":tr("پایین","Bottom")}[v], key="tl_title_position")
+title_enabled = st.checkbox(tr("افزودن این عنوان به خروجی", "Include this title in render"), value=False, key="tl_title_enabled")
+
 st.markdown("#### " + tr("لایه‌های تصویری مستقل (V2، V3، ...)", "Independent visual layers (V2, V3, ...)"))
 overlay_media = st.file_uploader(
     tr("فایل‌های لایه تصویری (تصویر یا ویدئو)", "Visual layer files (images or videos)"),
@@ -1429,6 +1439,40 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         detail=(rr.stderr or "unknown")[-1600:]
                         raise RuntimeError(f"{tr('رندر لایه تصویری ناموفق شد','Visual layer render failed')} {visual_no+1}: {detail}")
                     final=layered
+            if title_enabled and title_text.strip():
+                from timeline import validate_title_overlay
+                title_cfg=validate_title_overlay(title_text,title_start,title_end,float(transition_plan["total_duration"]),title_size,title_opacity,title_position)
+                from PIL import Image, ImageDraw, ImageFont
+                title_img=Image.new("RGBA",(output_width,output_height),(0,0,0,0))
+                draw=ImageDraw.Draw(title_img)
+                font_candidates=["DejaVuSans.ttf","Arial.ttf","LiberationSans-Regular.ttf"]
+                title_font=None
+                for candidate in font_candidates:
+                    try:
+                        title_font=ImageFont.truetype(candidate,title_cfg["font_size"])
+                        break
+                    except Exception:
+                        continue
+                if title_font is None: title_font=ImageFont.load_default()
+                lines=title_cfg["text"].splitlines() or [title_cfg["text"]]
+                boxes=[draw.textbbox((0,0),line,font=title_font,stroke_width=1) for line in lines]
+                widths=[b[2]-b[0] for b in boxes]; heights=[b[3]-b[1] for b in boxes]
+                total_h=sum(heights)+max(0,len(lines)-1)*12
+                y0={"top":int(output_height*0.08),"center":(output_height-total_h)//2,"bottom":int(output_height*0.82)-total_h}[title_cfg["position"]]
+                for line,w,h,b in zip(lines,widths,heights,boxes):
+                    x0=(output_width-w)//2
+                    draw.text((x0,y0-b[1]),line,font=title_font,fill=(255,255,255,int(title_cfg["opacity"]*2.55)),stroke_width=2,stroke_fill=(0,0,0,int(title_cfg["opacity"]*1.7)))
+                    y0+=h+12
+                title_png=td/"title_overlay.png"; title_img.save(title_png)
+                title_fade=min(0.6,(title_cfg["end"]-title_cfg["start"])/2)
+                title_filters=[f"[1:v]format=rgba,setpts=PTS-STARTPTS+{title_cfg['start']:.6f}/TB"]
+                if title_fade>0:
+                    title_filters[0]+=f",fade=t=in:st={title_cfg['start']:.3f}:d={title_fade:.3f}:alpha=1,fade=t=out:st={title_cfg['end']-title_fade:.3f}:d={title_fade:.3f}:alpha=1"
+                title_filters[0]+="[tit];[0:v][tit]overlay=0:0:enable='between(t,"+f"{title_cfg['start']:.3f},{title_cfg['end']:.3f})"+f"':eof_action=repeat[v]"
+                title_render=td/"title_render.mp4"
+                rr=subprocess.run([ffmpeg,"-y","-i",str(final),"-loop","1","-i",str(title_png),"-filter_complex",title_filters[0],"-map","[v]","-map","0:a?","-t",f"{timeline_duration:.3f}","-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",str(title_render)],capture_output=True,text=True,timeout=600)
+                if rr.returncode or not title_render.exists(): raise RuntimeError("Title overlay render failed: "+(rr.stderr or "unknown")[-1500:])
+                final=title_render
             if audio_tracks:
                 timeline_duration=float(transition_plan["total_duration"])
                 from timeline import validate_audio_tracks
