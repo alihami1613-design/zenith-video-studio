@@ -1477,7 +1477,20 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     except Exception:
                         continue
                 if title_font is None: title_font=ImageFont.load_default()
-                lines=title_cfg["text"].splitlines() or [title_cfg["text"]]
+                raw_lines=title_cfg["text"].splitlines() or [title_cfg["text"]]
+                max_line_width=int(output_width*0.88)
+                lines=[]
+                for raw_line in raw_lines:
+                    words=raw_line.split()
+                    if not words: lines.append(""); continue
+                    current=""
+                    for word in words:
+                        candidate=(current+" "+word).strip()
+                        if current and draw.textlength(candidate,font=title_font)>max_line_width:
+                            lines.append(current); current=word
+                        else: current=candidate
+                    if current: lines.append(current)
+                lines=lines or [title_cfg["text"]]
                 boxes=[draw.textbbox((0,0),line,font=title_font,stroke_width=1) for line in lines]
                 widths=[b[2]-b[0] for b in boxes]; heights=[b[3]-b[1] for b in boxes]
                 total_h=sum(heights)+max(0,len(lines)-1)*12
