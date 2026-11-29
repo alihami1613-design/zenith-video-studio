@@ -465,3 +465,17 @@ def reorder_timeline_clips_by_ids(clips: list[dict], ordered_clip_ids: list[str]
             cursor += gaps[position]
     build_timeline_plan(updated)
     return updated
+
+
+def move_timeline_clip_to_start(clips: list[dict], clip_id: str, start: float) -> list[dict]:
+    """Move one clip to an absolute timeline position without mutating sources."""
+    start = float(start)
+    if not math.isfinite(start) or start < 0:
+        raise ValueError("Timeline start must be a finite non-negative number.")
+    matches = [index for index, item in enumerate(clips) if str(item.get("clip_id", "")) == str(clip_id)]
+    if len(matches) != 1:
+        raise ValueError("The selected clip ID is missing or ambiguous.")
+    updated = [dict(item) for item in clips]
+    updated[matches[0]]["start"] = round(start * 30) / 30
+    build_timeline_plan(updated)
+    return updated
