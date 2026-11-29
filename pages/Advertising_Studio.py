@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 import imageio_ffmpeg
-from download_utils import DownloadTooLargeError, save_streaming_response, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_file, probe_media_duration, should_inline_preview, MAX_INLINE_VIDEO_PREVIEW_BYTES, MAX_INLINE_AUDIO_PREVIEW_BYTES
+from download_utils import DownloadTooLargeError, save_streaming_response, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_audio_input, validate_image_file, probe_media_duration, should_inline_preview, MAX_INLINE_VIDEO_PREVIEW_BYTES, MAX_INLINE_AUDIO_PREVIEW_BYTES
 import streamlit as st
 from studio_theme import apply_theme
 from studio_i18n import setup_language, tr
@@ -237,6 +237,7 @@ if st.button(tr("✨ ساخت تیزر تبلیغاتی", "✨ Render advertisin
                 music_suffix = safe_file_suffix(music.name, {".mp3", ".wav", ".m4a", ".aac", ".ogg"}, ".mp3")
                 music_path = work / ("uploaded_music" + music_suffix)
                 save_bounded_fileobj(music, music_path, MAX_AD_MEDIA_BYTES)
+                validate_audio_input(ffmpeg, music_path)
                 music_ready = True
             else:
                 status.write("تلاش برای دریافت موسیقی پیش‌فرض ...")
@@ -257,11 +258,13 @@ if st.button(tr("✨ ساخت تیزر تبلیغاتی", "✨ Render advertisin
                         downloaded_audio_bytes = save_streaming_response(
                             audio_response, music_path, 100 * 1024 * 1024
                         )
+                    validate_audio_input(ffmpeg, music_path)
                     if downloaded_audio_bytes < 100000:
                         music_path.unlink(missing_ok=True)
                         raise RuntimeError("فایل موسیقی پیش‌فرض معتبر دریافت نشد.")
                     music_ready = True
-                except (requests.RequestException, RuntimeError, DownloadTooLargeError) as audio_error:
+                except (requests.RequestException, RuntimeError, DownloadTooLargeError, ValueError) as audio_error:
+                    music_path.unlink(missing_ok=True)
                     st.warning("موسیقی پیش‌فرض در دسترس نیست (احتمالاً محدودیت موقت سرور). رندر ادامه پیدا می‌کند؛ برای داشتن صدا، فایل موسیقی خودت را بارگذاری کن. جزئیات: " + str(audio_error)[:240])
             assets = [(item, "video") for item in (videos or [])] + [(item, "photo") for item in (photos or [])]
 
@@ -409,6 +412,7 @@ if st.button(tr("✨ ساخت تیزر تبلیغاتی", "✨ Render advertisin
                 voice_suffix = safe_file_suffix(narration.name, {".mp3", ".wav", ".m4a", ".aac", ".ogg"}, ".mp3")
                 vp = work / ("voice" + voice_suffix)
                 save_bounded_fileobj(narration, vp, MAX_AD_MEDIA_BYTES)
+                validate_audio_input(ffmpeg, vp)
                 cmd += ["-i", str(vp)]
             music_input_index = None
             if music_ready:
