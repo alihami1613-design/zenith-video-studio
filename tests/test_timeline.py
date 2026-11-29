@@ -1122,3 +1122,23 @@ def test_audio_bus_peak_estimator_rejects_invalid_values():
             pass
         else:
             raise AssertionError("Invalid bus peak inputs must be rejected")
+
+
+
+def test_audio_bus_space_filter_builds_two_tap_echo():
+    from timeline import build_audio_bus_space_filter
+    result = build_audio_bus_space_filter(True, 120, 0.3, 0.25)
+    assert result == "aecho=1.0:0.2500:120.0|240.0:0.3000|0.1500"
+    assert build_audio_bus_space_filter(False, 120, 0.3, 0.25) is None
+
+
+def test_audio_bus_space_filter_rejects_invalid_settings():
+    from timeline import build_audio_bus_space_filter
+    for values in ((True, 10, 0.3, 0.2), (True, 120, 1.2, 0.2),
+                   (True, 120, 0.3, 0), (True, float("nan"), 0.3, 0.2)):
+        try:
+            build_audio_bus_space_filter(*values)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid audio bus space settings must be rejected")
