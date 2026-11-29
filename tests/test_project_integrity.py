@@ -169,3 +169,17 @@ def test_timeline_visual_layers_match_previous_settings_by_upload_identity():
     assert 'upload_id = uploaded_file_identity(visual_file)' in source
     assert 'item.get("upload_id") == upload_id' in source
     assert 'candidate.get("name") == visual_file.name' not in source
+
+
+def test_dashboard_creation_and_project_selection_widgets_have_stable_keys():
+    source = read("app.py")
+    for key in (
+        "dashboard_selected_project",
+        "dashboard_new_project_title",
+        "dashboard_new_project_type",
+        "dashboard_new_project_brand",
+        "dashboard_new_project_language",
+        "dashboard_new_project_topic",
+    ):
+        assert f'key="{key}"' in source
+    assert 'with st.form("new_project", clear_on_submit=False):' in source
