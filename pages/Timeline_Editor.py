@@ -99,7 +99,7 @@ def restore_timeline_edit_state(state):
             ("pan", "pan", 0.0), ("start", "start", 0.0), ("end", "end", 0.0),
             ("fi", "fade_in", 0.0), ("fo", "fade_out", 0.0),
         ]:
-            st.session_state[f"aud_{suffix}_{i}"] = item.get(field, default)
+            st.session_state[f"aud_{suffix}_{item['asset_id']}"] = item.get(field, default)
     for i, item in enumerate(st.session_state.timeline_visual):
         for suffix, field, default in [
             ("position", "position", "بالا راست"), ("scale", "scale", 25),
@@ -930,19 +930,19 @@ for bus_no, bus_name in enumerate(("music", "sfx", "ambience", "dialogue")):
 audio_tracks=[]
 for audio_idx, audio_item in enumerate(st.session_state.timeline_audio):
     with st.expander(f"A{audio_idx+1} · {audio_item['name']}", expanded=(audio_idx==0)):
-        enabled=st.checkbox(tr("فعال‌سازی این لایه", "Enable this track"),value=audio_item.get("enabled",True),key=f"aud_enabled_{audio_idx}")
-        solo=st.checkbox(tr("شنیدن فقط این ترک (Solo)", "Solo this track"),value=audio_item.get("solo",False),key=f"aud_solo_{audio_idx}")
+        enabled=st.checkbox(tr("فعال‌سازی این لایه", "Enable this track"),value=audio_item.get("enabled",True),key=f"aud_enabled_{audio_item['asset_id']}")
+        solo=st.checkbox(tr("شنیدن فقط این ترک (Solo)", "Solo this track"),value=audio_item.get("solo",False),key=f"aud_solo_{audio_item['asset_id']}")
         audio_item.update({"enabled":enabled,"solo":solo})
-        bus=st.selectbox(tr("گروه صدا (Bus)", "Audio Bus"), options=["music","sfx","ambience","dialogue"], index=["music","sfx","ambience","dialogue"].index(audio_item.get("bus","music") if audio_item.get("bus","music") in {"music","sfx","ambience","dialogue"} else "music"), format_func=lambda value: bus_labels[value], key=f"aud_bus_{audio_idx}")
+        bus=st.selectbox(tr("گروه صدا (Bus)", "Audio Bus"), options=["music","sfx","ambience","dialogue"], index=["music","sfx","ambience","dialogue"].index(audio_item.get("bus","music") if audio_item.get("bus","music") in {"music","sfx","ambience","dialogue"} else "music"), format_func=lambda value: bus_labels[value], key=f"aud_bus_{audio_item['asset_id']}")
         track_cols=st.columns(4)
-        gain=track_cols[0].slider(tr("بلندی صدا", "Track volume"),0.0,2.0,float(audio_item.get("gain",0.35)),0.05,key=f"aud_gain_{audio_idx}")
-        pan=track_cols[1].slider(tr("چپ / راست", "Pan · L/R"),-1.0,1.0,float(audio_item.get("pan",0.0)),0.05,key=f"aud_pan_{audio_idx}")
-        start=track_cols[2].number_input(tr("شروع (ثانیه)", "Start (seconds)"),min_value=0.0,value=float(audio_item.get("start",0.0)),step=0.5,key=f"aud_start_{audio_idx}")
-        end=track_cols[3].number_input(tr("پایان (ثانیه؛ صفر = انتهای ویدئو)", "End (seconds; 0 = video end)"),min_value=0.0,value=float(audio_item.get("end",0.0)),step=0.5,key=f"aud_end_{audio_idx}")
+        gain=track_cols[0].slider(tr("بلندی صدا", "Track volume"),0.0,2.0,float(audio_item.get("gain",0.35)),0.05,key=f"aud_gain_{audio_item['asset_id']}")
+        pan=track_cols[1].slider(tr("چپ / راست", "Pan · L/R"),-1.0,1.0,float(audio_item.get("pan",0.0)),0.05,key=f"aud_pan_{audio_item['asset_id']}")
+        start=track_cols[2].number_input(tr("شروع (ثانیه)", "Start (seconds)"),min_value=0.0,value=float(audio_item.get("start",0.0)),step=0.5,key=f"aud_start_{audio_item['asset_id']}")
+        end=track_cols[3].number_input(tr("پایان (ثانیه؛ صفر = انتهای ویدئو)", "End (seconds; 0 = video end)"),min_value=0.0,value=float(audio_item.get("end",0.0)),step=0.5,key=f"aud_end_{audio_item['asset_id']}")
         fade_cols=st.columns(2)
-        fade_in=fade_cols[0].number_input(tr("Fade In (ثانیه)", "Fade In (seconds)"),min_value=0.0,max_value=10.0,value=float(audio_item.get("fade_in",0.0)),step=0.1,key=f"aud_fi_{audio_idx}")
-        fade_out=fade_cols[1].number_input(tr("Fade Out (ثانیه)", "Fade Out (seconds)"),min_value=0.0,max_value=10.0,value=float(audio_item.get("fade_out",0.0)),step=0.1,key=f"aud_fo_{audio_idx}")
-        duck_strength=st.slider(tr("میزان کاهش زیر صدای گوینده", "Ducking amount under narration"),0,100,int(audio_item.get("duck_strength",100)),5,key=f"aud_duck_strength_{audio_idx}",disabled=not voice_ducking_enabled)
+        fade_in=fade_cols[0].number_input(tr("Fade In (ثانیه)", "Fade In (seconds)"),min_value=0.0,max_value=10.0,value=float(audio_item.get("fade_in",0.0)),step=0.1,key=f"aud_fi_{audio_item['asset_id']}")
+        fade_out=fade_cols[1].number_input(tr("Fade Out (ثانیه)", "Fade Out (seconds)"),min_value=0.0,max_value=10.0,value=float(audio_item.get("fade_out",0.0)),step=0.1,key=f"aud_fo_{audio_item['asset_id']}")
+        duck_strength=st.slider(tr("میزان کاهش زیر صدای گوینده", "Ducking amount under narration"),0,100,int(audio_item.get("duck_strength",100)),5,key=f"aud_duck_strength_{audio_item['asset_id']}",disabled=not voice_ducking_enabled)
         st.caption(tr("صفر = بدون کاهش خودکار؛ ۱۰۰٪ = شدت کامل تنظیم عمومی Voice Ducking.", "0 = no automatic ducking; 100% = full global Voice Ducking strength."))
         audio_item.update({"enabled":enabled,"solo":solo,"bus":bus,"gain":gain,"pan":pan,"start":start,"end":end,"fade_in":fade_in,"fade_out":fade_out,"duck_strength":duck_strength})
         if enabled:
@@ -2050,13 +2050,13 @@ if ordered:
                     item[field] = round(min(span, max(0.0, float(item.get(field, 0.0)) + float(drag_event.get("delta", 0.0)))) * 30) / 30
                     st.session_state.timeline_audio[track_index] = item
                     suffix = "fi" if field == "fade_in" else "fo"
-                    st.session_state[f"aud_{suffix}_{track_index}"] = item[field]
+                    st.session_state[f"aud_{suffix}_{item['asset_id']}"] = item[field]
                     notice_fa, notice_en = "مدت محوشدن صدا با ماوس تنظیم شد.", "Audio fade adjusted with the mouse."
                 else:
                     st.session_state.timeline_audio = adjust_timed_track(st.session_state.timeline_audio,
                         track_index, mode, drag_event.get("delta", 0.0), total)
-                    st.session_state[f"aud_start_{track_index}"] = st.session_state.timeline_audio[track_index]["start"]
-                    st.session_state[f"aud_end_{track_index}"] = st.session_state.timeline_audio[track_index]["end"]
+                    st.session_state[f"aud_start_{st.session_state.timeline_audio[track_index]['asset_id']}"] = st.session_state.timeline_audio[track_index]["start"]
+                    st.session_state[f"aud_end_{st.session_state.timeline_audio[track_index]['asset_id']}"] = st.session_state.timeline_audio[track_index]["end"]
                     notice_fa, notice_en = "زمان‌بندی لایه صوتی تغییر کرد.", "Audio track timing updated."
             elif kind == "visual":
                 track_index = int(drag_event.get("index", -1))
