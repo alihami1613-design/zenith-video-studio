@@ -563,3 +563,34 @@ def test_timeline_history_snapshots_video_audio_and_visual_tracks():
     assert reapplied["video"][0]["start"] == 4
     assert reapplied["audio"][0]["gain"] == 0.9
     assert reapplied["visual"][0]["opacity"] == 30
+
+
+def test_drag_reorder_clips_preserves_media_trim_and_gap_pattern():
+    from timeline import reorder_timeline_clips_by_ids
+    media_a, media_b, media_c = object(), object(), object()
+    clips = [
+        {"clip_id":"a", "name":"A", "source":media_a, "start":2, "trim_in":1, "trim_out":4, "duration":3},
+        {"clip_id":"b", "name":"B", "source":media_b, "start":6, "trim_in":0, "trim_out":2, "duration":2},
+        {"clip_id":"c", "name":"C", "source":media_c, "start":10, "trim_in":2, "trim_out":5, "duration":3},
+    ]
+    updated = reorder_timeline_clips_by_ids(clips, ["c", "a", "b"])
+    assert [item["clip_id"] for item in updated] == ["c", "a", "b"]
+    assert [item["start"] for item in updated] == [2, 8, 13]
+    assert updated[0]["source"] is media_c
+    assert updated[1]["trim_in"] == 1 and updated[1]["trim_out"] == 4
+    assert clips[0]["start"] == 2  # input is not mutated
+
+
+def test_drag_reorder_rejects_missing_duplicate_or_unknown_ids():
+    from timeline import reorder_timeline_clips_by_ids
+    clips = [
+        {"clip_id":"a", "name":"A", "start":0, "trim_in":0, "trim_out":2, "duration":2},
+        {"clip_id":"b", "name":"B", "start":2, "trim_in":0, "trim_out":2, "duration":2},
+    ]
+    for invalid in (["a"], ["a", "a"], ["a", "missing"]):
+        try:
+            reorder_timeline_clips_by_ids(clips, invalid)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid drag order must be rejected")
