@@ -852,13 +852,24 @@ def snap_clip_start(
 
 
 def snapshot_timeline(state):
-    """Snapshot clip and track edit records while preserving media object references."""
+    """Copy editable records without duplicating uploaded media objects or their bytes."""
+    def copy_record(record):
+        copied = dict(record)
+        # Automation points are mutable nested records; isolate them between
+        # history states while keeping UploadedFile/source references intact.
+        if isinstance(copied.get("volume_points"), list):
+            copied["volume_points"] = [
+                dict(point) if isinstance(point, dict) else point
+                for point in copied["volume_points"]
+            ]
+        return copied
+
     if isinstance(state, dict):
         return {
-            key: [dict(item) for item in value] if isinstance(value, list) else value
+            key: [copy_record(item) for item in value] if isinstance(value, list) else value
             for key, value in state.items()
         }
-    return [dict(clip) for clip in state]
+    return [copy_record(clip) for clip in state]
 
 
 def push_timeline_history(undo_stack: list, redo_stack: list, state, limit: int = 50) -> None:
