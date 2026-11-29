@@ -1177,8 +1177,8 @@ def build_luma_waveform_preview(image_bytes: bytes, width: int = 640, height: in
     glow = (normalized * 220).astype(np.uint8)
     active = density > 0
     image[:, :, 0][active] = glow[active] // 5
-    image[:, :, 1][active] = np.minimum(255, 70 + glow[active])
-    image[:, :, 2][active] = np.minimum(255, 90 + glow[active])
+    image[:, :, 1][active] = np.minimum(255, 70 + glow[active].astype(np.uint16)).astype(np.uint8)
+    image[:, :, 2][active] = np.minimum(255, 90 + glow[active].astype(np.uint16)).astype(np.uint8)
     output = Image.fromarray(image, mode="RGB")
     draw = ImageDraw.Draw(output)
     for level in (0, 64, 128, 192, 255):
@@ -1218,8 +1218,8 @@ def build_vectorscope_preview(image_bytes: bytes, size: int = 320) -> bytes:
     active = density > 0
     intensity = (normalized * 230).astype(np.uint8)
     pixels[:, :, 0][active] = intensity[active] // 2
-    pixels[:, :, 1][active] = np.minimum(255, 55 + intensity[active])
-    pixels[:, :, 2][active] = np.minimum(255, 35 + intensity[active] // 3)
+    pixels[:, :, 1][active] = np.minimum(255, 55 + intensity[active].astype(np.uint16)).astype(np.uint8)
+    pixels[:, :, 2][active] = np.minimum(255, 35 + (intensity[active] // 3).astype(np.uint16)).astype(np.uint8)
     output = Image.fromarray(pixels, mode="RGB")
     draw = ImageDraw.Draw(output)
     center = size / 2
