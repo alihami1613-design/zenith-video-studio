@@ -28,7 +28,7 @@ def ffmpeg_has_audio_stream(diagnostic: str) -> bool:
     import re
 
     return any(
-        "Stream #" in line and re.search(r"\\bAudio:", line, re.IGNORECASE)
+        "Stream #" in line and re.search(r"\bAudio:", line, re.IGNORECASE)
         for line in (diagnostic or "").splitlines()
     )
 
