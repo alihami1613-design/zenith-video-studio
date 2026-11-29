@@ -7,6 +7,9 @@ from pathlib import Path
 from urllib.parse import quote
 
 import imageio_ffmpeg
+from download_utils import DownloadTooLargeError, save_streaming_response
+
+
 import requests
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 import numpy as np
@@ -351,13 +354,16 @@ if create:
                     candidates = [f for f in chosen.get("video_files", []) if f.get("file_type") == "video/mp4" and f.get("link")]
                     portrait = [f for f in candidates if f.get("height", 0) >= f.get("width", 0)]
                     selected = max(portrait or candidates, key=lambda f: min(f.get("width", 0),1080) * min(f.get("height",0),1920))
-                    clip_response = requests.get(selected["link"], stream=True, timeout=(30,180))
-                    clip_response.raise_for_status()
                     input_path = work / f"pexels_{i:02d}.mp4"
-                    with input_path.open("wb") as out:
-                        for chunk in clip_response.iter_content(chunk_size=1024*1024):
-                            if chunk:
-                                out.write(chunk)
+                    with requests.get(selected["link"], stream=True, timeout=(30,180)) as clip_response:
+                        clip_response.raise_for_status()
+                        try:
+                            save_streaming_response(clip_response, input_path, 150 * 1024 * 1024)
+                        except DownloadTooLargeError as download_error:
+                            raise RuntimeError(
+                                f"فوتیج انتخاب‌شده برای سکانس {i+1} از سقف ۱۵۰ مگابایت بیشتر است؛ "
+                                "برای جلوگیری از پر شدن فضای موقت، دانلود متوقف شد."
+                            ) from download_error
                     clip_path = work / f"scene_{i:02d}.mp4"
                     subprocess.run(
                         [ffmpeg, "-y", "-stream_loop", "-1", "-i", str(input_path),
