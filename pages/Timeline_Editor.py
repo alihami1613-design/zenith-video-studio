@@ -746,12 +746,18 @@ if ordered:
                 st.session_state["monitor_clip"] = next((i for i, item in enumerate(st.session_state.timeline_video)
                     if str(item.get("clip_id")) == moved_id), 0)
             elif kind == "audio":
+                track_index = int(drag_event.get("index", -1))
                 st.session_state.timeline_audio = adjust_timed_track(st.session_state.timeline_audio,
-                    int(drag_event.get("index", -1)), mode, drag_event.get("delta", 0.0), total)
+                    track_index, mode, drag_event.get("delta", 0.0), total)
+                st.session_state[f"aud_start_{track_index}"] = st.session_state.timeline_audio[track_index]["start"]
+                st.session_state[f"aud_end_{track_index}"] = st.session_state.timeline_audio[track_index]["end"]
                 notice_fa, notice_en = "زمان‌بندی لایه صوتی تغییر کرد.", "Audio track timing updated."
             elif kind == "visual":
+                track_index = int(drag_event.get("index", -1))
                 st.session_state.timeline_visual = adjust_timed_track(st.session_state.timeline_visual,
-                    int(drag_event.get("index", -1)), mode, drag_event.get("delta", 0.0), total)
+                    track_index, mode, drag_event.get("delta", 0.0), total)
+                st.session_state[f"visual_start_{track_index}"] = st.session_state.timeline_visual[track_index]["start"]
+                st.session_state[f"visual_end_{track_index}"] = st.session_state.timeline_visual[track_index]["end"]
                 notice_fa, notice_en = "زمان‌بندی لایه تصویری تغییر کرد.", "Visual layer timing updated."
             else:
                 raise ValueError("Unknown timeline lane.")
