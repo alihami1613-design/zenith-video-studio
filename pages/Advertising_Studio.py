@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 import imageio_ffmpeg
-from download_utils import DownloadTooLargeError, save_streaming_response, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_file, should_inline_preview, MAX_INLINE_VIDEO_PREVIEW_BYTES, MAX_INLINE_AUDIO_PREVIEW_BYTES
+from download_utils import DownloadTooLargeError, save_streaming_response, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_file, probe_media_duration, should_inline_preview, MAX_INLINE_VIDEO_PREVIEW_BYTES, MAX_INLINE_AUDIO_PREVIEW_BYTES
 import streamlit as st
 from studio_theme import apply_theme
 from studio_i18n import setup_language, tr
@@ -201,13 +201,10 @@ def run_ffmpeg(cmd, timeout=900):
         raise RuntimeError(detail)
 
 def media_duration(ffmpeg, path):
-    p = subprocess.run([ffmpeg, "-i", str(path), "-f", "null", "-"],
-                       capture_output=True, text=True, timeout=90)
-    match = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", p.stderr)
-    if not match:
-        raise ValueError(f"مدت فایل «{path.name}» قابل تشخیص نیست یا فایل ویدئویی معتبر نیست.")
-    hours, minutes, seconds = match.groups()
-    return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+    try:
+        return probe_media_duration(ffmpeg, path, timeout=90)
+    except ValueError as exc:
+        raise ValueError(f"مدت فایل «{path.name}» قابل تشخیص نیست یا فایل ویدئویی معتبر نیست: {exc}") from exc
 
 if st.button(tr("✨ ساخت تیزر تبلیغاتی", "✨ Render advertising video"), type="primary", use_container_width=True):
     assets_count = len(videos or []) + len(photos or [])
