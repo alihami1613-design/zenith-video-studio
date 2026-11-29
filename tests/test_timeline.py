@@ -402,3 +402,51 @@ def test_ripple_delete_rejects_invalid_index_and_overlapping_source_timeline():
         pass
     else:
         raise AssertionError("Ripple delete must not operate on an invalid timeline")
+
+
+
+def test_snap_clip_start_to_zero_and_other_clip_edges_preserves_duration():
+    from timeline import snap_clip_start
+
+    clips = [
+        {"name": "A", "start": 0.0, "trim_in": 0, "trim_out": 4, "duration": 4},
+        {"name": "B", "start": 4.12, "trim_in": 1, "trim_out": 5, "duration": 4},
+        {"name": "C", "start": 9.0, "trim_in": 0, "trim_out": 2, "duration": 2},
+    ]
+    snapped = snap_clip_start(clips, 1, 4.08, threshold=0.15)
+    assert snapped["start"] == 4.0
+    assert snapped["duration"] == 4
+    assert snapped["trim_in"] == 1 and snapped["trim_out"] == 5
+    assert clips[1]["start"] == 4.12
+
+    to_next = snap_clip_start(clips, 1, 8.92, threshold=0.15)
+    assert to_next["start"] == 9.0
+
+
+def test_snap_clip_start_does_not_snap_outside_threshold_or_create_overlap():
+    from timeline import snap_clip_start
+
+    clips = [
+        {"name": "A", "start": 0, "trim_in": 0, "trim_out": 4},
+        {"name": "B", "start": 6, "trim_in": 0, "trim_out": 2},
+    ]
+    unchanged = snap_clip_start(clips, 1, 5.7, threshold=0.1)
+    assert unchanged["start"] == 5.7
+
+    # The nearest edge is A's end at 4; snapping there would overlap A,
+    # so the helper must leave the proposed position untouched.
+    no_overlap = snap_clip_start(clips, 1, 4.08, threshold=0.15)
+    assert no_overlap["start"] == 4.08
+
+
+def test_snap_clip_start_validates_parameters_and_source_timeline():
+    from timeline import snap_clip_start
+
+    clips = [{"name": "A", "start": 0, "trim_in": 0, "trim_out": 2}]
+    for index, proposed, threshold in ((2, 0, .1), (0, -1, .1), (0, 0, -1), (0, float("nan"), .1)):
+        try:
+            snap_clip_start(clips, index, proposed, threshold)
+        except (ValueError, IndexError):
+            pass
+        else:
+            raise AssertionError("Invalid snap parameters must be rejected")
