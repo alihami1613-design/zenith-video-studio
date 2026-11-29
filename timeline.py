@@ -1642,7 +1642,7 @@ def validate_title_overlay(title: str, start: float, end: float, timeline_durati
             "opacity": opacity, "position": position}
 
 
-def srt_to_ass_content(srt_text: str, font_size: int = 36, position: str = "bottom", duration: float | None = None, offset: float = 0.0, play_res_x: int = 1920, play_res_y: int = 1080, primary_color: str = "#FFFFFF", outline_color: str = "#000000") -> str:
+def srt_to_ass_content(srt_text: str, font_size: int = 36, position: str = "bottom", duration: float | None = None, offset: float = 0.0, play_res_x: int = 1920, play_res_y: int = 1080, primary_color: str = "#FFFFFF", outline_color: str = "#000000", bold: bool = False) -> str:
     """Convert basic SRT cues into a styled ASS subtitle file, validating cue timing."""
     import re
     font_size = int(font_size)
@@ -1683,5 +1683,5 @@ def srt_to_ass_content(srt_text: str, font_size: int = 36, position: str = "bott
     align={"bottom":2,"center":5,"top":8}[position]
     def fmt(t):
         cs=int(round(t*100)); return f"{int(cs//360000):01d}:{int((cs//6000)%60):02d}:{int((cs//100)%60):02d}.{cs%100:02d}"
-    header=f"""[Script Info]\nScriptType: v4.00+\nPlayResX: {play_res_x}\nPlayResY: {play_res_y}\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,{font_size},{primary_ass},&H000000FF,{outline_ass},&H64000000,0,0,0,0,100,100,0,0,1,2,1,{align},60,60,45,1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"""
+    header=f"""[Script Info]\nScriptType: v4.00+\nPlayResX: {play_res_x}\nPlayResY: {play_res_y}\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,{font_size},{primary_ass},&H000000FF,{outline_ass},&H64000000,{1 if bold else 0},0,0,0,100,100,0,0,1,2,1,{align},60,60,45,1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"""
     return header+"".join(f"Dialogue: 0,{fmt(a)},{fmt(b)},Default,,0,0,0,,{t}\n" for a,b,t in cues)
