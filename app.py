@@ -27,6 +27,7 @@ LANGS = {
   "save":"ذخیره یادداشت","saved":"ذخیره شد.","approve":"تأیید مرحله",
   "revoke":"لغو تأیید","locked":"این مرحله قفل است؛ ابتدا مراحل قبلی را تأیید کنید.",
   "progress":"پیشرفت تأیید مراحل","download":"دانلود پرونده پروژه (JSON)",
+  "backup_notice":"برای پشتیبان‌گیری، پروندهٔ JSON را دانلود و خارج از برنامه نگه دار؛ در نسخهٔ آنلاین، فایل‌های محلی ممکن است پس از راه‌اندازی مجدد یا انتشار دوباره باقی نمانند.",
   "footer":"ZENITH VIDEO STUDIO • فضای کاری مستقل • تأیید انسانی",
   "stages":["۱. ایده و زاویه روایت","۲. تحقیق و منابع","۳. متن گویندگی","۴. سناریوی تصویری و پرامپت‌ها","۵. تصاویر، ویدئوها و صدا","۶. تدوین و صداگذاری","۷. بازبینی و خروجی نهایی"],
   "types":["مستند بلند","ویدئوی کوتاه"],"languages":["English","فارسی","دو زبانه"],
@@ -47,6 +48,7 @@ LANGS = {
   "save":"Save notes","saved":"Saved.","approve":"Approve stage",
   "revoke":"Revoke approval","locked":"This stage is locked. Approve the previous stages first.",
   "progress":"Stage approval progress","download":"Download project file (JSON)",
+  "backup_notice":"Download the project JSON and keep a copy outside the app; local files on the hosted version may not survive restarts or redeploys.",
   "footer":"ZENITH VIDEO STUDIO • Independent workspace • Human approval",
   "stages":["1. Idea & narrative angle","2. Research & sources","3. Voice-over script","4. Visual storyboard & prompts","5. Images, video & audio","6. Editing & sound","7. Review & final export"],
   "types":["Long documentary","Short video"],"languages":["English","Persian","Bilingual"],
@@ -157,4 +159,5 @@ else:
  done=completion_count(obj)
  st.progress(done/len(STAGES),text=f'{T("progress")}: {done}/{len(STAGES)}')
  st.download_button(T("download"),data=json.dumps(obj,ensure_ascii=False,indent=2),file_name=f'{obj["id"]}.json',mime="application/json")
+ st.caption(T("backup_notice"))
 st.divider();st.caption(T("footer"))
