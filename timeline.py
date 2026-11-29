@@ -329,6 +329,34 @@ def build_deesser_filter(enabled: bool = True, trigger_intensity: float = 0.35,
         return None
     return f"deesser=i={trigger:.3f}:m={ducking:.3f}:f={content:.3f}:s=o"
 
+
+def build_voice_ducking_filter(enabled: bool = True, threshold_db: float = -28.0,
+                               ratio: float = 6.0, attack_ms: float = 15.0,
+                               release_ms: float = 350.0, makeup_db: float = 1.0) -> str | None:
+    """Build FFmpeg sidechain compression settings for lowering external audio under narration."""
+    values = [float(threshold_db), float(ratio), float(attack_ms),
+              float(release_ms), float(makeup_db)]
+    if not all(math.isfinite(value) for value in values):
+        raise ValueError("Voice ducking settings must be finite numbers.")
+    threshold_db, ratio, attack_ms, release_ms, makeup_db = values
+    if not -60.0 <= threshold_db <= 0.0:
+        raise ValueError("Voice ducking threshold must be between -60 and 0 dB.")
+    if not 1.0 <= ratio <= 20.0:
+        raise ValueError("Voice ducking ratio must be between 1:1 and 20:1.")
+    if not 0.1 <= attack_ms <= 200.0:
+        raise ValueError("Voice ducking attack must be between 0.1 and 200 ms.")
+    if not 1.0 <= release_ms <= 2000.0:
+        raise ValueError("Voice ducking release must be between 1 and 2000 ms.")
+    if not 0.0 <= makeup_db <= 12.0:
+        raise ValueError("Voice ducking makeup gain must be between 0 and 12 dB.")
+    if not enabled:
+        return None
+    threshold = 10.0 ** (threshold_db / 20.0)
+    makeup = 10.0 ** (makeup_db / 20.0)
+    return (f"sidechaincompress=threshold={threshold:.8f}:ratio={ratio:.4f}:"
+            f"attack={attack_ms:.3f}:release={release_ms:.3f}:"
+            f"makeup={makeup:.8f}:link=average:detection=rms")
+
 def build_compressor_filter(enabled: bool = True, threshold_db: float = -18.0,
                             ratio: float = 3.0, attack_ms: float = 20.0,
                             release_ms: float = 250.0, makeup_db: float = 0.0,
