@@ -310,6 +310,16 @@ if st.session_state.timeline_video:
                                "Blue: deep shadows · Green: midtones · Yellow: bright · Red/zebra: near-clipped highlights"),
                     use_container_width=True,
                 )
+                st.markdown("**Luma Waveform Monitor**")
+                from timeline import build_luma_waveform_preview
+                waveform_png = build_luma_waveform_preview(scope_saved["frame"])
+                st.image(
+                    waveform_png,
+                    caption=tr("موقعیت افقی تصویر از چپ به راست؛ ارتفاع نمودار سطح روشنایی را نشان می‌دهد.",
+                               "Image position runs left to right; vertical position represents luma level."),
+                    use_container_width=True,
+                )
+
 
         st.caption(tr("این نمودارها ابزار کمکی‌اند؛ تشخیص نوردهی و رنگ نهایی همچنان به نمایشگر کالیبره و بررسی چشمی نیاز دارد.",
                       "These scopes are assistive; final exposure and color decisions still require a calibrated display and visual review."))
