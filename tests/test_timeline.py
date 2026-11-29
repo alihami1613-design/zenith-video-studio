@@ -348,3 +348,57 @@ def test_adjust_clip_edit_rejects_invalid_field_rate_and_frame_delta():
             pass
         else:
             raise AssertionError("Invalid frame nudge must be rejected")
+
+
+def test_ripple_delete_closes_removed_clip_duration_and_preserves_other_gaps():
+    from timeline import ripple_delete_timeline_clip
+
+    clips = [
+        {"name": "A", "start": 0, "trim_in": 0, "trim_out": 2},
+        {"name": "B", "start": 5, "trim_in": 1, "trim_out": 4},
+        {"name": "C", "start": 12, "trim_in": 0, "trim_out": 2},
+    ]
+    updated = ripple_delete_timeline_clip(clips, 1)
+    assert [clip["name"] for clip in updated] == ["A", "C"]
+    assert [clip["start"] for clip in updated] == [0, 9]
+    assert clips[1]["start"] == 5
+    plan = build_timeline_plan(updated)
+    assert [(item["kind"], item.get("duration")) for item in plan] == [
+        ("clip", 2), ("gap", 7), ("clip", 2)
+    ]
+
+
+def test_ripple_delete_first_clip_preserves_original_gap_after_it():
+    from timeline import ripple_delete_timeline_clip
+
+    clips = [
+        {"name": "A", "start": 0, "trim_in": 0, "trim_out": 2},
+        {"name": "B", "start": 5, "trim_in": 0, "trim_out": 3},
+    ]
+    updated = ripple_delete_timeline_clip(clips, 0)
+    assert updated[0]["name"] == "B"
+    assert updated[0]["start"] == 3
+
+
+def test_ripple_delete_rejects_invalid_index_and_overlapping_source_timeline():
+    from timeline import ripple_delete_timeline_clip
+
+    valid = [{"name": "A", "start": 0, "trim_in": 0, "trim_out": 2}]
+    for index in (-1, 1):
+        try:
+            ripple_delete_timeline_clip(valid, index)
+        except IndexError:
+            pass
+        else:
+            raise AssertionError("Invalid clip index must be rejected")
+
+    overlapping = [
+        {"name": "A", "start": 0, "trim_in": 0, "trim_out": 4},
+        {"name": "B", "start": 3, "trim_in": 0, "trim_out": 2},
+    ]
+    try:
+        ripple_delete_timeline_clip(overlapping, 0)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Ripple delete must not operate on an invalid timeline")
