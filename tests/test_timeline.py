@@ -1610,6 +1610,7 @@ def test_video_color_filters_execute_in_ffmpeg(tmp_path):
         build_lut3d_filter,
         build_video_transform_filter,
         build_video_reframe_filter,
+        build_export_canvas_filter,
     )
 
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
@@ -1619,24 +1620,25 @@ def test_video_color_filters_execute_in_ffmpeg(tmp_path):
         for r in (0, 1) for g in (0, 1) for b in (0, 1)
     )
     cube_path.write_text("LUT_3D_SIZE 2\n" + cube_rows, encoding="utf-8")
-    filters = [
-        build_video_transform_filter(90, True, False),
-        "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2",
-        build_video_reframe_filter(0.8, 0.2, -0.2),
-        build_video_color_filter(0.05, 1.1, 1.2, 0.95),
-        build_video_color_balance_filter(25, -10),
-        build_lut3d_filter(str(cube_path)),
-    ]
-    filter_chain = ",".join(item for item in filters if item)
-    result = subprocess.run(
-        [
-            ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
-            "-i", "color=c=red:s=32x32:d=0.1", "-vf", filter_chain,
-            "-frames:v", "1", "-f", "null", "-",
-        ],
-        capture_output=True, timeout=30,
-    )
-    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    for width, height in ((1280, 720), (720, 1280), (1080, 1080)):
+        filters = [
+            build_video_transform_filter(90, True, False),
+            build_export_canvas_filter(width, height),
+            build_video_reframe_filter(0.8, 0.2, -0.2, width, height),
+            build_video_color_filter(0.05, 1.1, 1.2, 0.95),
+            build_video_color_balance_filter(25, -10),
+            build_lut3d_filter(str(cube_path)),
+        ]
+        filter_chain = ",".join(item for item in filters if item)
+        result = subprocess.run(
+            [
+                ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                "-i", "color=c=red:s=32x32:d=0.1", "-vf", filter_chain,
+                "-frames:v", "1", "-f", "null", "-",
+            ],
+            capture_output=True, timeout=30,
+        )
+        assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
 
 
 def test_video_transform_filter_rotation_and_flips():
