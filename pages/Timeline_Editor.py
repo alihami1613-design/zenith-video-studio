@@ -1116,6 +1116,7 @@ title_size = title_cols[2].slider(tr("اندازه فونت", "Font size"), 8, 2
 title_opacity = title_cols[3].slider(tr("شفافیت عنوان (%)", "Title opacity (%)"), 0, 100, 100, key="tl_title_opacity")
 title_color_hex = st.color_picker(tr("رنگ متن عنوان", "Title text color"), "#FFFFFF", key="tl_title_color")
 title_font_family = st.selectbox(tr("فونت عنوان", "Title font"), ["sans","serif","mono"], format_func=lambda v: {"sans":tr("ساده","Sans"),"serif":tr("سریف","Serif"),"mono":tr("تک‌فاصله","Monospace")}[v], key="tl_title_font_family")
+title_bold = st.checkbox(tr("عنوان ضخیم", "Bold title"), value=False, key="tl_title_bold")
 title_rgb = tuple(int(title_color_hex[i:i+2],16) for i in (1,3,5))
 title_outline_width = st.slider(tr("ضخامت دورخط عنوان", "Title outline thickness"), 0, 10, 2, key="tl_title_outline_width")
 title_outline_hex = st.color_picker(tr("رنگ دورخط", "Outline color"), "#000000", key="tl_title_outline_color")
@@ -1468,7 +1469,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 from PIL import Image, ImageDraw, ImageFont
                 title_img=Image.new("RGBA",(output_width,output_height),(0,0,0,0))
                 draw=ImageDraw.Draw(title_img)
-                font_candidates={"sans":["DejaVuSans.ttf","Arial.ttf","LiberationSans-Regular.ttf"],"serif":["DejaVuSerif.ttf","Times New Roman.ttf","LiberationSerif-Regular.ttf"],"mono":["DejaVuSansMono.ttf","Consolas.ttf","LiberationMono-Regular.ttf"]}.get(title_font_family,["DejaVuSans.ttf"])
+                font_candidates={"sans":(["DejaVuSans-Bold.ttf","Arial Bold.ttf","LiberationSans-Bold.ttf"] if title_bold else ["DejaVuSans.ttf","Arial.ttf","LiberationSans-Regular.ttf"]),"serif":(["DejaVuSerif-Bold.ttf","Times New Roman Bold.ttf","LiberationSerif-Bold.ttf"] if title_bold else ["DejaVuSerif.ttf","Times New Roman.ttf","LiberationSerif-Regular.ttf"]),"mono":(["DejaVuSansMono-Bold.ttf","Consolas Bold.ttf","LiberationMono-Bold.ttf"] if title_bold else ["DejaVuSansMono.ttf","Consolas.ttf","LiberationMono-Regular.ttf"])}.get(title_font_family,["DejaVuSans.ttf"])
                 title_font=None
                 for candidate in font_candidates:
                     try:
