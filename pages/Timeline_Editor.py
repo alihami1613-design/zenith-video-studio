@@ -1236,12 +1236,19 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         bool(c.get("flip_vertical", False)),
                     )
                     from timeline import build_video_reframe_filter
-                    clip_reframe_filter = build_video_reframe_filter(
-                        float(c.get("reframe_zoom", 1.0)),
-                        float(c.get("reframe_pan_x", 0.0)),
-                        float(c.get("reframe_pan_y", 0.0)),
-                        output_width, output_height,
-                    )
+                    if c.get("motion_enabled", False):
+                        from timeline import build_animated_reframe_filter
+                        clip_reframe_filter = build_animated_reframe_filter(
+                            float(c.get("motion_start_zoom", 1.0)), float(c.get("motion_end_zoom", 1.2)),
+                            float(c.get("motion_start_pan_x", 0.0)), float(c.get("motion_end_pan_x", 0.0)),
+                            float(c.get("motion_start_pan_y", 0.0)), float(c.get("motion_end_pan_y", 0.0)),
+                            output_width, output_height, length, 30,
+                        )
+                    else:
+                        clip_reframe_filter = build_video_reframe_filter(
+                            float(c.get("reframe_zoom", 1.0)), float(c.get("reframe_pan_x", 0.0)),
+                            float(c.get("reframe_pan_y", 0.0)), output_width, output_height,
+                        )
                     clip_base_filter = (
                         clip_transform_filter + "," + base_video_filter
                         if clip_transform_filter else base_video_filter
