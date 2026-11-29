@@ -1464,8 +1464,8 @@ def build_video_reframe_filter(
     if any(not isinstance(value, (int, float)) or not math.isfinite(float(value)) for value in values):
         raise ValueError("Reframe values must be finite numbers")
     zoom, pan_x, pan_y = map(float, values)
-    if not 1.0 <= zoom <= 2.5:
-        raise ValueError("Zoom must be between 1 and 2.5")
+    if not 0.5 <= zoom <= 2.5:
+        raise ValueError("Zoom must be between 0.5 and 2.5")
     if not -1.0 <= pan_x <= 1.0 or not -1.0 <= pan_y <= 1.0:
         raise ValueError("Pan values must be between -1 and 1")
     if not isinstance(width, int) or not isinstance(height, int) or width < 2 or height < 2:
