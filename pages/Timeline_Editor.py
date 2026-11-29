@@ -975,6 +975,34 @@ video_color_filter = build_video_color_filter(
 )
 base_video_filter = "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30"
 export_video_filter = base_video_filter + ("," + video_color_filter if video_color_filter else "")
+if st.button(tr("پیش‌نمایش اصلاح رنگ روی فریم فعلی", "Preview color grade on current frame"), key="preview_export_color_grade"):
+    preview_scope = st.session_state.get("video_scope_result")
+    if not preview_scope:
+        st.warning(tr("ابتدا فریم فعلی را در بخش اسکوپ‌های تصویر تحلیل کن.", "Analyze a frame in Video Scopes first."))
+    else:
+        try:
+            import imageio_ffmpeg
+            preview_ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            with tempfile.TemporaryDirectory() as preview_dir:
+                preview_input = Path(preview_dir) / "scope_input.png"
+                preview_input.write_bytes(preview_scope["frame"])
+                preview_command = [
+                    preview_ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(preview_input),
+                ]
+                if video_color_filter:
+                    preview_command += ["-vf", video_color_filter]
+                preview_command += ["-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "pipe:1"]
+                preview_run = subprocess.run(preview_command, capture_output=True, timeout=45)
+                if preview_run.returncode or not preview_run.stdout:
+                    raise RuntimeError((preview_run.stderr or b"Color preview failed").decode("utf-8", "replace")[-900:])
+                before_col, after_col = st.columns(2)
+                with before_col:
+                    st.image(preview_scope["frame"], caption=tr("قبل", "Before"), use_container_width=True)
+                with after_col:
+                    st.image(preview_run.stdout, caption=tr("بعد", "After"), use_container_width=True)
+        except Exception as exc:
+            st.error(tr("پیش‌نمایش رنگ ناموفق بود: ", "Color preview failed: ") + str(exc))
+
 analyze_rendered_mix = st.checkbox(tr("پس از رندر، تحلیل صدای میکس نهایی را اجرا کن", "Analyze the final rendered audio mix after export"), value=True, key="analyze_rendered_mix_after_export")
 if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئوی ترکیبی", "Render combined video")):
     try:
