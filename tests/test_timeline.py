@@ -1396,3 +1396,36 @@ def test_exposure_false_color_preview_rejects_invalid_thresholds_and_images():
             pass
         else:
             raise AssertionError("Invalid false-color inputs must be rejected")
+
+def test_luma_waveform_preview_has_expected_dimensions_and_signal():
+    import io
+    import numpy as np
+    from PIL import Image
+    from timeline import build_luma_waveform_preview
+
+    pixels = np.zeros((16, 32, 3), dtype=np.uint8)
+    pixels[:, :16] = (32, 32, 32)
+    pixels[:, 16:] = (220, 220, 220)
+    buffer = io.BytesIO()
+    Image.fromarray(pixels, "RGB").save(buffer, format="PNG")
+
+    result = build_luma_waveform_preview(buffer.getvalue(), 320, 128)
+    with Image.open(io.BytesIO(result)) as waveform:
+        assert waveform.size == (320, 128)
+        data = np.asarray(waveform.convert("RGB"))
+    assert np.count_nonzero(data[:, :, 1] > 70) > 0
+
+
+def test_luma_waveform_preview_rejects_invalid_input():
+    from timeline import build_luma_waveform_preview
+
+    for payload, width, height in (
+        (b"", 640, 256), (b"not an image", 640, 256),
+        (b"x", 32, 256), (b"x", 640, 1200), (b"x", 640.5, 256),
+    ):
+        try:
+            build_luma_waveform_preview(payload, width, height)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid waveform inputs must be rejected")
