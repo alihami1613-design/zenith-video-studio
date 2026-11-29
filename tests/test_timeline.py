@@ -289,3 +289,28 @@ def test_reorder_timeline_clip_validates_direction_and_index():
             pass
         else:
             raise AssertionError("Invalid move parameters must be rejected.")
+
+
+
+def test_parse_ffmpeg_duration_handles_hours_and_fractional_seconds():
+    from timeline import parse_ffmpeg_duration
+
+    assert parse_ffmpeg_duration("Duration: 00:01:23.45, start: 0.0") == 83.45
+    assert parse_ffmpeg_duration("Duration: 01:02:03.5, bitrate: 1") == 3723.5
+    assert parse_ffmpeg_duration("No duration metadata") is None
+
+
+def test_validate_trim_range_returns_duration_and_rejects_invalid_ranges():
+    from timeline import validate_trim_range
+
+    assert validate_trim_range(1.25, 8.5, 10) == {
+        "trim_in": 1.25, "trim_out": 8.5, "duration": 7.25
+    }
+    for values in ((-1, 4, 10), (4, 4, 10), (5, 4, 10), (0, 11, 10),
+                   (float("nan"), 4, 10), (0, float("inf"), 10)):
+        try:
+            validate_trim_range(*values)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Invalid trim range was accepted: {values}")
