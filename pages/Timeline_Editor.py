@@ -106,7 +106,7 @@ def restore_timeline_edit_state(state):
             ("opacity", "opacity", 100), ("start", "start", 0.0),
             ("end", "end", 0.0), ("fade", "fade", 0.3),
         ]:
-            st.session_state[f"visual_{suffix}_{i}"] = item.get(field, default)
+            st.session_state[f"visual_{suffix}_{item['visual_id']}"] = item.get(field, default)
 
 def record_timeline_snapshot(state):
     st.session_state.timeline_undo.append({
@@ -123,6 +123,8 @@ for legacy_index, legacy_clip in enumerate(st.session_state.timeline_video):
     legacy_clip.setdefault("clip_id", f"legacy-{legacy_index}-{legacy_clip.get('name', 'clip')}")
 for audio_item in st.session_state.timeline_audio:
     audio_item.setdefault("asset_id", uuid.uuid4().hex)
+for visual_item in st.session_state.timeline_visual:
+    visual_item.setdefault("visual_id", uuid.uuid4().hex)
 
 def move_clip(index, direction):
     try:
@@ -1243,22 +1245,29 @@ for visual_idx, visual_file in enumerate(overlay_media or []):
             ))
             continue
     visual_total_bytes += visual_size
-    previous_visual = st.session_state.timeline_visual[visual_idx] if visual_idx < len(st.session_state.timeline_visual) and st.session_state.timeline_visual[visual_idx].get("name") == visual_file.name else {}
+    upload_id = str(getattr(visual_file, "file_id", "") or "")
+    previous_visual = next((item for item in st.session_state.timeline_visual if upload_id and item.get("upload_id") == upload_id), {})
+    if not previous_visual and visual_idx < len(st.session_state.timeline_visual):
+        candidate = st.session_state.timeline_visual[visual_idx]
+        if candidate.get("name") == visual_file.name and int(candidate.get("size", -1)) == visual_size:
+            previous_visual = candidate
+    visual_id = str(previous_visual.get("visual_id") or uuid.uuid4().hex)
     with st.expander(f"V{visual_idx+2} · {visual_file.name}", expanded=(visual_idx==0)):
         track_cols=st.columns(3)
         visual_position=track_cols[0].selectbox(
             tr("جایگاه لایه", "Layer position"),position_values,
             format_func=lambda value: position_labels.get(value,value) if locale=="en" else value,
-            value=previous_visual.get("position", "بالا راست"), key=f"visual_position_{visual_idx}",
+            value=previous_visual.get("position", "بالا راست"), key=f"visual_position_{visual_id}",
         )
-        visual_scale=track_cols[1].slider(tr("عرض لایه (%)","Layer width (%)"),5,80,int(previous_visual.get("scale",25)),1,key=f"visual_scale_{visual_idx}")
-        visual_opacity=track_cols[2].slider(tr("شفافیت (%)","Opacity (%)"),10,100,int(previous_visual.get("opacity",100)),5,key=f"visual_opacity_{visual_idx}")
+        visual_scale=track_cols[1].slider(tr("عرض لایه (%)","Layer width (%)"),5,80,int(previous_visual.get("scale",25)),1,key=f"visual_scale_{visual_id}")
+        visual_opacity=track_cols[2].slider(tr("شفافیت (%)","Opacity (%)"),10,100,int(previous_visual.get("opacity",100)),5,key=f"visual_opacity_{visual_id}")
         timing_cols=st.columns(3)
-        visual_start=timing_cols[0].number_input(tr("شروع نمایش (ثانیه)","Display start (seconds)"),min_value=0.0,value=float(previous_visual.get("start",0.0)),step=0.5,key=f"visual_start_{visual_idx}")
-        visual_end=timing_cols[1].number_input(tr("پایان نمایش (ثانیه)","Display end (seconds)؛ صفر = انتها"),min_value=0.0,value=float(previous_visual.get("end",0.0)),step=0.5,key=f"visual_end_{visual_idx}")
-        visual_fade=timing_cols[2].number_input(tr("Fade ورود/خروج","Fade in/out"),min_value=0.0,max_value=5.0,value=float(previous_visual.get("fade",0.3)),step=0.1,key=f"visual_fade_{visual_idx}")
+        visual_start=timing_cols[0].number_input(tr("شروع نمایش (ثانیه)","Display start (seconds)"),min_value=0.0,value=float(previous_visual.get("start",0.0)),step=0.5,key=f"visual_start_{visual_id}")
+        visual_end=timing_cols[1].number_input(tr("پایان نمایش (ثانیه)","Display end (seconds)؛ صفر = انتها"),min_value=0.0,value=float(previous_visual.get("end",0.0)),step=0.5,key=f"visual_end_{visual_id}")
+        visual_fade=timing_cols[2].number_input(tr("Fade ورود/خروج","Fade in/out"),min_value=0.0,max_value=5.0,value=float(previous_visual.get("fade",0.3)),step=0.1,key=f"visual_fade_{visual_id}")
         visual_tracks.append({
-            "index":visual_idx,"name":visual_file.name,"source":visual_file,
+            "index":visual_idx,"visual_id":visual_id,"upload_id":upload_id,
+            "name":visual_file.name,"size":visual_size,"source":visual_file,
             "position":visual_position,"scale":visual_scale,"opacity":visual_opacity,
             "start":visual_start,"end":visual_end,"fade":visual_fade,
         })
@@ -2062,8 +2071,8 @@ if ordered:
                 track_index = int(drag_event.get("index", -1))
                 st.session_state.timeline_visual = adjust_timed_track(st.session_state.timeline_visual,
                     track_index, mode, drag_event.get("delta", 0.0), total)
-                st.session_state[f"visual_start_{track_index}"] = st.session_state.timeline_visual[track_index]["start"]
-                st.session_state[f"visual_end_{track_index}"] = st.session_state.timeline_visual[track_index]["end"]
+                st.session_state[f"visual_start_{st.session_state.timeline_visual[track_index]['visual_id']}"] = st.session_state.timeline_visual[track_index]["start"]
+                st.session_state[f"visual_end_{st.session_state.timeline_visual[track_index]['visual_id']}"] = st.session_state.timeline_visual[track_index]["end"]
                 notice_fa, notice_en = "زمان‌بندی لایه تصویری تغییر کرد.", "Visual layer timing updated."
             else:
                 raise ValueError("Unknown timeline lane.")
