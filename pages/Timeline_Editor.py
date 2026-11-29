@@ -960,6 +960,21 @@ st.session_state.timeline_visual = [dict(item) for item in visual_tracks]
 if [{k:v for k,v in x.items() if k != "source"} for x in st.session_state.timeline_visual] != [{k:v for k,v in x.items() if k != "source"} for x in visual_state_before["visual"]]:
     record_timeline_snapshot(visual_state_before)
 st.caption(tr("چند لوگو، تصویر یا ویدئو را هم‌زمان در لایه‌های جدا اضافه کن؛ هر لایه تنظیمات مستقل دارد و می‌توانی آن‌ها را در بازه‌های زمانی متفاوت نمایش بدهی. فایل‌های اصلی تغییر نمی‌کنند.", "Add multiple logos, images or videos on separate layers. Every layer has independent settings and can appear during its own time range. Original files remain unchanged."))
+
+st.markdown("#### " + tr("اصلاح رنگ و نور خروجی", "Export color correction"))
+st.caption(tr("این تنظیمات روی تمام کلیپ‌های خروجی اعمال می‌شوند؛ فایل‌های منبع تغییر نمی‌کنند. برای اصلاح مستقل هر کلیپ، تنظیمات را جداگانه در نسخه بعدی اضافه می‌کنیم.",
+              "These adjustments apply to every exported clip; source files remain unchanged."))
+grade_cols = st.columns(4)
+grade_brightness = grade_cols[0].slider(tr("روشنایی", "Brightness"), -0.20, 0.20, 0.0, 0.01, key="export_grade_brightness")
+grade_contrast = grade_cols[1].slider(tr("کنتراست", "Contrast"), 0.50, 1.50, 1.0, 0.01, key="export_grade_contrast")
+grade_saturation = grade_cols[2].slider(tr("اشباع رنگ", "Saturation"), 0.0, 2.0, 1.0, 0.01, key="export_grade_saturation")
+grade_gamma = grade_cols[3].slider("Gamma", 0.50, 2.00, 1.0, 0.01, key="export_grade_gamma")
+from timeline import build_video_color_filter
+video_color_filter = build_video_color_filter(
+    grade_brightness, grade_contrast, grade_saturation, grade_gamma
+)
+base_video_filter = "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30"
+export_video_filter = base_video_filter + ("," + video_color_filter if video_color_filter else "")
 analyze_rendered_mix = st.checkbox(tr("پس از رندر، تحلیل صدای میکس نهایی را اجرا کن", "Analyze the final rendered audio mix after export"), value=True, key="analyze_rendered_mix_after_export")
 if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئوی ترکیبی", "Render combined video")):
     try:
@@ -991,7 +1006,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                         cmd += ["-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=44100"]
                     cmd += ["-t",str(length),"-map","0:v:0"]
                     cmd += (["-map","0:a:0?"] if has_audio else ["-map","1:a:0"])
-                    cmd += ["-vf","scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=30","-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2","-shortest","-movflags","+faststart",str(seg)]
+                    cmd += ["-vf",export_video_filter,"-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","44100","-ac","2","-shortest","-movflags","+faststart",str(seg)]
                 rr=subprocess.run(cmd,capture_output=True,text=True,timeout=300)
                 if rr.returncode or not seg.exists():
                     detail=(rr.stderr or "نامشخص")[-1200:]
