@@ -1,6 +1,37 @@
 from timeline import srt_to_ass_content
 from timeline import build_timeline_plan, build_transition_plan
 
+def test_ffmpeg_has_video_stream_detects_video_stream_metadata():
+    from timeline import ffmpeg_has_video_stream
+
+    assert ffmpeg_has_video_stream(
+        "Input #0, mov,mp4: Duration: 00:00:10.00\n"
+        "  Stream #0:0(und): Video: h264, yuv420p, 1920x1080"
+    )
+
+
+def test_ffmpeg_has_video_stream_rejects_audio_only_input():
+    from timeline import ffmpeg_has_video_stream
+
+    assert not ffmpeg_has_video_stream(
+        "Input #0, mp3: Duration: 00:00:10.00\n"
+        "  Stream #0:0: Audio: mp3, 44100 Hz, stereo"
+    )
+
+
+def test_ffmpeg_has_video_stream_ignores_unrelated_video_word():
+    from timeline import ffmpeg_has_video_stream
+
+    assert not ffmpeg_has_video_stream("Video: h264 is mentioned in an error summary")
+
+
+def test_ffmpeg_has_video_stream_handles_empty_diagnostics():
+    from timeline import ffmpeg_has_video_stream
+
+    assert not ffmpeg_has_video_stream("")
+
+
+
 
 def test_timeline_orders_clips_by_start_and_inserts_gaps():
     clips = [
