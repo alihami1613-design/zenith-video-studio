@@ -1515,3 +1515,21 @@ def test_video_color_filter_validates_and_builds_adjustments():
     ):
         with pytest.raises(ValueError):
             build_video_color_filter(*values)
+
+
+def test_build_clip_video_filter_combines_base_global_and_clip_adjustments():
+    from timeline import build_clip_video_filter
+
+    assert build_clip_video_filter("scale=1280:720") == "scale=1280:720"
+    assert build_clip_video_filter("scale=1280:720", "eq=brightness=0.1", "eq=saturation=1.2") == (
+        "scale=1280:720,eq=brightness=0.1,eq=saturation=1.2"
+    )
+
+
+def test_build_clip_video_filter_rejects_empty_filters():
+    import pytest
+    from timeline import build_clip_video_filter
+
+    for args in (("", None, None), ("scale=1:1", "", None), ("scale=1:1", None, "  ")):
+        with pytest.raises(ValueError):
+            build_clip_video_filter(*args)
