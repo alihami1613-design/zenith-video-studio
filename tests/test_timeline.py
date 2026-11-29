@@ -3141,6 +3141,7 @@ def test_prune_clip_widget_state_removes_only_deleted_clip_keys():
 def test_prune_clip_widget_state_handles_empty_timeline():
     from timeline import prune_clip_widget_state
 
-    state = {"deleteclip_a": True, "tinclip_a": 0.0, "unrelated_setting": 1}
+    removed_id = "c" * 32
+    state = {f"delete{removed_id}": True, f"tin{removed_id}": 0.0, "unrelated_setting": 1}
     assert prune_clip_widget_state(state, set()) == 2
     assert state == {"unrelated_setting": 1}
