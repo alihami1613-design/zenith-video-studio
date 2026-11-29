@@ -143,3 +143,9 @@ def test_project_stage_action_buttons_are_namespaced_by_project_id():
     assert "save_{obj['id']}_{key}" in source
     assert "approve_{obj['id']}_{key}" in source
     assert "unapprove_{obj['id']}_{key}" in source
+
+
+
+def test_lunavera_music_uploader_has_an_explicit_channel_scoped_key():
+    source = read("pages/Auto_Studio.py")
+    assert 'key="lunavera_music_upload"' in source
