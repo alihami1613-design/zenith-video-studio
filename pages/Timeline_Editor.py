@@ -334,7 +334,7 @@ with right_panel:
             key=f"clip_flip_v_{active_id}",
         )
         active["reframe_zoom"] = st.slider(
-            tr("بزرگ‌نمایی", "Zoom"), 1.0, 2.5,
+            tr("بزرگ‌نمایی", "Zoom"), 0.5, 2.5,
             float(active.get("reframe_zoom", 1.0)), 0.05,
             key=f"clip_reframe_zoom_{active_id}"
         )
