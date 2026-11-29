@@ -1039,3 +1039,65 @@ def analyze_stereo_phase_pcm(pcm_bytes: bytes, sample_rate: float = 12000.0) -> 
         "sample_frames": int(stereo.shape[0]),
         "duration_seconds": float(stereo.shape[0] / sample_rate),
     }
+
+def analyze_stereo_phase_history_pcm(pcm_bytes: bytes, sample_rate: float = 12000.0,
+                                     window_seconds: float = 1.0) -> list[dict]:
+    """Measure stereo phase correlation in sequential windows for a history graph."""
+    import numpy as np
+
+    sample_rate = float(sample_rate)
+    window_seconds = float(window_seconds)
+    if not math.isfinite(sample_rate) or sample_rate <= 0:
+        raise ValueError("Sample rate must be a finite positive number.")
+    if not math.isfinite(window_seconds) or not 0.25 <= window_seconds <= 30.0:
+        raise ValueError("Phase history window must be between 0.25 and 30 seconds.")
+    if not isinstance(pcm_bytes, (bytes, bytearray, memoryview)):
+        raise ValueError("PCM input must be bytes.")
+    if len(pcm_bytes) % 4:
+        raise ValueError("Stereo s16le PCM must contain complete 4-byte sample frames.")
+    samples = np.frombuffer(pcm_bytes, dtype="<i2")
+    frames_per_window = max(2, int(round(sample_rate * window_seconds)))
+    if samples.size < 4:
+        raise ValueError("At least two stereo sample frames are required.")
+
+    stereo = samples.astype(np.float64).reshape(-1, 2) / 32768.0
+    history = []
+    min_frames = max(2, int(sample_rate * min(window_seconds, 0.25)))
+    for offset in range(0, stereo.shape[0], frames_per_window):
+        chunk = stereo[offset:offset + frames_per_window]
+        if chunk.shape[0] < min_frames:
+            break
+        left, right = chunk[:, 0], chunk[:, 1]
+        left_centered = left - np.mean(left)
+        right_centered = right - np.mean(right)
+        denominator = float(np.sqrt(np.sum(left_centered ** 2) * np.sum(right_centered ** 2)))
+        correlation = None
+        if denominator > 1e-15:
+            correlation = float(np.clip(np.sum(left_centered * right_centered) / denominator, -1.0, 1.0))
+        left_rms = float(np.sqrt(np.mean(left * left)))
+        right_rms = float(np.sqrt(np.mean(right * right)))
+        stereo_rms = float(np.sqrt((np.mean(left * left) + np.mean(right * right)) / 2.0))
+        mono = (left + right) / 2.0
+        mono_rms = float(np.sqrt(np.mean(mono * mono)))
+        mono_loss_db = 20.0 * math.log10(max(mono_rms, 1e-12) / max(stereo_rms, 1e-12))
+        if stereo_rms < 1e-8:
+            risk = "silent"
+        elif (correlation is not None and correlation <= -0.5) or mono_loss_db <= -6.0:
+            risk = "high"
+        elif (correlation is not None and correlation < 0.25) or mono_loss_db <= -3.0:
+            risk = "watch"
+        else:
+            risk = "low"
+        history.append({
+            "start_seconds": offset / sample_rate,
+            "end_seconds": (offset + chunk.shape[0]) / sample_rate,
+            "mid_seconds": (offset + chunk.shape[0] / 2.0) / sample_rate,
+            "correlation": correlation,
+            "mono_loss_db": mono_loss_db,
+            "risk": risk,
+            "sample_frames": int(chunk.shape[0]),
+        })
+    if not history:
+        raise ValueError("The PCM input is too short for the selected history window.")
+    return history
+
