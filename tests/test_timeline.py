@@ -2548,3 +2548,90 @@ def test_portrait_and_square_visual_overlays_render_at_canvas_relative_width(tmp
         rendered_width, rendered_height = map(int, dimensions.groups())
         assert rendered_width == expected_width, metadata
         assert abs(rendered_height - (expected_width * 360 / 640)) <= 0.5, metadata
+
+def test_full_picture_titles_subtitles_and_multitrack_audio_render_together(tmp_path):
+    """Exercise a synthetic final render with sequential visual and audio layers."""
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import srt_to_ass_content
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    base = tmp_path / "base.mp4"
+    overlay = tmp_path / "visual.png"
+    title = tmp_path / "title.png"
+    subtitles = tmp_path / "captions.ass"
+    output = tmp_path / "complete-composite.mp4"
+
+    def run(args):
+        result = subprocess.run(args, capture_output=True, timeout=90)
+        assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+
+    run([
+        ffmpeg, "-hide_banner", "-loglevel", "error",
+        "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=30:duration=2",
+        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=2",
+        "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-shortest", "-y", str(base),
+    ])
+    run([
+        ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+        "color=c=red:s=64x64:d=0.1", "-frames:v", "1", "-y", str(overlay),
+    ])
+    run([
+        ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+        "color=c=white:s=180x40:d=0.1", "-frames:v", "1", "-y", str(title),
+    ])
+    srt = "1\\n00:00:00,700 --> 00:00:01,500\\nIntegrated subtitle\\n"
+    subtitles.write_text(
+        srt_to_ass_content(srt, 18, "bottom", 2.0, 0.0, 320, 240),
+        encoding="utf-8",
+    )
+    graph = (
+        "[1:v]format=rgba,colorchannelmixer=aa=0.5[ov];"
+        "[0:v][ov]overlay=x=12:y=12:eof_action=repeat:"
+        "enable='between(t,0.4,1.6)'[v1];"
+        "[2:v]format=rgba,colorchannelmixer=aa=0.8[ti];"
+        "[v1][ti]overlay=x=(W-w)/2:y=H-70:"
+        "enable='between(t,0.5,1.7)'[v2];"
+        f"[v2]subtitles=filename='{subtitles.as_posix()}'[vout];"
+        "[0:a]volume=0.5,aresample=44100[baseaudio];"
+        "[3:a]aresample=44100,volume=0.35,afade=t=in:st=0:d=0.2,"
+        "adelay=500|500,apad,atrim=duration=2[music];"
+        "[baseaudio][music]amix=inputs=2:duration=longest:"
+        "dropout_transition=0:normalize=0[aout]"
+    )
+    run([
+        ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(base),
+        "-loop", "1", "-i", str(overlay), "-loop", "1", "-i", str(title),
+        "-f", "lavfi", "-i",
+        "sine=frequency=880:sample_rate=44100:duration=1.2",
+        "-filter_complex", graph, "-map", "[vout]", "-map", "[aout]",
+        "-t", "2", "-c:v", "libx264", "-preset", "ultrafast",
+        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+        "-ar", "44100", "-ac", "2", "-movflags", "+faststart",
+        "-y", str(output),
+    ])
+    assert output.exists() and output.stat().st_size > 10000
+
+    decoded_video = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(output),
+         "-map", "0:v:0", "-f", "framemd5", "-"],
+        capture_output=True, timeout=30,
+    )
+    assert decoded_video.returncode == 0, decoded_video.stderr.decode("utf-8", "replace")
+    frame_lines = [
+        line for line in decoded_video.stdout.decode("utf-8", "replace").splitlines()
+        if line and not line.startswith("#")
+    ]
+    assert len(frame_lines) == 60
+
+    decoded_audio = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(output),
+         "-map", "0:a:0", "-ac", "2", "-ar", "44100",
+         "-f", "s16le", "-acodec", "pcm_s16le", "-"],
+        capture_output=True, timeout=30,
+    )
+    assert decoded_audio.returncode == 0, decoded_audio.stderr.decode("utf-8", "replace")
+    audio_samples = len(decoded_audio.stdout) // (2 * 2)
+    assert 86000 <= audio_samples <= 89000
