@@ -5,7 +5,7 @@ import subprocess
 import json
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history, set_bounded_cache_item
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history, set_bounded_cache_item, prune_cache_items
 from streamlit_sortables import sort_items
 from timeline_drag_component import timeline_drag
 from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_fileobj
@@ -118,8 +118,11 @@ def record_timeline_snapshot(state):
     st.session_state.timeline_redo.clear()
 
 
+import uuid
 for legacy_index, legacy_clip in enumerate(st.session_state.timeline_video):
     legacy_clip.setdefault("clip_id", f"legacy-{legacy_index}-{legacy_clip.get('name', 'clip')}")
+for audio_item in st.session_state.timeline_audio:
+    audio_item.setdefault("asset_id", uuid.uuid4().hex)
 
 def move_clip(index, direction):
     try:
@@ -198,7 +201,7 @@ if st.button(tr("افزودن رسانه", "Add media")):
             st.warning(tr(f"مدت واقعی {f.name} شناسایی نشد؛ مقدار موقت ۵ ثانیه ثبت شد. قبل از خروجی، محدوده برش را بررسی کن.",
                           f"Could not read the duration of {f.name}; a temporary 5-second range was set. Verify the trim before export."))
     for f in accepted_audios:
-        st.session_state.timeline_audio.append({"name":f.name,"size":f.size,"source":f})
+        st.session_state.timeline_audio.append({"asset_id": uuid.uuid4().hex, "name":f.name,"size":f.size,"source":f})
     if accepted_videos or accepted_audios:
         st.success(tr("رسانه‌های مجاز اضافه شدند.", "Accepted media added."))
 
@@ -1901,11 +1904,15 @@ if ordered:
     import array
     if "timeline_waveform_cache" not in st.session_state:
         st.session_state.timeline_waveform_cache = {}
+    active_audio_cache_keys = {
+        str(item.get("asset_id", "")) for item in st.session_state.timeline_audio
+        if item.get("asset_id")
+    }
+    prune_cache_items(st.session_state.timeline_waveform_cache, active_audio_cache_keys)
     mix_peak_contributors = []
     solo_peak_mode = any(item.get("enabled", True) and item.get("solo", False) for item in st.session_state.timeline_audio)
     for audio_idx, item in enumerate(st.session_state.timeline_audio):
-        source_file_id = str(getattr(item.get("source"), "file_id", "") or "")
-        cache_key = source_file_id + ":" + str(item.get("name", "")) + ":" + str(item.get("size", 0))
+        cache_key = str(item.get("asset_id", ""))
         if cache_key not in st.session_state.timeline_waveform_cache:
             peaks = []
             try:
