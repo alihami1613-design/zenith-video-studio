@@ -206,3 +206,10 @@ def test_advertising_editor_controls_have_stable_keys():
         "ad_glow_amount", "ad_grain_amount", "ad_use_flash", "ad_music_level", "ad_voice_level",
     ):
         assert f'key="{key}"' in source
+
+
+def test_lunavera_downloader_removes_partial_files_before_retry_or_failure():
+    source = read("pages/Auto_Studio.py")
+    assert "path.unlink(missing_ok=True)\n            last_error = e" in source
+    assert "except Exception:\n            # Also remove partial files" in source
+    assert "if total == 0:\n                    path.unlink(missing_ok=True)" in source
