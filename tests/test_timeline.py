@@ -2814,3 +2814,35 @@ def test_save_streaming_response_rejects_empty_response(tmp_path):
     except ValueError as exc:
         assert "empty" in str(exc).lower()
     assert not destination.exists()
+
+
+def test_validate_output_file_accepts_nonempty_file_and_returns_size(tmp_path):
+    from download_utils import validate_output_file
+
+    output = tmp_path / "render.mp4"
+    output.write_bytes(b"mp4-data")
+    assert validate_output_file(output) == len(b"mp4-data")
+
+
+def test_validate_output_file_rejects_empty_file(tmp_path):
+    from download_utils import validate_output_file
+
+    output = tmp_path / "empty.mp4"
+    output.write_bytes(b"")
+    try:
+        validate_output_file(output)
+    except ValueError as exc:
+        assert "empty" in str(exc).lower()
+    else:
+        raise AssertionError("Empty render output must be rejected")
+
+
+def test_validate_output_file_rejects_missing_file(tmp_path):
+    from download_utils import validate_output_file
+
+    try:
+        validate_output_file(tmp_path / "missing.mp4")
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Missing render output must be rejected")
