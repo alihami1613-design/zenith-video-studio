@@ -248,7 +248,7 @@ else:
                     "-movflags", "+faststart", str(final)
                 ]
                 subprocess.run(final_cmd, check=True, capture_output=True, text=True, timeout=1800)
-                validate_output_file(final)
+                validate_output_file(final, ffmpeg=ffmpeg)
                 progress.progress(100)
                 status.success(tr("ویدئوی ۱۵ دقیقه‌ای LUNAVERA آماده شد.", "Your 15-minute LUNAVERA video is ready."))
                 # Avoid loading a huge one-hour MP4 twice into server memory.
