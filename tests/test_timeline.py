@@ -2582,7 +2582,7 @@ def test_full_picture_titles_subtitles_and_multitrack_audio_render_together(tmp_
         ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
         "color=c=white:s=180x40:d=0.1", "-frames:v", "1", "-y", str(title),
     ])
-    srt = "1\\n00:00:00,700 --> 00:00:01,500\\nIntegrated subtitle\\n"
+    srt = "1\n00:00:00,700 --> 00:00:01,500\nIntegrated subtitle\n"
     subtitles.write_text(
         srt_to_ass_content(srt, 18, "bottom", 2.0, 0.0, 320, 240),
         encoding="utf-8",
