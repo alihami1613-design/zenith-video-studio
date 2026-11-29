@@ -213,3 +213,10 @@ def test_lunavera_downloader_removes_partial_files_before_retry_or_failure():
     assert "path.unlink(missing_ok=True)\n            last_error = e" in source
     assert "except Exception:\n            # Also remove partial files" in source
     assert "if total == 0:\n                    path.unlink(missing_ok=True)" in source
+
+
+def test_timeline_prunes_widget_state_for_removed_video_clips():
+    source = read("pages/Timeline_Editor.py")
+    assert "prune_clip_widget_state(" in source
+    assert '[item["clip_id"] for item in st.session_state.timeline_video]' in source
+    assert source.index("prune_clip_widget_state(") > source.index("Select a clip from the timeline")
