@@ -4,6 +4,14 @@ from __future__ import annotations
 import math
 
 
+
+def calculate_visual_overlay_width(output_width: int, scale_percent: float) -> int:
+    """Return a visual overlay width relative to the selected export canvas."""
+    width, scale = float(output_width), float(scale_percent)
+    if not math.isfinite(width) or not math.isfinite(scale) or width <= 0 or scale <= 0:
+        raise ValueError("Output width and visual scale must be finite positive values.")
+    return max(1, int(width * scale / 100))
+
 def parse_ffmpeg_duration(stderr: str) -> float | None:
     """Extract the container duration reported by ffmpeg, or return None."""
     import re
