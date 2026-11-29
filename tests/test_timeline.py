@@ -2496,3 +2496,50 @@ def test_final_mp4_decoded_video_frames_and_audio_samples_stay_in_sync(tmp_path)
     assert audio.returncode == 0, audio.stderr.decode("utf-8", "replace")
     decoded_audio_frames = len(audio.stdout) // (2 * 2)
     assert 94000 <= decoded_audio_frames <= 97000
+
+
+def test_visual_overlay_width_uses_selected_export_canvas():
+    from timeline import calculate_visual_overlay_width
+
+    assert calculate_visual_overlay_width(1920, 25) == 480
+    assert calculate_visual_overlay_width(1080, 25) == 270
+    assert calculate_visual_overlay_width(720, 50) == 360
+    assert calculate_visual_overlay_width(1080, 100) == 1080
+
+
+def test_visual_overlay_width_rejects_invalid_dimensions():
+    import pytest
+    from timeline import calculate_visual_overlay_width
+
+    for width, scale in ((0, 50), (-1, 50), (1080, 0), (1080, -10),
+                         (float("inf"), 50), (1080, float("nan"))):
+        with pytest.raises(ValueError):
+            calculate_visual_overlay_width(width, scale)
+
+
+def test_portrait_and_square_visual_overlays_render_at_canvas_relative_width(tmp_path):
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import calculate_visual_overlay_width
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    cases = ((1080, 1920, 25), (1080, 1080, 25), (720, 1280, 50))
+    for index, (canvas_width, canvas_height, scale) in enumerate(cases):
+        expected_width = calculate_visual_overlay_width(canvas_width, scale)
+        output = tmp_path / f"overlay-{index}.png"
+        result = subprocess.run(
+            [ffmpeg, "-hide_banner", "-loglevel", "error",
+             "-f", "lavfi", "-i", "color=c=white:s=640x360:d=0.1",
+             "-vf", f"scale={expected_width}:-1", "-frames:v", "1",
+             "-y", str(output)],
+            capture_output=True, timeout=30,
+        )
+        assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+        probe = subprocess.run(
+            [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", str(output),
+             "-f", "null", "-"],
+            capture_output=True, text=True, timeout=30,
+        )
+        metadata = probe.stderr
+        assert f"{expected_width}x{int(expected_width * 360 / 640)}" in metadata, metadata
