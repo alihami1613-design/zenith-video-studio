@@ -1598,3 +1598,37 @@ def test_build_lut3d_filter_quotes_and_validates_path():
     assert build_lut3d_filter("/tmp/lut.cube") == "lut3d=file='/tmp/lut.cube'"
     with pytest.raises(ValueError):
         build_lut3d_filter("/tmp/bad,lut.cube")
+
+
+def test_video_color_filters_execute_in_ffmpeg(tmp_path):
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import (
+        build_video_color_filter,
+        build_video_color_balance_filter,
+        build_lut3d_filter,
+    )
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    cube_path = tmp_path / "identity lut.cube"
+    cube_rows = "".join(
+        f"{r} {g} {b}\n"
+        for r in (0, 1) for g in (0, 1) for b in (0, 1)
+    )
+    cube_path.write_text("LUT_3D_SIZE 2\n" + cube_rows, encoding="utf-8")
+    filters = [
+        build_video_color_filter(0.05, 1.1, 1.2, 0.95),
+        build_video_color_balance_filter(25, -10),
+        build_lut3d_filter(str(cube_path)),
+    ]
+    filter_chain = ",".join(item for item in filters if item)
+    result = subprocess.run(
+        [
+            ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+            "-i", "color=c=red:s=32x32:d=0.1", "-vf", filter_chain,
+            "-frames:v", "1", "-f", "null", "-",
+        ],
+        capture_output=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
