@@ -155,6 +155,27 @@ def build_volume_expression(points: list[dict], duration: float) -> str:
 
 
 
+
+def estimate_audio_mix_peak(contributors: list[dict]) -> dict:
+    """Conservative upper-bound estimate: sum each enabled track's peak after gain."""
+    prepared = []
+    for item in contributors:
+        peak = float(item.get("peak", 0.0))
+        gain = float(item.get("gain", 1.0))
+        if not math.isfinite(peak) or not 0.0 <= peak <= 1.0:
+            raise ValueError("Track peak must be finite and between 0 and 1.")
+        if not math.isfinite(gain) or not 0.0 <= gain <= 2.0:
+            raise ValueError("Track gain must be finite and between 0 and 2.")
+        prepared.append(peak * gain)
+    linear_peak = sum(prepared)
+    dbfs = 20.0 * math.log10(max(linear_peak, 1e-6))
+    return {
+        "linear_peak": linear_peak,
+        "dbfs": dbfs,
+        "risk": "high" if linear_peak >= 1.0 else ("watch" if linear_peak >= 0.8 else "low"),
+        "contributors": len(prepared),
+    }
+
 def build_limiter_filter(enabled: bool = True, ceiling: float = 0.95) -> str | None:
     """Return a validated FFmpeg limiter filter, or None when protection is disabled."""
     ceiling = float(ceiling)
