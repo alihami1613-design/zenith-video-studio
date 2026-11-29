@@ -3030,3 +3030,20 @@ def test_set_bounded_cache_item_validates_limit():
         set_bounded_cache_item({}, "x", [], max_entries=0)
     with pytest.raises(ValueError, match="positive integer"):
         set_bounded_cache_item({}, "x", [], max_entries=True)
+
+
+def test_prune_cache_items_removes_deleted_media_entries():
+    from timeline import prune_cache_items
+
+    cache = {"asset-a": [0.1], "asset-b": [0.2], "asset-c": [0.3]}
+    result = prune_cache_items(cache, {"asset-a", "asset-c"})
+    assert result is cache
+    assert list(cache) == ["asset-a", "asset-c"]
+
+
+def test_prune_cache_items_handles_empty_active_media_set():
+    from timeline import prune_cache_items
+
+    cache = {"deleted": [0.5]}
+    prune_cache_items(cache, set())
+    assert cache == {}
