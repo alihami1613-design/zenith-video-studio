@@ -3242,3 +3242,33 @@ def test_ffmpeg_has_audio_stream_handles_empty_diagnostics():
 
     assert not ffmpeg_has_audio_stream("")
 
+def test_calculate_unique_media_bytes_counts_video_audio_and_visual_assets_once():
+    from timeline import calculate_unique_media_bytes
+
+    video = [{"upload_id": "video-a", "size": 100}]
+    audio = [{"upload_id": "audio-b", "size": 200}]
+    visual = [
+        {"upload_id": "video-a", "size": 100},
+        {"upload_id": "image-c", "size": 300},
+    ]
+
+    assert calculate_unique_media_bytes(video, audio, visual) == 600
+
+
+def test_calculate_unique_media_bytes_counts_legacy_items_without_upload_ids():
+    from timeline import calculate_unique_media_bytes
+
+    source = object()
+    first = {"name": "clip.mp4", "size": 125, "source": source}
+    duplicate = dict(first)
+
+    assert calculate_unique_media_bytes([first], [duplicate]) == 125
+
+
+def test_calculate_unique_media_bytes_ignores_negative_sizes():
+    from timeline import calculate_unique_media_bytes
+
+    assert calculate_unique_media_bytes(
+        [{"upload_id": "bad", "size": -20}, {"upload_id": "ok", "size": 50}]
+    ) == 50
+
