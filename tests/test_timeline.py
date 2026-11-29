@@ -799,3 +799,39 @@ def test_parse_loudnorm_stats_rejects_missing_or_non_finite_data():
             pass
         else:
             raise AssertionError("Invalid loudnorm data was accepted")
+
+
+
+def test_build_two_pass_loudnorm_filter_uses_measured_values():
+    from timeline import build_two_pass_loudnorm_filter
+
+    stats = {
+        "integrated_lufs": -18.4,
+        "true_peak_dbtp": -1.2,
+        "loudness_range_lu": 4.3,
+        "threshold_lufs": -28.1,
+        "target_offset_lu": 0.2,
+    }
+    result = build_two_pass_loudnorm_filter(stats, -14, -1, 11)
+    assert "I=-14.00:TP=-1.00:LRA=11.00" in result
+    assert "measured_I=-18.400000" in result
+    assert "measured_TP=-1.200000" in result
+    assert "offset=0.200000:linear=true" in result
+
+
+def test_build_two_pass_loudnorm_filter_rejects_invalid_targets_and_stats():
+    from timeline import build_two_pass_loudnorm_filter
+
+    good = {
+        "integrated_lufs": -18.4, "true_peak_dbtp": -1.2,
+        "loudness_range_lu": 4.3, "threshold_lufs": -28.1,
+        "target_offset_lu": 0.2,
+    }
+    for args in ((good, -40, -1, 11), (good, -14, 1, 11),
+                 (good, -14, -1, 25), ({**good, "target_offset_lu": float("nan")}, -14, -1, 11)):
+        try:
+            build_two_pass_loudnorm_filter(*args)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid loudnorm configuration was accepted")
