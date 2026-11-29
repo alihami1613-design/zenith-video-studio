@@ -1640,3 +1640,34 @@ def validate_title_overlay(title: str, start: float, end: float, timeline_durati
         raise ValueError("Unsupported title position.")
     return {"text": title, "start": start, "end": end, "font_size": font_size,
             "opacity": opacity, "position": position}
+
+
+def srt_to_ass_content(srt_text: str, font_size: int = 36, position: str = "bottom", duration: float | None = None) -> str:
+    """Convert basic SRT cues into a styled ASS subtitle file, validating cue timing."""
+    import re
+    font_size = int(font_size)
+    if font_size < 8 or font_size > 120 or position not in {"bottom", "center", "top"}:
+        raise ValueError("Invalid subtitle style settings.")
+    if duration is not None and (not math.isfinite(float(duration)) or float(duration) <= 0):
+        raise ValueError("Timeline duration must be positive and finite.")
+    chunks = re.split(r"\\n\\s*\\n", (srt_text or "").strip())
+    cues=[]
+    def stamp(value):
+        match=re.fullmatch(r"(\\d{2,}):(\\d{2}):(\\d{2}),(\\d{3})", value.strip())
+        if not match: raise ValueError("Invalid SRT timestamp.")
+        h,m,s,ms=map(int,match.groups()); return h*3600+m*60+s+ms/1000
+    for chunk in chunks:
+        lines=chunk.strip().splitlines()
+        if len(lines)<3: continue
+        timing=lines[1].split("-->")
+        if len(timing)!=2: raise ValueError("Invalid SRT cue line.")
+        start,end=stamp(timing[0]),stamp(timing[1].split()[0])
+        if end<=start or (duration is not None and end>float(duration)+0.01): raise ValueError("Subtitle cue timing is invalid or exceeds timeline.")
+        text="\\\\N".join(lines[2:]).replace("{","\\\\{").replace("}","\\\\}")
+        cues.append((start,end,text))
+    if not cues: raise ValueError("No valid subtitle cues found.")
+    align={"bottom":2,"center":5,"top":8}[position]
+    def fmt(t):
+        cs=int(round(t*100)); return f"{int(cs//360000):01d}:{int((cs//6000)%60):02d}:{int((cs//100)%60):02d}.{cs%100:02d}"
+    header=f"""[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,{font_size},&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,2,1,{align},60,60,45,1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"""
+    return header+"".join(f"Dialogue: 0,{fmt(a)},{fmt(b)},Default,,0,0,0,,{t}\\n" for a,b,t in cues)
