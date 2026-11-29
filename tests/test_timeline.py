@@ -1563,3 +1563,38 @@ def test_video_color_balance_filter_builds_temperature_and_tint():
     for values in ((101, 0), (0, -101), (float("nan"), 0), (0, float("inf"))):
         with pytest.raises(ValueError):
             build_video_color_balance_filter(*values)
+
+
+def test_validate_cube_lut_accepts_valid_small_cube():
+    from timeline import validate_cube_lut
+
+    data = b"TITLE \"Identity\"\nLUT_3D_SIZE 2\n" + b"".join(
+        f"{r} {g} {b}\n".encode()
+        for r in (0, 1) for g in (0, 1) for b in (0, 1)
+    )
+    result = validate_cube_lut(data)
+    assert result["size"] == 2
+    assert result["entries"] == 8
+
+
+def test_validate_cube_lut_rejects_bad_headers_rows_and_values():
+    import pytest
+    from timeline import validate_cube_lut
+
+    invalid = (
+        b"", b"0 0 0\n", b"LUT_3D_SIZE 2\n0 0 0\n",
+        b"LUT_3D_SIZE 66\n", b"LUT_3D_SIZE 2\n" + b"nan 0 0\n" * 8,
+        b"LUT_3D_SIZE 2\n" + b"0 0 0\n" * 9,
+    )
+    for data in invalid:
+        with pytest.raises(ValueError):
+            validate_cube_lut(data)
+
+
+def test_build_lut3d_filter_quotes_and_validates_path():
+    import pytest
+    from timeline import build_lut3d_filter
+
+    assert build_lut3d_filter("/tmp/lut.cube") == "lut3d=file='/tmp/lut.cube'"
+    with pytest.raises(ValueError):
+        build_lut3d_filter("/tmp/bad,lut.cube")
