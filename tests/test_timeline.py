@@ -2542,5 +2542,5 @@ def test_portrait_and_square_visual_overlays_render_at_canvas_relative_width(tmp
             capture_output=True, text=True, timeout=30,
         )
         metadata = probe.stderr
-        expected_height = round(expected_width * 360 / 640)
+        expected_height = int(expected_width * 360 / 640 + 0.5)
         assert f"{expected_width}x{expected_height}" in metadata, metadata
