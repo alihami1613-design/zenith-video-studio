@@ -1114,6 +1114,8 @@ title_end = title_cols[1].number_input(tr("پایان عنوان (ثانیه)", 
 title_size = title_cols[2].slider(tr("اندازه فونت", "Font size"), 8, 200, 48, key="tl_title_size")
 title_opacity = title_cols[3].slider(tr("شفافیت عنوان (%)", "Title opacity (%)"), 0, 100, 100, key="tl_title_opacity")
 title_position = st.selectbox(tr("جایگاه عنوان", "Title position"), ["center", "top", "bottom"], format_func=lambda v: {"center":tr("وسط","Center"),"top":tr("بالا","Top"),"bottom":tr("پایین","Bottom")}[v], key="tl_title_position")
+title_plate = st.checkbox(tr("پس‌زمینه نیمه‌شفاف زیر عنوان", "Add translucent title background"), value=False, key="tl_title_plate")
+title_plate_opacity = st.slider(tr("شفافیت پس‌زمینه (%)", "Background opacity (%)"), 10, 90, 45, key="tl_title_plate_opacity") if title_plate else 0
 title_enabled = st.checkbox(tr("افزودن این عنوان به خروجی", "Include this title in render"), value=False, key="tl_title_enabled")
 
 st.markdown("#### " + tr("لایه‌های تصویری مستقل (V2، V3، ...)", "Independent visual layers (V2, V3, ...)"))
@@ -1459,6 +1461,13 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 widths=[b[2]-b[0] for b in boxes]; heights=[b[3]-b[1] for b in boxes]
                 total_h=sum(heights)+max(0,len(lines)-1)*12
                 y0={"top":int(output_height*0.08),"center":(output_height-total_h)//2,"bottom":int(output_height*0.82)-total_h}[title_cfg["position"]]
+                if title_plate and widths:
+                    pad=max(12,int(title_cfg["font_size"]*0.35))
+                    plate_left=max(0,(output_width-max(widths))//2-pad)
+                    plate_right=min(output_width,(output_width+max(widths))//2+pad)
+                    plate_top=max(0,y0-pad)
+                    plate_bottom=min(output_height,y0+total_h+pad)
+                    draw.rounded_rectangle((plate_left,plate_top,plate_right,plate_bottom),radius=max(8,int(title_cfg["font_size"]*0.25)),fill=(12,14,18,int(title_plate_opacity*2.55)))
                 for line,w,h,b in zip(lines,widths,heights,boxes):
                     x0=(output_width-w)//2
                     draw.text((x0,y0-b[1]),line,font=title_font,fill=(255,255,255,int(title_cfg["opacity"]*2.55)),stroke_width=2,stroke_fill=(0,0,0,int(title_cfg["opacity"]*1.7)))
