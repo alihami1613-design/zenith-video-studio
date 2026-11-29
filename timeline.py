@@ -302,3 +302,50 @@ def split_clip_at_playhead(clip: dict, playhead: float) -> tuple[dict, dict]:
     right["id"] = uuid.uuid4().hex
     right["clip_id"] = right["id"]
     return left, right
+
+
+def snap_clip_start(
+    clips: list[dict],
+    index: int,
+    proposed_start: float,
+    threshold: float = 0.15,
+) -> dict:
+    """Snap one clip's start to the nearest valid timeline edge within threshold.
+
+    Candidate edges are timeline zero and the start/end of every other clip.
+    The clip duration and source trim remain unchanged. The caller's list is
+    never mutated; candidates that would create an overlap are ignored.
+    """
+    if not 0 <= index < len(clips):
+        raise IndexError("Clip index is outside the timeline.")
+    proposed_start = float(proposed_start)
+    threshold = float(threshold)
+    if not math.isfinite(proposed_start) or proposed_start < 0:
+        raise ValueError("Proposed start must be a finite non-negative number.")
+    if not math.isfinite(threshold) or threshold < 0:
+        raise ValueError("Snap threshold must be a finite non-negative number.")
+
+    build_timeline_plan(clips)
+    candidates = {0.0}
+    for other_index, other in enumerate(clips):
+        if other_index == index:
+            continue
+        other_start = float(other.get("start", 0.0))
+        other_end = other_start + float(other.get("trim_out", 0.0)) - float(other.get("trim_in", 0.0))
+        candidates.add(other_start)
+        candidates.add(other_end)
+
+    eligible = sorted(
+        (abs(edge - proposed_start), edge)
+        for edge in candidates
+        if abs(edge - proposed_start) <= threshold + 1e-9
+    )
+    for _, edge in eligible:
+        updated = [dict(clip) for clip in clips]
+        updated[index]["start"] = edge
+        try:
+            build_timeline_plan(updated)
+        except ValueError:
+            continue
+        return updated[index]
+    return dict(clips[index], start=proposed_start)
