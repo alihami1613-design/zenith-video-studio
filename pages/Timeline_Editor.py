@@ -1494,7 +1494,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 x_expr="0"; y_expr="0"
                 if title_animation=="slide_up": y_expr=f"if(lt(t,{title_cfg['start']+anim_duration:.3f}),{output_height}*(1-(t-{title_cfg['start']:.3f})/{anim_duration:.3f}),0)"
                 elif title_animation=="slide_down": y_expr=f"if(lt(t,{title_cfg['start']+anim_duration:.3f}),-{output_height}*(1-(t-{title_cfg['start']:.3f})/{anim_duration:.3f}),0)"
-                elif title_animation=="slide_left": x_expr=f"if(lt(t,{title_cfg['start']+anim_duration:.3f},{output_width}*(1-(t-{title_cfg['start']:.3f})/{anim_duration:.3f}),0)"
+                elif title_animation=="slide_left": x_expr=f"if(lt(t,{title_cfg['start']+anim_duration:.3f}),{output_width}*(1-(t-{title_cfg['start']:.3f})/{anim_duration:.3f}),0)"
                 elif title_animation=="slide_right": x_expr=f"if(lt(t,{title_cfg['start']+anim_duration:.3f}),-{output_width}*(1-(t-{title_cfg['start']:.3f})/{anim_duration:.3f}),0)"
                 elif title_animation=="zoom": title_filters[0]+=",scale=w='iw*(0.5+0.5*min(max((t-"+f"{title_cfg['start']:.3f})/{anim_duration:.3f},0),1))':h='ih*(0.5+0.5*min(max((t-"+f"{title_cfg['start']:.3f})/{anim_duration:.3f},0),1))':eval=frame"
                 title_filters[0]+=f"[tit];[0:v][tit]overlay=x='{x_expr}':y='{y_expr}':enable='between(t,{title_cfg['start']:.3f},{title_cfg['end']:.3f})':eof_action=repeat[v]"
