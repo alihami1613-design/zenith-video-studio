@@ -1071,8 +1071,38 @@ transition_mode = st.selectbox(
     format_func=lambda value: ({"برش مستقیم": "Straight cut", "محو شدن نرم (Crossfade)": "Soft crossfade"}.get(value, value) if locale == "en" else value),
 )
 transition_seconds = st.slider(
-    tr("مدت محوشدن (ثانیه)", "Crossfade duration (seconds)"),
+    tr("مدت گذار (ثانیه)", "Transition duration (seconds)"),
     min_value=0.2, max_value=1.2, value=0.5, step=0.1,
+    disabled=(transition_mode == "برش مستقیم"),
+)
+transition_effect = st.selectbox(
+    tr("سبک گذار", "Transition style"),
+    ["fade", "dissolve", "wipeleft", "wiperight", "wipeup", "wipedown",
+     "slideleft", "slideright", "slideup", "slidedown", "circleopen",
+     "circleclose", "smoothleft", "smoothright", "smoothup", "smoothdown",
+     "fadeblack", "fadewhite", "radial", "pixelize"],
+    format_func=lambda value: {
+        "fade": tr("محو شدن", "Fade"),
+        "dissolve": tr("حل‌شدن تدریجی", "Dissolve"),
+        "wipeleft": tr("پاک‌کردن به چپ", "Wipe left"),
+        "wiperight": tr("پاک‌کردن به راست", "Wipe right"),
+        "wipeup": tr("پاک‌کردن به بالا", "Wipe up"),
+        "wipedown": tr("پاک‌کردن به پایین", "Wipe down"),
+        "slideleft": tr("لغزش به چپ", "Slide left"),
+        "slideright": tr("لغزش به راست", "Slide right"),
+        "slideup": tr("لغزش به بالا", "Slide up"),
+        "slidedown": tr("لغزش به پایین", "Slide down"),
+        "circleopen": tr("بازشدن دایره‌ای", "Circle open"),
+        "circleclose": tr("بسته‌شدن دایره‌ای", "Circle close"),
+        "smoothleft": tr("حرکت نرم به چپ", "Smooth left"),
+        "smoothright": tr("حرکت نرم به راست", "Smooth right"),
+        "smoothup": tr("حرکت نرم به بالا", "Smooth up"),
+        "smoothdown": tr("حرکت نرم به پایین", "Smooth down"),
+        "fadeblack": tr("محو به سیاه", "Fade to black"),
+        "fadewhite": tr("محو به سفید", "Fade to white"),
+        "radial": tr("شعاعی", "Radial"),
+        "pixelize": tr("پیکسلی", "Pixelize"),
+    }[value],
     disabled=(transition_mode == "برش مستقیم"),
 )
 
@@ -1323,9 +1353,12 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 last_video, last_audio = "v0", "a0"
                 for i, offset in enumerate(transition_plan["offsets"], start=1):
                     next_video, next_audio = f"vx{i}", f"ax{i}"
+                    from timeline import build_xfade_transition_filter
+                    xfade_filter = build_xfade_transition_filter(
+                        transition_effect, transition_plan["duration"], offset
+                    )
                     graph_parts.append(
-                        f"[{last_video}][v{i}]xfade=transition=fade:"
-                        f"duration={transition_plan['duration']:.3f}:offset={offset:.3f}[{next_video}]"
+                        f"[{last_video}][v{i}]{xfade_filter}[{next_video}]"
                     )
                     graph_parts.append(
                         f"[{last_audio}][a{i}]acrossfade=d={transition_plan['duration']:.3f}:"
