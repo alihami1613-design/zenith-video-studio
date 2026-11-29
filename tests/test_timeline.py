@@ -594,3 +594,31 @@ def test_drag_reorder_rejects_missing_duplicate_or_unknown_ids():
             pass
         else:
             raise AssertionError("Invalid drag order must be rejected")
+
+
+def test_free_drag_move_sets_absolute_position_and_keeps_source():
+    from timeline import move_timeline_clip_to_start
+    source = object()
+    clips = [
+        {"clip_id":"a", "name":"A", "source":source, "start":0, "trim_in":0, "trim_out":2},
+        {"clip_id":"b", "name":"B", "start":4, "trim_in":1, "trim_out":3},
+    ]
+    moved = move_timeline_clip_to_start(clips, "a", 1.234)
+    assert moved[0]["start"] == round(1.234 * 30) / 30
+    assert moved[0]["source"] is source
+    assert clips[0]["start"] == 0
+
+
+def test_free_drag_move_rejects_overlaps_and_invalid_positions():
+    from timeline import move_timeline_clip_to_start
+    clips = [
+        {"clip_id":"a", "name":"A", "start":0, "trim_in":0, "trim_out":2},
+        {"clip_id":"b", "name":"B", "start":4, "trim_in":0, "trim_out":2},
+    ]
+    for position in (3, -1, float("nan")):
+        try:
+            move_timeline_clip_to_start(clips, "a", position)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid or overlapping drag position must be rejected")
