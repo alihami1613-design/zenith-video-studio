@@ -476,7 +476,7 @@ if create:
             ]
             status.write("در حال رندر خروجی نهایی Full HD...")
             subprocess.run(command, check=True, capture_output=True, text=True, timeout=1200)
-            validate_output_file(final_video)
+            validate_output_file(final_video, ffmpeg=ffmpeg)
             progress.progress(100)
             status.success(tr("ویدئوی ۶۰ ثانیه‌ای آماده شد.", "Your 60-second video is ready."))
             st.video(str(final_video))
