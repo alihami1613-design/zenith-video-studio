@@ -332,7 +332,8 @@ if create:
 
             if mode == "دریافت خودکار فوتیج واقعی از Pexels":
                 headers = {"Authorization": pexels_key.strip()}
-                pexels_downloaded_bytes = 0
+                # Uploaded narration/music and downloaded footage share one 800 MiB budget.
+                pexels_downloaded_bytes = total_upload_bytes
                 for i, (query, label) in enumerate(SCENES):
                     status.write(f"جست‌وجوی فوتیج واقعی {i + 1} از ۱۲: {label}")
                     response = requests.get(
@@ -375,14 +376,14 @@ if create:
                         try:
                             remaining_budget = MAX_DOC_TOTAL_UPLOAD_BYTES - pexels_downloaded_bytes
                             if remaining_budget <= 0:
-                                raise RuntimeError("حجم کل فوتیج‌های دریافتی به سقف ۸۰۰ مگابایت رسیده است.")
+                                raise RuntimeError("حجم مجموع فایل‌های ورودی و فوتیج‌های دریافتی به سقف ۸۰۰ مگابایت رسیده است.")
                             downloaded_bytes = save_streaming_response(
                                 clip_response, input_path, min(150 * 1024 * 1024, remaining_budget)
                             )
                             pexels_downloaded_bytes += downloaded_bytes
                         except DownloadTooLargeError as download_error:
                             raise RuntimeError(
-                                "دانلود فوتیج متوقف شد؛ سقف هر فایل ۱۵۰ مگابایت و سقف مجموع دانلودها ۸۰۰ مگابایت است."
+                                "دانلود فوتیج متوقف شد؛ سقف هر فایل ۱۵۰ مگابایت و سقف مجموع فایل‌های ورودی و فوتیج‌ها ۸۰۰ مگابایت است."
                             ) from download_error
                     clip_path = work / f"scene_{i:02d}.mp4"
                     subprocess.run(
