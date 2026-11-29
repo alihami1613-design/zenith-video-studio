@@ -1874,3 +1874,30 @@ def test_subtitle_ass_burn_in_executes_with_ffmpeg(tmp_path):
         capture_output=True, timeout=30,
     )
     assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+
+
+def test_xfade_transition_executes_with_ffmpeg(tmp_path):
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    from timeline import build_xfade_transition_filter
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    filters = subprocess.run([ffmpeg, "-hide_banner", "-filters"], capture_output=True, text=True, timeout=30)
+    if " xfade " not in (filters.stdout or "") and " xfade" not in (filters.stdout or ""):
+        pytest.skip("Bundled FFmpeg does not include xfade filter")
+
+    output = tmp_path / "transition integration.mp4"
+    filtergraph = f"[0:v][1:v]{build_xfade_transition_filter('fade',0.2,0.8)}[v]"
+    result = subprocess.run(
+        [
+            ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+            "-i", "color=c=red:s=320x240:d=1:r=30",
+            "-f", "lavfi", "-i", "color=c=blue:s=320x240:d=1:r=30",
+            "-filter_complex", filtergraph, "-map", "[v]", "-t", "1.8",
+            "-pix_fmt", "yuv420p", "-c:v", "libx264", "-y", str(output),
+        ],
+        capture_output=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 0
