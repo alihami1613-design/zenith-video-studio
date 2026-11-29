@@ -1496,3 +1496,22 @@ def test_rgb_parade_preview_rejects_invalid_input():
             pass
         else:
             raise AssertionError("Invalid RGB parade inputs must be rejected")
+
+def test_video_color_filter_validates_and_builds_adjustments():
+    import pytest
+    from timeline import build_video_color_filter
+
+    assert build_video_color_filter() is None
+    assert build_video_color_filter(0.1, 1.2, 1.3, 0.9) == (
+        "eq=brightness=0.10000:contrast=1.20000:saturation=1.30000:gamma=0.90000"
+    )
+    for values in (
+        (1.1, 1.0, 1.0, 1.0),
+        (0.0, 2.1, 1.0, 1.0),
+        (0.0, 1.0, 3.1, 1.0),
+        (0.0, 1.0, 1.0, 0.05),
+        (float("nan"), 1.0, 1.0, 1.0),
+        (0.0, float("inf"), 1.0, 1.0),
+    ):
+        with pytest.raises(ValueError):
+            build_video_color_filter(*values)
