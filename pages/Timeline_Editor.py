@@ -73,9 +73,9 @@ if "timeline_redo" not in st.session_state:
 
 def timeline_edit_state():
     return {
-        "video": st.session_state.timeline_video,
-        "audio": st.session_state.timeline_audio,
-        "visual": st.session_state.timeline_visual,
+        "video": [dict(item) for item in st.session_state.timeline_video],
+        "audio": [dict(item) for item in st.session_state.timeline_audio],
+        "visual": [dict(item) for item in st.session_state.timeline_visual],
     }
 
 def checkpoint_timeline():
