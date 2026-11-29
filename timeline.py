@@ -176,6 +176,29 @@ def estimate_audio_mix_peak(contributors: list[dict]) -> dict:
         "contributors": len(prepared),
     }
 
+
+def parse_loudnorm_stats(stderr: str) -> dict:
+    """Parse measured input loudness values from FFmpeg loudnorm JSON output."""
+    import json
+    import re
+
+    matches = re.findall(r"\{\s*\"input_i\".*?\}", stderr or "", flags=re.DOTALL)
+    if not matches:
+        raise ValueError("FFmpeg loudnorm measurement JSON was not found.")
+    try:
+        payload = json.loads(matches[-1])
+        values = {
+            "integrated_lufs": float(payload["input_i"]),
+            "true_peak_dbtp": float(payload["input_tp"]),
+            "loudness_range_lu": float(payload["input_lra"]),
+            "threshold_lufs": float(payload["input_thresh"]),
+        }
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise ValueError("FFmpeg loudnorm measurement data is incomplete or invalid.") from exc
+    if not all(math.isfinite(value) for value in values.values()):
+        raise ValueError("FFmpeg loudnorm measurement values must be finite.")
+    return values
+
 def build_limiter_filter(enabled: bool = True, ceiling: float = 0.95) -> str | None:
     """Return a validated FFmpeg limiter filter, or None when protection is disabled."""
     ceiling = float(ceiling)
