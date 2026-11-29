@@ -985,3 +985,57 @@ def build_audio_bus_mono_compatibility_filter(enabled: bool = True) -> str | Non
     if not enabled:
         return None
     return "pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1"
+
+
+def analyze_stereo_phase_pcm(pcm_bytes: bytes, sample_rate: float = 12000.0) -> dict:
+    """Measure L/R correlation and mono fold-down loss from interleaved stereo s16le PCM."""
+    import numpy as np
+
+    sample_rate = float(sample_rate)
+    if not math.isfinite(sample_rate) or sample_rate <= 0:
+        raise ValueError("Sample rate must be a finite positive number.")
+    if not isinstance(pcm_bytes, (bytes, bytearray, memoryview)):
+        raise ValueError("PCM input must be bytes.")
+    if len(pcm_bytes) % 4:
+        raise ValueError("Stereo s16le PCM must contain complete 4-byte sample frames.")
+    samples = np.frombuffer(pcm_bytes, dtype="<i2")
+    if samples.size < 4:
+        raise ValueError("At least two stereo sample frames are required.")
+
+    stereo = samples.astype(np.float64).reshape(-1, 2) / 32768.0
+    left, right = stereo[:, 0], stereo[:, 1]
+    left_rms = float(np.sqrt(np.mean(left * left)))
+    right_rms = float(np.sqrt(np.mean(right * right)))
+    stereo_rms = float(np.sqrt((np.mean(left * left) + np.mean(right * right)) / 2.0))
+    mono = (left + right) / 2.0
+    mono_rms = float(np.sqrt(np.mean(mono * mono)))
+    mono_loss_db = 20.0 * math.log10(max(mono_rms, 1e-12) / max(stereo_rms, 1e-12))
+
+    left_centered = left - np.mean(left)
+    right_centered = right - np.mean(right)
+    denominator = float(np.sqrt(np.sum(left_centered ** 2) * np.sum(right_centered ** 2)))
+    correlation = None
+    if denominator > 1e-15:
+        correlation = float(np.clip(np.sum(left_centered * right_centered) / denominator, -1.0, 1.0))
+
+    if stereo_rms < 1e-8:
+        risk = "silent"
+    elif (correlation is not None and correlation <= -0.5) or mono_loss_db <= -6.0:
+        risk = "high"
+    elif (correlation is not None and correlation < 0.25) or mono_loss_db <= -3.0:
+        risk = "watch"
+    else:
+        risk = "low"
+
+    return {
+        "correlation": correlation,
+        "left_rms": left_rms,
+        "right_rms": right_rms,
+        "stereo_rms": stereo_rms,
+        "mono_rms": mono_rms,
+        "mono_loss_db": mono_loss_db,
+        "risk": risk,
+        "sample_rate": sample_rate,
+        "sample_frames": int(stereo.shape[0]),
+        "duration_seconds": float(stereo.shape[0] / sample_rate),
+    }
