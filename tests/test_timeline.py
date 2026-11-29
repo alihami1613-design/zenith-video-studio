@@ -1961,6 +1961,40 @@ def test_multitrack_audio_mix_renders_with_gain_fade_and_offset(tmp_path):
 
 
 
+def test_multitrack_audio_mix_works_when_video_has_no_source_audio(tmp_path):
+    import subprocess
+    import pytest
+    imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    output = tmp_path / "external audio over silent video.mp4"
+    graph = (
+        "[1:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+        "asetpts=PTS-STARTPTS,volume=1[base];"
+        "[2:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+        "pan=stereo|c0=1*c0|c1=1*c1,asetpts=PTS-STARTPTS,atrim=duration=1.0,"
+        "volume='0.5*(1)':eval=frame,afade=t=in:st=0:d=0.2,"
+        "adelay=500:all=1,apad,atrim=duration=1.5[track];"
+        "[base][track]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[out]"
+    )
+    result = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error",
+         "-f", "lavfi", "-i", "color=c=black:s=320x240:r=30:d=1.5",
+         "-f", "lavfi", "-t", "1.5", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+         "-f", "lavfi", "-i", "sine=frequency=660:duration=1:sample_rate=44100",
+         "-filter_complex", graph, "-map", "0:v:0", "-map", "[out]",
+         "-t", "1.5", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+         "-c:a", "aac", "-b:a", "128k", "-y", str(output)],
+        capture_output=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert output.exists() and output.stat().st_size > 10000
+    probe = subprocess.run(
+        [ffmpeg, "-hide_banner", "-i", str(output), "-f", "null", "-"],
+        capture_output=True, timeout=30,
+    )
+    assert probe.returncode == 0
+
+
 def test_audio_bus_effect_chain_executes_in_ffmpeg(tmp_path):
     import subprocess
     import pytest
