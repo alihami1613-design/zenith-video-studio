@@ -756,6 +756,7 @@ if ordered:
     if "timeline_waveform_cache" not in st.session_state:
         st.session_state.timeline_waveform_cache = {}
     mix_peak_contributors = []
+    solo_peak_mode = any(item.get("enabled", True) and item.get("solo", False) for item in st.session_state.timeline_audio)
     for audio_idx, item in enumerate(st.session_state.timeline_audio):
         cache_key = str(item.get("name", "")) + ":" + str(item.get("size", 0))
         if cache_key not in st.session_state.timeline_waveform_cache:
@@ -789,7 +790,7 @@ if ordered:
         cached_peaks = st.session_state.timeline_waveform_cache.get(cache_key, [])
         source_peak = max(cached_peaks, default=0.0)
         estimated_peak = min(1.0, source_peak * float(item.get("gain", 0.35)))
-        if item.get("enabled", True):
+        if item.get("enabled", True) and (not solo_peak_mode or item.get("solo", False)):
             mix_peak_contributors.append({"peak": source_peak, "gain": float(item.get("gain", 0.35))})
         peak_db = 20 * __import__("math").log10(max(estimated_peak, 1e-6))
         meter_width = round(estimated_peak * 100, 1)
