@@ -102,6 +102,28 @@ def build_timeline_plan(clips: list[dict]) -> list[dict]:
 
 
 
+
+def ripple_delete_timeline_clip(clips: list[dict], index: int) -> list[dict]:
+    """Remove a clip and close only its timeline gap, preserving later gaps."""
+    if not 0 <= index < len(clips):
+        raise IndexError("Clip index is outside the timeline.")
+    build_timeline_plan(clips)
+    removed = clips[index]
+    removed_start = float(removed.get("start", 0.0))
+    removed_duration = float(removed.get("trim_out", 0.0)) - float(removed.get("trim_in", 0.0))
+    removed_end = removed_start + removed_duration
+    updated = []
+    for position, clip in enumerate(clips):
+        if position == index:
+            continue
+        item = dict(clip)
+        item_start = float(item.get("start", 0.0))
+        if item_start >= removed_end - 0.001:
+            item["start"] = max(0.0, item_start - removed_duration)
+        updated.append(item)
+    build_timeline_plan(updated)
+    return updated
+
 def reorder_timeline_clip(clips: list[dict], index: int, direction: int) -> list[dict]:
     """Swap a clip with its timeline neighbor while preserving all timeline slot times.
 
