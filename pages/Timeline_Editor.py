@@ -4,7 +4,7 @@ from studio_i18n import setup_language, tr
 import subprocess
 import tempfile
 from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip
+from timeline import build_timeline_plan, build_transition_plan, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, parse_ffmpeg_duration, validate_trim_range
 
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
 locale = setup_language()
@@ -85,7 +85,27 @@ if st.button(tr("افزودن رسانه", "Add media")):
                 default=0.0,
             )
             import uuid
-            st.session_state.timeline_video.append({"clip_id":uuid.uuid4().hex,"name":f.name,"size":f.size,"duration":5.0,"start":next_start,"trim_in":0.0,"trim_out":5.0,"source":f})
+            source_duration = None
+            try:
+                import imageio_ffmpeg
+                ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+                with tempfile.TemporaryDirectory() as probe_dir:
+                    probe_path = Path(probe_dir) / (f"probe{Path(f.name).suffix or '.mp4'}")
+                    probe_path.write_bytes(f.getvalue())
+                    probe = subprocess.run([ffmpeg, "-i", str(probe_path)], capture_output=True, text=True, timeout=45)
+                    source_duration = parse_ffmpeg_duration(probe.stderr or probe.stdout or "")
+            except Exception:
+                source_duration = None
+            initial_duration = source_duration or 5.0
+            st.session_state.timeline_video.append({
+                "clip_id": uuid.uuid4().hex, "name": f.name, "size": f.size,
+                "duration": initial_duration, "source_duration": source_duration,
+                "start": next_start, "trim_in": 0.0, "trim_out": initial_duration,
+                "source": f,
+            })
+            if source_duration is None:
+                st.warning(tr(f"مدت واقعی {f.name} شناسایی نشد؛ مقدار موقت ۵ ثانیه ثبت شد. قبل از خروجی، محدوده برش را بررسی کن.",
+                              f"Could not read the duration of {f.name}; a temporary 5-second range was set. Verify the trim before export."))
     for f in audios or []:
         if f.name not in [x["name"] for x in st.session_state.timeline_audio]:
             st.session_state.timeline_audio.append({"name":f.name,"size":f.size,"source":f})
@@ -191,14 +211,31 @@ if st.session_state.timeline_video:
 for i, clip in enumerate(st.session_state.timeline_video):
     with st.expander(f"V1 · {clip['name']}" + (f" · {clip['segment_label']}" if clip.get("segment_label") else ""), expanded=False):
         col1,col2,col3 = st.columns(3)
-        clip["trim_in"] = col1.number_input(tr("شروع برش (ثانیه)", "Trim in (seconds)"), min_value=0.0, value=float(clip.get("trim_in",0)), step=.1, key=f"tin{clip['clip_id']}")
-        clip["trim_out"] = col2.number_input(tr("پایان برش (ثانیه)", "Trim out (seconds)"), min_value=.1, value=max(float(clip.get("trim_out",5)),float(clip.get("trim_in",0))+.1), step=.1, key=f"tout{clip['clip_id']}")
-        clip["start"] = col3.number_input(tr("شروع روی تایم‌لاین (ثانیه)", "Timeline start (seconds)"), min_value=0.0, value=float(clip.get("start",0)), step=.5, key=f"vstart{clip['clip_id']}")
-        if clip["trim_out"] > clip["trim_in"]:
-            clip["duration"] = clip["trim_out"]-clip["trim_in"]
+        source_duration = clip.get("source_duration")
+        trim_in_value = col1.number_input(
+            tr("شروع برش (ثانیه)", "Trim in (seconds)"), min_value=0.0,
+            max_value=max(0.0, float(source_duration) - 0.1) if source_duration else None,
+            value=float(clip.get("trim_in", 0)), step=0.1, key=f"tin{clip['clip_id']}",
+        )
+        trim_out_value = col2.number_input(
+            tr("پایان برش (ثانیه)", "Trim out (seconds)"), min_value=0.1,
+            max_value=float(source_duration) if source_duration else None,
+            value=float(clip.get("trim_out", 5)), step=0.1, key=f"tout{clip['clip_id']}",
+        )
+        clip["start"] = col3.number_input(
+            tr("شروع روی تایم‌لاین (ثانیه)", "Timeline start (seconds)"),
+            min_value=0.0, value=float(clip.get("start", 0)), step=0.5,
+            key=f"vstart{clip['clip_id']}",
+        )
+        try:
+            trim_values = validate_trim_range(trim_in_value, trim_out_value, source_duration)
+            clip.update(trim_values)
             st.write(tr("مدت انتخابی", "Selected duration") + f": {clip['duration']:.2f} s")
-        else:
-            st.error(tr("پایان برش باید از شروع بزرگ‌تر باشد.", "Trim out must be greater than trim in."))
+            if source_duration:
+                st.caption(tr(f"مدت فایل اصلی: {source_duration:.2f} ثانیه", f"Source duration: {source_duration:.2f} seconds"))
+        except ValueError as exc:
+            st.error(tr("محدوده برش معتبر نیست: ", "Invalid trim range: ") + str(exc))
+            clip["duration"] = 0.0
         can_split_here = float(clip.get("start", 0)) < playhead < float(clip.get("start", 0)) + float(clip.get("duration", 0))
         if st.button(
             tr("✂️ برش در محل نشانگر پخش", "✂️ Split at playhead"),
@@ -235,7 +272,7 @@ if st.session_state.timeline_video:
             with tempfile.TemporaryDirectory() as td:
                 inp=Path(td)/("input"+(Path(clip["name"]).suffix or ".mp4")); out=Path(td)/"trimmed.mp4"
                 inp.write_bytes(clip["source"].getvalue())
-                cmd=[ffmpeg,"-y","-ss",str(clip["trim_in"]),"-i",str(inp),"-t",str(clip["trim_out"]-clip["trim_in"]),"-c:v","libx264","-preset","ultrafast","-crf","23","-c:a","aac","-movflags","+faststart",str(out)]
+                cmd=[ffmpeg,"-y","-i",str(inp),"-ss",str(clip["trim_in"]),"-t",str(clip["trim_out"]-clip["trim_in"]),"-c:v","libx264","-preset","ultrafast","-crf","23","-c:a","aac","-movflags","+faststart",str(out)]
                 result=subprocess.run(cmd,capture_output=True,text=True,timeout=240)
                 if result.returncode or not out.exists(): st.error(tr("برش ناموفق بود؛ احتمالاً کدک یا فرمت پشتیبانی نشده.", "Trim failed. The codec or format may be unsupported."))
                 else:
@@ -329,7 +366,7 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                     status.write(tr("پردازش کلیپ", "Processing clip") + f" {i+1}/{len(plan)}: {c['name']}")
                     probe=subprocess.run([ffmpeg,"-i",str(src)],capture_output=True,text=True,timeout=60)
                     has_audio="Audio:" in (probe.stderr or "")
-                    cmd=[ffmpeg,"-y","-ss",str(item["trim_in"]),"-i",str(src)]
+                    cmd=[ffmpeg,"-y","-i",str(src),"-ss",str(item["trim_in"])]
                     if not has_audio:
                         cmd += ["-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=44100"]
                     cmd += ["-t",str(length),"-map","0:v:0"]
