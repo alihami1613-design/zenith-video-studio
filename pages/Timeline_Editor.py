@@ -1115,6 +1115,7 @@ title_size = title_cols[2].slider(tr("اندازه فونت", "Font size"), 8, 2
 title_opacity = title_cols[3].slider(tr("شفافیت عنوان (%)", "Title opacity (%)"), 0, 100, 100, key="tl_title_opacity")
 title_position = st.selectbox(tr("جایگاه عنوان", "Title position"), ["center", "top", "bottom"], format_func=lambda v: {"center":tr("وسط","Center"),"top":tr("بالا","Top"),"bottom":tr("پایین","Bottom")}[v], key="tl_title_position")
 title_align = st.selectbox(tr("تراز متن", "Text alignment"), ["center", "left", "right"], format_func=lambda v: {"center":tr("وسط","Center"),"left":tr("چپ","Left"),"right":tr("راست","Right")}[v], key="tl_title_align")
+title_animation = st.selectbox(tr("انیمیشن ورود عنوان", "Title entrance animation"), ["fade", "slide_up", "slide_down", "slide_left", "slide_right", "zoom", "none"], format_func=lambda v: {"fade":tr("محو تدریجی","Fade"),"slide_up":tr("حرکت از پایین","Slide up"),"slide_down":tr("حرکت از بالا","Slide down"),"slide_left":tr("حرکت از راست","Slide from right"),"slide_right":tr("حرکت از چپ","Slide from left"),"zoom":tr("بزرگ‌شدن","Zoom"),"none":tr("بدون انیمیشن","None")}[v], key="tl_title_animation")
 title_plate = st.checkbox(tr("پس‌زمینه نیمه‌شفاف زیر عنوان", "Add translucent title background"), value=False, key="tl_title_plate")
 title_plate_opacity = st.slider(tr("شفافیت پس‌زمینه (%)", "Background opacity (%)"), 10, 90, 45, key="tl_title_plate_opacity") if title_plate else 0
 title_enabled = st.checkbox(tr("افزودن این عنوان به خروجی", "Include this title in render"), value=False, key="tl_title_enabled")
@@ -1486,9 +1487,17 @@ if len(st.session_state.timeline_video)>=2 and st.button(tr("رندر ویدئو
                 title_png=td/"title_overlay.png"; title_img.save(title_png)
                 title_fade=min(0.6,(title_cfg["end"]-title_cfg["start"])/2)
                 title_filters=[f"[1:v]format=rgba,setpts=PTS-STARTPTS+{title_cfg['start']:.6f}/TB"]
-                if title_fade>0:
+                if title_fade>0 and title_animation in ("fade", "none"):
                     title_filters[0]+=f",fade=t=in:st={title_cfg['start']:.3f}:d={title_fade:.3f}:alpha=1,fade=t=out:st={title_cfg['end']-title_fade:.3f}:d={title_fade:.3f}:alpha=1"
-                title_filters[0]+="[tit];[0:v][tit]overlay=0:0:enable='between(t,"+f"{title_cfg['start']:.3f},{title_cfg['end']:.3f})"+f"':eof_action=repeat[v]"
+                title_filters[0]+="[tit];"
+                anim_duration=max(0.15,min(0.6,title_cfg['end']-title_cfg['start']))
+                x_expr="0"; y_expr="0"
+                if title_animation=="slide_up": y_expr=f"if(lt(t,{title_cfg['start']+anim_duration:.3f}),{output_height}*(1-(t-{title_cfg['start']:.3f})/{anim_duration:.3f}),0)"
+                elif title_animation=="slide_down": y_expr=f"if(lt(t,{title_cfg['start']+anim_duration:.3f}),-{output_height}*(1-(t-{title_cfg['start']:.3f})/{anim_duration:.3f}),0)"
+                elif title_animation=="slide_left": x_expr=f"if(lt(t,{title_cfg['start']+anim_duration:.3f},{output_width}*(1-(t-{title_cfg['start']:.3f})/{anim_duration:.3f}),0)"
+                elif title_animation=="slide_right": x_expr=f"if(lt(t,{title_cfg['start']+anim_duration:.3f}),-{output_width}*(1-(t-{title_cfg['start']:.3f})/{anim_duration:.3f}),0)"
+                elif title_animation=="zoom": title_filters[0]+=",scale=w='iw*(0.5+0.5*min(max((t-"+f"{title_cfg['start']:.3f})/{anim_duration:.3f},0),1))':h='ih*(0.5+0.5*min(max((t-"+f"{title_cfg['start']:.3f})/{anim_duration:.3f},0),1))':eval=frame"
+                title_filters[0]+=f"[tit];[0:v][tit]overlay=x='{x_expr}':y='{y_expr}':enable='between(t,{title_cfg['start']:.3f},{title_cfg['end']:.3f})':eof_action=repeat[v]"
                 title_render=td/"title_render.mp4"
                 rr=subprocess.run([ffmpeg,"-y","-i",str(final),"-loop","1","-i",str(title_png),"-filter_complex",title_filters[0],"-map","[v]","-map","0:a?","-t",f"{timeline_duration:.3f}","-c:v","libx264","-preset","ultrafast","-crf","24","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",str(title_render)],capture_output=True,text=True,timeout=600)
                 if rr.returncode or not title_render.exists(): raise RuntimeError("Title overlay render failed: "+(rr.stderr or "unknown")[-1500:])
