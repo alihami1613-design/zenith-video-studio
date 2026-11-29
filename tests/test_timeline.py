@@ -1802,3 +1802,12 @@ def test_srt_ass_resolution_is_customizable_and_validated():
     ass = srt_to_ass_content(srt, duration=2, play_res_x=720, play_res_y=1280)
     assert "PlayResX: 720" in ass and "PlayResY: 1280" in ass
     with pytest.raises(ValueError): srt_to_ass_content(srt, duration=2, play_res_x=9000, play_res_y=1280)
+
+
+def test_srt_ass_color_options_and_validation():
+    import pytest
+    from timeline import srt_to_ass_content
+    srt = "1\n00:00:00,000 --> 00:00:01,000\nColor"
+    ass=srt_to_ass_content(srt,duration=2,primary_color="#12AB34",outline_color="#FF0080")
+    assert "&H0034AB12" in ass and "&H008000FF" in ass
+    with pytest.raises(ValueError): srt_to_ass_content(srt,duration=2,primary_color="red")
