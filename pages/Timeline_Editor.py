@@ -1,3 +1,12 @@
+import sys
+from pathlib import Path
+
+# Make repository-root modules importable even when this page is selected as
+# Streamlit's main file instead of being launched through app.py.
+APP_ROOT = Path(__file__).resolve().parent.parent
+if str(APP_ROOT) not in sys.path:
+    sys.path.insert(0, str(APP_ROOT))
+
 import streamlit as st
 from studio_theme import apply_theme
 from studio_i18n import setup_language, tr
