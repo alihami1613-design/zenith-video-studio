@@ -8,18 +8,28 @@ if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
 
 import streamlit as st
-from studio_theme import apply_theme
-from studio_i18n import setup_language, tr
-import subprocess
-import json
-import tempfile
-from pathlib import Path
-from timeline import build_timeline_plan, build_transition_plan, calculate_unique_media_bytes, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, ffmpeg_has_video_stream, ffmpeg_has_audio_stream, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history, set_bounded_cache_item, prune_cache_items, prune_track_widget_state, prune_clip_widget_state
-from streamlit_sortables import sort_items
-from timeline_drag_component import timeline_drag
-from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_fileobj, should_inline_preview, MAX_INLINE_VIDEO_PREVIEW_BYTES, MAX_INLINE_AUDIO_PREVIEW_BYTES, uploaded_file_identity
 
+# Configure the page and render a visible startup marker before importing the
+# editor's heavier modules. If an import fails, show the actual traceback
+# instead of leaving the user with an unexplained blank/black page.
 st.set_page_config(page_title="ZENITH Video Studio | Edit", page_icon="🎬", layout="wide")
+st.title("✦ ZENITH VIDEO STUDIO")
+st.caption("در حال راه‌اندازی ویرایشگر… / Starting the editing workspace…")
+
+try:
+    from studio_theme import apply_theme
+    from studio_i18n import setup_language, tr
+    import subprocess
+    import json
+    import tempfile
+    from timeline import build_timeline_plan, build_transition_plan, calculate_unique_media_bytes, validate_visual_tracks, split_clip_at_playhead, build_visual_timing_filters, reorder_timeline_clip, reorder_timeline_clips_by_ids, move_timeline_clip_to_start, trim_timeline_clip, adjust_timed_track, parse_ffmpeg_duration, ffmpeg_has_video_stream, ffmpeg_has_audio_stream, validate_trim_range, build_volume_expression, ripple_delete_timeline_clip, snap_clip_start, duplicate_timeline_clip, push_timeline_history, undo_timeline_history, redo_timeline_history, set_bounded_cache_item, prune_cache_items, prune_track_widget_state, prune_clip_widget_state
+    from streamlit_sortables import sort_items
+    from timeline_drag_component import timeline_drag
+    from download_utils import DownloadTooLargeError, save_bounded_fileobj, safe_file_suffix, validate_output_file, validate_image_fileobj, should_inline_preview, MAX_INLINE_VIDEO_PREVIEW_BYTES, MAX_INLINE_AUDIO_PREVIEW_BYTES, uploaded_file_identity
+except Exception as startup_error:
+    st.error("ویرایشگر هنگام بارگذاری یکی از وابستگی‌ها یا ماژول‌هایش متوقف شد. متن خطا برای تشخیص نمایش داده شده است.")
+    st.exception(startup_error)
+    st.stop()
 
 MAX_TIMELINE_MEDIA_BYTES = 200 * 1024 * 1024
 MAX_TIMELINE_TOTAL_MEDIA_BYTES = 1024 * 1024 * 1024
